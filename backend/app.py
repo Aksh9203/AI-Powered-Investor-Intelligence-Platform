@@ -1,0 +1,232 @@
+import logging
+import os
+from contextlib import asynccontextmanager
+from typing import List, Dict, Any
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import text
+
+from backend.config.settings import get_settings
+from backend.routes import (
+    ingestion_router,
+    chat_router,
+    websocket_router
+)
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+)
+logger = logging.getLogger("backend.app")
+settings = get_settings()
+
+templates = Jinja2Templates(directory="frontend/templates")
+
+SAMPLE_METRICS = [
+    {
+        "id": 1,
+        "company": "Tesla",
+        "year": "2023",
+        "revenue": "$96.77B",
+        "net_income": "$14.97B",
+        "operating_income": "$8.89B",
+        "cash_flow": "$13.26B",
+        "total_assets": "$106.62B",
+        "total_liabilities": "$43.01B",
+        "risk_factors": [
+            "Supply chain disruptions and lithium cost volatility",
+            "Intense competitive pressures in global EV and autonomous markets"
+        ],
+        "growth_drivers": [
+            "Ramp-up of Cybertruck and next-generation vehicle architecture",
+            "Expansion of Megapack energy storage manufacturing capacity"
+        ]
+    },
+    {
+        "id": 2,
+        "company": "Apple",
+        "year": "2023",
+        "revenue": "$383.29B",
+        "net_income": "$96.99B",
+        "operating_income": "$114.30B",
+        "cash_flow": "$110.54B",
+        "total_assets": "$352.58B",
+        "total_liabilities": "$290.44B",
+        "risk_factors": [
+            "Dependence on third-party manufacturing and global supply chains",
+            "Regulatory scrutiny on App Store commissions and platform policies"
+        ],
+        "growth_drivers": [
+            "Record growth in Services ecosystem (AppleCare, Cloud, Payments)",
+            "Expansion into spatial computing with Apple Vision Pro"
+        ]
+    },
+    {
+        "id": 3,
+        "company": "Microsoft",
+        "year": "2023",
+        "revenue": "$211.91B",
+        "net_income": "$72.36B",
+        "operating_income": "$88.52B",
+        "cash_flow": "$87.58B",
+        "total_assets": "$411.98B",
+        "total_liabilities": "$205.75B",
+        "risk_factors": [
+            "Substantial capital expenditure commitments for AI supercomputing infrastructure",
+            "Complex cybersecurity threats targeting enterprise cloud tenants"
+        ],
+        "growth_drivers": [
+            "Integration of generative AI Copilots across Microsoft 365 and GitHub",
+            "Market share gains in Azure AI cloud workloads"
+        ]
+    }
+]
+
+
+def check_database_connection() -> bool:
+    """Safe check for database connectivity using user's postgres_sql engine."""
+    try:
+        from backend.database.postgres_sql import get_engine
+        engine = get_engine()
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return True
+    except Exception:
+        return False
+
+
+def init_database() -> bool:
+    """Initialize tables and pgvector extension using user's create_table module."""
+    try:
+        from backend.database.create_table import create_tables
+        create_tables()
+        return True
+    except Exception as exc:
+        logger.warning(f"Could not auto-create tables: {exc}")
+        return False
+
+
+def fetch_metrics() -> List[Dict[str, Any]]:
+    """
+    Fetches latest metrics per company/year using user's database.metrics module.
+    Falls back to benchmark sample records if database is empty or offline.
+    """
+    try:
+        from backend.database.metrics import get_metrics
+        rows = get_metrics()
+        if rows:
+            return rows
+    except Exception as exc:
+        logger.warning(f"Could not load metrics from DB ({exc}). Using benchmark sample data.")
+
+    return SAMPLE_METRICS
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    Application startup and shutdown events.
+    Initializes PostgreSQL tables and pgvector extension if database is available.
+    """
+    logger.info("Initializing AWS Investor Intelligence Platform...")
+    logger.info(f"Target AWS Region: {settings.AWS_REGION}")
+    logger.info(f"Bedrock Text Model: {settings.BEDROCK_TEXT_MODEL_ID}")
+    logger.info(f"Bedrock Embedding Model: {settings.BEDROCK_EMBEDDING_MODEL_ID}")
+    logger.info(f"S3 Bucket: {settings.S3_BUCKET_NAME}")
+
+    if check_database_connection():
+        logger.info("Database reachable. Initializing pgvector and tables...")
+        init_database()
+    else:
+        logger.warning(
+            "Database not currently reachable or awaiting custom setup. App running in development fallback mode."
+        )
+
+    yield
+
+    logger.info("Shutting down AWS Investor Intelligence Platform...")
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    description="Event-Driven Financial Document Intelligence Platform powered by AWS",
+    version="1.0.0",
+    lifespan=lifespan
+)
+
+# CORS configuration
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Mount static files for frontend UI
+if os.path.exists("frontend/static"):
+    app.mount("/static", StaticFiles(directory="frontend/static"), name="static")
+
+# Register API Routers (strictly adhering to instructions.md)
+app.include_router(ingestion_router, prefix="/api", tags=["Ingestion"])
+app.include_router(chat_router, prefix="/api", tags=["Chat"])
+app.include_router(chat_router, tags=["Chat"])
+app.include_router(websocket_router, tags=["WebSockets"])
+
+
+@app.get("/", response_class=HTMLResponse)
+def render_dashboard(request: Request):
+    """
+    Renders the investor intelligence platform dashboard UI.
+    """
+    metrics = fetch_metrics()
+    companies = set(m["company"] for m in metrics)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="dashboard.html",
+        context={
+            "metrics": metrics,
+            "total_companies": len(companies),
+            "total_reports": len(metrics)
+        }
+    )
+
+
+@app.get("/api/metrics")
+def get_metrics():
+    """
+    Returns latest structured metrics in JSON.
+    """
+    metrics = fetch_metrics()
+    return JSONResponse(content=metrics)
+
+
+@app.get("/health")
+def health_check():
+    """
+    Service health check endpoint.
+    """
+    db_ok = check_database_connection()
+    return {
+        "status": "healthy",
+        "service": settings.APP_NAME,
+        "database_connected": db_ok,
+        "aws_region": settings.AWS_REGION,
+        "bedrock_model": settings.BEDROCK_TEXT_MODEL_ID
+    }
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        "backend.app:app",
+        host=settings.HOST,
+        port=settings.PORT,
+        reload=settings.DEBUG
+    )

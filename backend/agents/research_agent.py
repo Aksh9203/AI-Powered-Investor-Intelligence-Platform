@@ -1,0 +1,283 @@
+import json
+import logging
+import re
+from typing import Dict, Any, List, Optional
+from botocore.exceptions import BotoCoreError, ClientError
+
+from backend.config.settings import get_settings
+from backend.llm.bedrock_client import bedrock_client
+from backend.tools.ticker_tool import ticker_tool
+from backend.tools.sec_edgar_tool import sec_edgar_tool
+
+logger = logging.getLogger("backend.agents.research")
+settings = get_settings()
+
+
+class ResearchAgent:
+    """
+    Autonomous Financial Research Agent powered by Amazon Bedrock Claude 3 Haiku.
+    Implements Bedrock Converse API with Tool Calling to autonomously resolve tickers
+    and retrieve up to 5 years of historical 10-K filings from SEC EDGAR.
+    """
+
+    SYSTEM_PROMPT = """You are an elite Autonomous Financial Research Agent.
+You assist investors by investigating public companies, locating official SEC EDGAR 10-K filings,
+and synthesizing financial insights.
+
+When asked about a public company:
+1. Use `lookup_company_ticker` to resolve the company to its official ticker and SEC CIK.
+2. Use `fetch_sec_10k_filings` to retrieve recent 10-K annual reports (up to 5 years).
+3. Use `query_processed_metrics` to check if financial KPIs are already stored in the platform database.
+4. Present a comprehensive, executive financial report summarizing findings, filing history, and key metrics.
+"""
+
+    TOOLS_CONFIG = {
+        "tools": [
+            {
+                "toolSpec": {
+                    "name": "lookup_company_ticker",
+                    "description": "Resolves a company name to its stock ticker and official SEC CIK number.",
+                    "inputSchema": {
+                        "json": {
+                            "type": "object",
+                            "properties": {
+                                "company_name": {
+                                    "type": "string",
+                                    "description": "Name of the company (e.g., Apple, Tesla, Microsoft)."
+                                }
+                            },
+                            "required": ["company_name"]
+                        }
+                    }
+                }
+            },
+            {
+                "toolSpec": {
+                    "name": "fetch_sec_10k_filings",
+                    "description": "Fetches official SEC EDGAR 10-K annual filings for a company (up to 5 years).",
+                    "inputSchema": {
+                        "json": {
+                            "type": "object",
+                            "properties": {
+                                "ticker_or_company": {
+                                    "type": "string",
+                                    "description": "The stock ticker (e.g. AAPL) or company name."
+                                },
+                                "limit_years": {
+                                    "type": "integer",
+                                    "description": "Number of years of historical 10-K reports (1 to 5).",
+                                    "default": 5
+                                }
+                            },
+                            "required": ["ticker_or_company"]
+                        }
+                    }
+                }
+            },
+            {
+                "toolSpec": {
+                    "name": "query_processed_metrics",
+                    "description": "Queries the database for existing financial KPIs of a company.",
+                    "inputSchema": {
+                        "json": {
+                            "type": "object",
+                            "properties": {
+                                "company": {
+                                    "type": "string",
+                                    "description": "Company name to search in the database."
+                                }
+                            },
+                            "required": ["company"]
+                        }
+                    }
+                }
+            }
+        ]
+    }
+
+    def execute_tool(self, tool_name: str, tool_input: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Dispatches tool execution to the appropriate backend tool.
+        """
+        logger.info(f"Executing tool '{tool_name}' with input: {tool_input}")
+
+        if tool_name == "lookup_company_ticker":
+            company_name = tool_input.get("company_name", "")
+            return ticker_tool.resolve(company_name)
+
+        elif tool_name == "fetch_sec_10k_filings":
+            ticker = tool_input.get("ticker_or_company", "")
+            years = int(tool_input.get("limit_years", 5))
+            return sec_edgar_tool.fetch_recent_10k_filings(ticker, limit_years=years)
+
+        elif tool_name == "query_processed_metrics":
+            company = tool_input.get("company", "")
+            try:
+                from backend.database.metrics import get_metrics
+                all_metrics = get_metrics()
+                matching = [m for m in all_metrics if company.lower() in str(m.get("company", "")).lower()]
+                return {"success": True, "metrics": matching}
+            except Exception as exc:
+                return {"success": False, "error": str(exc), "metrics": []}
+
+        return {"error": f"Unknown tool: {tool_name}"}
+
+    def run(self, user_prompt: str) -> Dict[str, Any]:
+        """
+        Executes the autonomous agent loop using Bedrock Converse API with Tool Calling.
+        """
+        messages = [
+            {
+                "role": "user",
+                "content": [{"text": user_prompt}]
+            }
+        ]
+
+        tools_executed = []
+        max_turns = 5
+        turn = 0
+
+        try:
+            client = bedrock_client.client
+
+            while turn < max_turns:
+                turn += 1
+                logger.info(f"Bedrock Agent converse turn {turn}...")
+
+                response = client.converse(
+                    modelId=settings.BEDROCK_TEXT_MODEL_ID,
+                    messages=messages,
+                    system=[{"text": self.SYSTEM_PROMPT}],
+                    toolConfig=self.TOOLS_CONFIG,
+                    inferenceConfig={"maxTokens": 2048, "temperature": 0.1}
+                )
+
+                stop_reason = response.get("stopReason")
+                output_msg = response["output"]["message"]
+                messages.append(output_msg)
+
+                if stop_reason == "tool_use":
+                    # Extract tool calls
+                    tool_results_content = []
+                    for content_block in output_msg.get("content", []):
+                        if "toolUse" in content_block:
+                            t_use = content_block["toolUse"]
+                            t_id = t_use["toolUseId"]
+                            t_name = t_use["name"]
+                            t_input = t_use.get("input", {})
+
+                            result = self.execute_tool(t_name, t_input)
+                            tools_executed.append({"tool": t_name, "input": t_input, "result": result})
+
+                            tool_results_content.append({
+                                "toolResult": {
+                                    "toolUseId": t_id,
+                                    "content": [{"json": result}]
+                                }
+                            })
+
+                    # Send tool results back to Claude 3 Haiku
+                    messages.append({
+                        "role": "user",
+                        "content": tool_results_content
+                    })
+
+                elif stop_reason in ["end_turn", "stop_sequence"]:
+                    # Agent completed its thoughts
+                    final_text = ""
+                    for block in output_msg.get("content", []):
+                        if "text" in block:
+                            final_text += block["text"]
+
+                    return {
+                        "success": True,
+                        "answer": final_text,
+                        "tools_used": tools_executed,
+                        "turns": turn
+                    }
+
+            # If max turns reached, pull last text
+            final_text = ""
+            for block in output_msg.get("content", []):
+                if "text" in block:
+                    final_text += block["text"]
+            return {
+                "success": True,
+                "answer": final_text,
+                "tools_used": tools_executed,
+                "turns": turn
+            }
+
+        except (BotoCoreError, ClientError, Exception) as exc:
+            logger.warning(f"Bedrock Tool Calling converse failed ({exc}). Running local deterministic agent fallback.")
+            return self._run_local_fallback(user_prompt)
+
+    def _run_local_fallback(self, user_prompt: str) -> Dict[str, Any]:
+        """
+        Deterministic local fallback agent used when AWS Bedrock is offline or awaiting credentials.
+        Extracts company name, resolves ticker, fetches SEC filings, and formats an executive summary.
+        """
+        tools_executed = []
+        company_query = None
+
+        # Detect company name from prompt
+        for name in ["apple", "tesla", "microsoft", "amazon", "google", "alphabet", "nvidia", "meta", "netflix", "walmart"]:
+            if name in user_prompt.lower():
+                company_query = name
+                break
+
+        if not company_query:
+            words = user_prompt.split()
+            company_query = words[-1] if words else "Apple"
+
+        # 1. Resolve ticker
+        ticker_res = self.execute_tool("lookup_company_ticker", {"company_name": company_query})
+        tools_executed.append({"tool": "lookup_company_ticker", "input": {"company_name": company_query}, "result": ticker_res})
+
+        filings_res = {"filings": []}
+        if ticker_res.get("success"):
+            # 2. Fetch SEC 10-Ks
+            filings_res = self.execute_tool("fetch_sec_10k_filings", {"ticker_or_company": ticker_res["ticker"], "limit_years": 5})
+            tools_executed.append({"tool": "fetch_sec_10k_filings", "input": {"ticker": ticker_res["ticker"]}, "result": filings_res})
+
+        # 3. Query local metrics
+        metrics_res = self.execute_tool("query_processed_metrics", {"company": company_query})
+        tools_executed.append({"tool": "query_processed_metrics", "input": {"company": company_query}, "result": metrics_res})
+
+        # Format synthetic answer
+        company_name = ticker_res.get("company", company_query.title())
+        ticker = ticker_res.get("ticker", "UNKNOWN")
+        filings = filings_res.get("filings", [])
+
+        lines = [
+            f"### Executive Intelligence Report: {company_name} ({ticker})",
+            f"**SEC Central Index Key (CIK):** `{ticker_res.get('cik', 'N/A')}`",
+            "",
+            f"**Historical 10-K Filings Discovered on SEC EDGAR (Last {len(filings)} Years):**"
+        ]
+
+        for f in filings:
+            lines.append(
+                f"* **{f.get('year')} Form 10-K** (Period: {f.get('report_date', 'N/A')}, Filed: {f.get('filing_date', 'N/A')}) — [SEC Archive Link]({f.get('url')})"
+            )
+
+        if not filings:
+            lines.append("* *No external SEC filings downloaded yet or offline mode active.*")
+
+        lines.extend([
+            "",
+            "**Active Pipeline Status:**",
+            f"The agent successfully triggered automated retrieval for {company_name}. "
+            "Filings can be passed into the asynchronous S3 + Step Functions pipeline for full parsing, Titan embedding, and Claude 3 Haiku KPI extraction."
+        ])
+
+        return {
+            "success": True,
+            "answer": "\n".join(lines),
+            "tools_used": tools_executed,
+            "turns": 1,
+            "mode": "deterministic_fallback"
+        }
+
+
+research_agent = ResearchAgent()
