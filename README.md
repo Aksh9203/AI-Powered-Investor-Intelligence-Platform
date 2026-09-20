@@ -1,6 +1,6 @@
 # AI-Powered Investor Intelligence Platform
 
-<img width="1906" height="945" alt="RAGproject" src="https://github.com/user-attachments/assets/5024af81-e07e-47ed-a4ab-a40c439522f2" />
+<!-- <img width="1906" height="945" alt="RAGproject" src="https://github.com/user-attachments/assets/5024af81-e07e-47ed-a4ab-a40c439522f2" /> -->
 
 An enterprise-grade, event-driven financial document intelligence and autonomous research platform. Built on an AWS-native, cost-optimized serverless foundation, the platform transforms complex 10-K annual reports, 10-Q quarterly filings, and proprietary corporate documents into structured investment insights, financial visualizations, and a grounded conversational AI interface.
 
