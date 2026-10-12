@@ -10,19 +10,36 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import text
 
 from backend.config.settings import get_settings
+from backend.config.security import limiter
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 from backend.routes import (
     ingestion_router,
     chat_router,
     websocket_router
 )
 
-# Configure logging
+# Configure structured logging (Tier 4 observability)
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+    format="%(asctime)s [%(levelname)s] [%(name)s]: %(message)s"
 )
 logger = logging.getLogger("backend.app")
 settings = get_settings()
+
+# Initialize centralized observability (Sentry / CloudWatch integration - Tier 4)
+if getattr(settings, "SENTRY_DSN", None):
+    try:
+        import sentry_sdk
+        sentry_sdk.init(
+            dsn=settings.SENTRY_DSN,
+            traces_sample_rate=1.0,
+            profiles_sample_rate=1.0,
+            environment=settings.ENVIRONMENT,
+        )
+        logger.info("Sentry centralized observability initialized successfully.")
+    except Exception as sentry_err:
+        logger.warning(f"Could not initialize Sentry: {sentry_err}")
 
 templates = Jinja2Templates(directory="frontend/templates")
 
@@ -158,10 +175,14 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS configuration
+# Rate limiting state and handler (Tier 3)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# CORS configuration (Tier 3 security)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.get_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

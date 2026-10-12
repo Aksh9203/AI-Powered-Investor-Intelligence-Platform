@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import uuid
-from fastapi import APIRouter, BackgroundTasks, File, UploadFile, HTTPException
+from fastapi import APIRouter, BackgroundTasks, File, UploadFile, HTTPException, Request, Depends
 from fastapi.responses import JSONResponse
 
 from backend.ingestion.s3_upload import s3_uploader
@@ -10,6 +10,7 @@ from backend.ingestion.document_parser import document_parser
 from backend.rag.chunker import chunker
 from backend.rag.kpi_extractor import kpi_extractor
 from backend.vectorstore.pgvector_store import vector_store
+from backend.config.security import limiter, verify_api_key
 try:
     from backend.database.connection import SessionLocal
     from backend.database.models import FinancialMetric
@@ -112,8 +113,10 @@ async def process_document_pipeline(
         )
 
 
-@router.post("/upload")
+@router.post("/upload", dependencies=[Depends(verify_api_key)])
+@limiter.limit("10/minute")
 async def upload_document(
+    request: Request,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...)
 ):

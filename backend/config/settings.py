@@ -43,6 +43,19 @@ class Settings(BaseSettings):
     # Local storage fallback for uploads
     LOCAL_DATA_DIR: str = "data"
 
+    # Security & Rate Limiting (Tier 3)
+    API_KEY: Optional[str] = None
+    ALLOWED_ORIGINS: str = "*"
+    RATE_LIMIT_PER_MINUTE: str = "30/minute"
+
+    # Observability (Tier 4)
+    SENTRY_DSN: Optional[str] = None
+
+    def get_cors_origins(self) -> list[str]:
+        if not self.ALLOWED_ORIGINS or self.ALLOWED_ORIGINS.strip() == "*":
+            return ["*"]
+        return [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
+
 
 @lru_cache()
 def get_settings() -> Settings:

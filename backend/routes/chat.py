@@ -1,11 +1,12 @@
 import logging
 from typing import Optional
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request, Depends
 from pydantic import BaseModel
 
 from backend.llm.bedrock_client import bedrock_client
 from backend.vectorstore.pgvector_store import vector_store
 from backend.agents.research_agent import research_agent
+from backend.config.security import limiter, verify_api_key
 
 logger = logging.getLogger("backend.routes.chat")
 router = APIRouter()
@@ -21,8 +22,9 @@ class ChatRequest(BaseModel):
         return (self.question or self.query or "").strip()
 
 
-@router.post("/chat")
-async def chat(request: ChatRequest):
+@router.post("/chat", dependencies=[Depends(verify_api_key)])
+@limiter.limit("20/minute")
+async def chat(request: Request, body: ChatRequest):
     """
     Dual-mode Chat endpoint:
     1. Agentic Mode: Triggered for public company investigation ("Give me a report on...", "Fetch filings...")
@@ -31,7 +33,7 @@ async def chat(request: ChatRequest):
        and Claude 3 Haiku.
     """
     try:
-        user_query = request.get_prompt()
+        user_query = body.get_prompt()
         if not user_query:
             raise HTTPException(status_code=400, detail="Query or question is required.")
 
@@ -43,7 +45,7 @@ async def chat(request: ChatRequest):
         ]
 
         # 1. Route to Autonomous Research Agent if requesting public company investigation
-        if any(trigger in q_lower for trigger in agent_triggers) and not request.company:
+        if any(trigger in q_lower for trigger in agent_triggers) and not body.company:
             logger.info("Routing query to Autonomous Research Agent...")
             agent_result = research_agent.run(user_query)
             ans = agent_result.get("answer", "Agent finished analysis.")
@@ -57,8 +59,8 @@ async def chat(request: ChatRequest):
         # 2. Standard Grounded RAG flow across pgvector store
         chunks = vector_store.similarity_search(
             query=user_query,
-            company=request.company,
-            year=str(request.year) if request.year else None,
+            company=body.company,
+            year=str(body.year) if body.year else None,
             k=4
         )
 
@@ -91,7 +93,7 @@ Analyst Answer:"""
         except Exception as llm_exc:
             logger.warning(f"Bedrock invocation failed ({llm_exc}). Providing fallback analyst response.")
             answer = (
-                f"Based on the available report data for {request.company or 'the company'}: "
+                f"Based on the available report data for {body.company or 'the company'}: "
                 f"We received your inquiry '{user_query}'. Please verify your AWS Bedrock credentials "
                 f"or model access for Claude 3 Haiku to generate live conversational completions."
             )
