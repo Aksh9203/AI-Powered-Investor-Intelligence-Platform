@@ -92,7 +92,7 @@ jobs:
 
       - name: Log in to Amazon ECR (Optional)
         id: login-ecr
-        if: steps.aws-creds.outcome == 'success' && secrets.AWS_ACCESS_KEY_ID != ''
+        if: steps.aws-creds.outcome == 'success'
         continue-on-error: true
         uses: aws-actions/amazon-ecr-login@v2
 
@@ -113,11 +113,16 @@ jobs:
       # 3. Optional Continuous Deployment Trigger (AWS App Runner / ECS)
       # =====================================================================
       - name: Deploy to AWS App Runner (Optional)
-        if: env.APP_RUNNER_SERVICE_ARN != ''
+        if: steps.login-ecr.outcome == 'success'
+        continue-on-error: true
         env:
           APP_RUNNER_SERVICE_ARN: ${{ secrets.APP_RUNNER_SERVICE_ARN }}
         run: |
-          echo "Triggering AWS App Runner deployment..."
-          aws apprunner start-deployment \
-            --service-arn $APP_RUNNER_SERVICE_ARN \
-            --region ${{ env.AWS_REGION }}
+          if [ -n "$APP_RUNNER_SERVICE_ARN" ]; then
+            echo "Triggering AWS App Runner deployment..."
+            aws apprunner start-deployment \
+              --service-arn $APP_RUNNER_SERVICE_ARN \
+              --region ${{ env.AWS_REGION }}
+          else
+            echo "No APP_RUNNER_SERVICE_ARN configured, skipping deployment."
+          fi
