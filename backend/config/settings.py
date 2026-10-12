@@ -30,6 +30,15 @@ class Settings(BaseSettings):
     # AWS Step Functions
     STEP_FUNCTIONS_STATE_MACHINE_ARN: Optional[str] = None
 
+    # LLM Provider: 'gemini' (Free Google AI Studio) or 'bedrock' (AWS Bedrock)
+    LLM_PROVIDER: str = "gemini"
+    GEMINI_API_KEY: Optional[str] = None
+    GEMINI_MODEL_ID: str = "gemini-2.5-flash"
+    GEMINI_EMBEDDING_MODEL_ID: str = "gemini-embedding-001"
+
+    # SEC EDGAR User-Agent (Free official SEC access requirement)
+    SEC_EDGAR_USER_AGENT: str = "InvestorIntelligenceAdmin admin@investorintel.local"
+
     # Amazon Bedrock Models (strictly adhere to project directive)
     BEDROCK_TEXT_MODEL_ID: str = "anthropic.claude-3-haiku-20240307-v1:0"
     BEDROCK_EMBEDDING_MODEL_ID: str = "amazon.titan-embed-text-v1"

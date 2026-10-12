@@ -3,7 +3,8 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Request, Depends
 from pydantic import BaseModel
 
-from backend.llm.bedrock_client import bedrock_client
+from backend.config.settings import get_settings
+from backend.llm import get_llm_client
 from backend.vectorstore.pgvector_store import vector_store
 from backend.agents.research_agent import research_agent
 from backend.config.security import limiter, verify_api_key
@@ -83,19 +84,20 @@ User Question: {user_query}
 
 Analyst Answer:"""
 
+        settings = get_settings()
         try:
-            answer = bedrock_client.generate_text(
+            answer = get_llm_client().generate_text(
                 prompt=user_prompt,
                 system_prompt=system_prompt,
                 max_tokens=1024,
                 temperature=0.2
             )
         except Exception as llm_exc:
-            logger.warning(f"Bedrock invocation failed ({llm_exc}). Providing fallback analyst response.")
+            logger.warning(f"LLM ({settings.LLM_PROVIDER}) invocation failed ({llm_exc}). Providing fallback analyst response.")
             answer = (
                 f"Based on the available report data for {body.company or 'the company'}: "
-                f"We received your inquiry '{user_query}'. Please verify your AWS Bedrock credentials "
-                f"or model access for Claude 3 Haiku to generate live conversational completions."
+                f"We received your inquiry '{user_query}'. Please verify your {settings.LLM_PROVIDER.upper()} API credentials "
+                f"in .env to generate live conversational completions."
             )
 
         return {

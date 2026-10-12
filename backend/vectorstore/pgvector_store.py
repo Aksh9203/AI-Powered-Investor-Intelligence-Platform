@@ -3,7 +3,7 @@ import logging
 from typing import Any, Dict, List, Optional
 from sqlalchemy import text
 
-from backend.llm.bedrock_client import bedrock_client
+from backend.llm import get_llm_client
 
 logger = logging.getLogger("backend.vectorstore.pgvector")
 
@@ -58,13 +58,13 @@ class PgVectorStore:
                     if not content.strip():
                         continue
 
-                    # Generate vector embedding via Amazon Bedrock Titan
+                    # Generate dense vector embedding via configured provider (Gemini or Bedrock)
                     try:
-                        embedding = bedrock_client.get_embedding(content)
+                        embedding = get_llm_client().get_embedding(content)
                         # Format as pgvector vector string '[0.1, 0.2, ...]'
                         embedding_str = "[" + ",".join(str(f) for f in embedding) + "]"
                     except Exception as exc:
-                        logger.warning(f"Could not generate Bedrock embedding for chunk: {exc}")
+                        logger.warning(f"Could not generate vector embedding for chunk: {exc}")
                         embedding_str = None
 
                     doc_name = document_name or chunk.get("document_id") or chunk.get("company", "document")
@@ -110,7 +110,7 @@ class PgVectorStore:
             return []
 
         try:
-            query_embedding = bedrock_client.get_embedding(query)
+            query_embedding = get_llm_client().get_embedding(query)
             embedding_str = "[" + ",".join(str(f) for f in query_embedding) + "]"
 
             # Search with pgvector cosine distance

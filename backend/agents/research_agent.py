@@ -124,7 +124,67 @@ When asked about a public company:
 
     def run(self, user_prompt: str) -> Dict[str, Any]:
         """
-        Executes the autonomous agent loop using Bedrock Converse API with Tool Calling.
+        Executes the autonomous agent loop using configured LLM provider:
+        - Google Gemini (Gemini 2.5 Flash with Tool Calling)
+        - Amazon Bedrock (Claude 3 Haiku with Tool Calling)
+        - Deterministic fallback if offline or credentials are unset
+        """
+        if settings.LLM_PROVIDER.lower() == "gemini":
+            return self._run_gemini_agent(user_prompt)
+
+        return self._run_bedrock_agent(user_prompt)
+
+    def _run_gemini_agent(self, user_prompt: str) -> Dict[str, Any]:
+        """
+        Executes autonomous agent loop using Google Gemini 2.5 Flash Tool Calling.
+        """
+        from backend.llm.gemini_client import gemini_client
+        client = gemini_client.client
+        if client is None:
+            logger.info("Gemini client not initialized (GEMINI_API_KEY missing). Falling back to local agent.")
+            return self._run_local_fallback(user_prompt)
+
+        try:
+            from google.genai import types
+
+            def lookup_company_ticker(company_name: str) -> dict:
+                """Resolves a company name to its stock ticker and official SEC CIK number."""
+                return self.execute_tool("lookup_company_ticker", {"company_name": company_name})
+
+            def fetch_sec_10k_filings(ticker_or_company: str, limit_years: int = 5) -> dict:
+                """Fetches official SEC EDGAR 10-K annual filings for a company (up to 5 years)."""
+                return self.execute_tool("fetch_sec_10k_filings", {"ticker_or_company": ticker_or_company, "limit_years": limit_years})
+
+            def query_processed_metrics(company: str) -> dict:
+                """Queries processed financial KPI metrics stored in the platform database."""
+                return self.execute_tool("query_processed_metrics", {"company": company})
+
+            logger.info(f"Invoking Gemini Tool Calling with {settings.GEMINI_MODEL_ID}...")
+            response = client.models.generate_content(
+                model=settings.GEMINI_MODEL_ID,
+                contents=user_prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=self.SYSTEM_PROMPT,
+                    tools=[lookup_company_ticker, fetch_sec_10k_filings, query_processed_metrics],
+                    temperature=0.1,
+                    max_output_tokens=2048,
+                )
+            )
+
+            final_text = response.text or ""
+            return {
+                "success": True,
+                "answer": final_text,
+                "provider": f"Gemini ({settings.GEMINI_MODEL_ID})"
+            }
+
+        except Exception as exc:
+            logger.warning(f"Gemini Tool Calling failed ({exc}). Running local deterministic agent fallback.")
+            return self._run_local_fallback(user_prompt)
+
+    def _run_bedrock_agent(self, user_prompt: str) -> Dict[str, Any]:
+        """
+        Executes autonomous agent loop using Bedrock Converse API with Tool Calling.
         """
         messages = [
             {

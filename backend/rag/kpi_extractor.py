@@ -3,7 +3,7 @@ import logging
 import re
 from typing import Any, Dict, Optional
 
-from backend.llm.bedrock_client import bedrock_client
+from backend.llm import get_llm_client
 
 logger = logging.getLogger("backend.rag.kpi_extractor")
 
@@ -71,7 +71,7 @@ Document Excerpt:
 JSON Output:"""
 
         try:
-            raw_response = bedrock_client.generate_text(
+            raw_response = get_llm_client().generate_text(
                 prompt=prompt,
                 system_prompt=self.SYSTEM_PROMPT,
                 max_tokens=2048,
