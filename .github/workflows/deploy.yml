@@ -48,6 +48,10 @@ jobs:
         run: |
           python tests/test_api.py
 
+      - name: Run Security & Rate Limiting Tests
+        run: |
+          python tests/test_security_and_limits.py
+
   # =========================================================================
   # 2. Build & Push Container Image to Amazon ECR
   # =========================================================================

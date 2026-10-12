@@ -579,6 +579,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const xhr = new XMLHttpRequest();
         xhr.open('POST', '/api/upload', true);
 
+        const storedKey = localStorage.getItem('api_key') || new URLSearchParams(window.location.search).get('api_key');
+        if (storedKey) {
+            xhr.setRequestHeader('X-API-Key', storedKey);
+        }
+
         xhr.upload.onprogress = (e) => {
             if (e.lengthComputable) {
                 const percent = Math.round((e.loaded / e.total) * 45);
@@ -757,9 +762,15 @@ async function sendMessage() {
             payload.year = selectedYear;
         }
 
+        const reqHeaders = { 'Content-Type': 'application/json' };
+        const storedKey = localStorage.getItem('api_key') || new URLSearchParams(window.location.search).get('api_key');
+        if (storedKey) {
+            reqHeaders['X-API-Key'] = storedKey;
+        }
+
         const response = await fetch('/api/chat', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: reqHeaders,
             body: JSON.stringify(payload)
         });
 
