@@ -8,6 +8,7 @@ from backend.config.settings import get_settings
 from backend.llm.bedrock_client import bedrock_client
 from backend.tools.ticker_tool import ticker_tool
 from backend.tools.sec_edgar_tool import sec_edgar_tool
+from backend.tools.yahoo_finance_tool import yahoo_finance_tool
 
 logger = logging.getLogger("backend.agents.research")
 settings = get_settings()
@@ -21,14 +22,15 @@ class ResearchAgent:
     """
 
     SYSTEM_PROMPT = """You are an elite Autonomous Financial Research Agent.
-You assist investors by investigating public companies, locating official SEC EDGAR 10-K filings,
-and synthesizing financial insights.
+You assist investors by investigating public companies, retrieving real-time stock market data,
+locating official SEC EDGAR 10-K filings, and synthesizing financial insights.
 
 When asked about a public company:
 1. Use `lookup_company_ticker` to resolve the company to its official ticker and SEC CIK.
-2. Use `fetch_sec_10k_filings` to retrieve recent 10-K annual reports (up to 5 years).
-3. Use `query_processed_metrics` to check if financial KPIs are already stored in the platform database.
-4. Present a comprehensive, executive financial report summarizing findings, filing history, and key metrics.
+2. Use `fetch_live_market_data` to retrieve real-time stock price, day change, market capitalization, P/E ratio, and Wall Street consensus.
+3. Use `fetch_sec_10k_filings` to retrieve recent 10-K annual reports (up to 5 years).
+4. Use `query_processed_metrics` to check if financial KPIs are already stored in the platform database.
+5. Present a comprehensive, executive financial report synthesizing live market valuation with audited SEC filing history.
 """
 
     TOOLS_CONFIG = {
@@ -47,6 +49,24 @@ When asked about a public company:
                                 }
                             },
                             "required": ["company_name"]
+                        }
+                    }
+                }
+            },
+            {
+                "toolSpec": {
+                    "name": "fetch_live_market_data",
+                    "description": "Fetches real-time stock quotes, market cap, P/E ratios, and analyst consensus from Yahoo Finance.",
+                    "inputSchema": {
+                        "json": {
+                            "type": "object",
+                            "properties": {
+                                "ticker": {
+                                    "type": "string",
+                                    "description": "The stock ticker symbol (e.g. AAPL, TSLA, MSFT)."
+                                }
+                            },
+                            "required": ["ticker"]
                         }
                     }
                 }
@@ -105,6 +125,10 @@ When asked about a public company:
             company_name = tool_input.get("company_name", "")
             return ticker_tool.resolve(company_name)
 
+        elif tool_name == "fetch_live_market_data":
+            ticker = tool_input.get("ticker", "")
+            return yahoo_finance_tool.fetch_live_market_data(ticker)
+
         elif tool_name == "fetch_sec_10k_filings":
             ticker = tool_input.get("ticker_or_company", "")
             years = int(tool_input.get("limit_years", 5))
@@ -151,6 +175,10 @@ When asked about a public company:
                 """Resolves a company name to its stock ticker and official SEC CIK number."""
                 return self.execute_tool("lookup_company_ticker", {"company_name": company_name})
 
+            def fetch_live_market_data(ticker: str) -> dict:
+                """Fetches real-time stock quotes, market cap, P/E ratios, and analyst consensus from Yahoo Finance."""
+                return self.execute_tool("fetch_live_market_data", {"ticker": ticker})
+
             def fetch_sec_10k_filings(ticker_or_company: str, limit_years: int = 5) -> dict:
                 """Fetches official SEC EDGAR 10-K annual filings for a company (up to 5 years)."""
                 return self.execute_tool("fetch_sec_10k_filings", {"ticker_or_company": ticker_or_company, "limit_years": limit_years})
@@ -165,7 +193,7 @@ When asked about a public company:
                 contents=user_prompt,
                 config=types.GenerateContentConfig(
                     system_instruction=self.SYSTEM_PROMPT,
-                    tools=[lookup_company_ticker, fetch_sec_10k_filings, query_processed_metrics],
+                    tools=[lookup_company_ticker, fetch_live_market_data, fetch_sec_10k_filings, query_processed_metrics],
                     temperature=0.1,
                     max_output_tokens=2048,
                 )
@@ -294,13 +322,18 @@ When asked about a public company:
         ticker_res = self.execute_tool("lookup_company_ticker", {"company_name": company_query})
         tools_executed.append({"tool": "lookup_company_ticker", "input": {"company_name": company_query}, "result": ticker_res})
 
+        market_res = {"success": False}
         filings_res = {"filings": []}
         if ticker_res.get("success"):
-            # 2. Fetch SEC 10-Ks
+            # 2. Fetch live market stats from Yahoo Finance
+            market_res = self.execute_tool("fetch_live_market_data", {"ticker": ticker_res["ticker"]})
+            tools_executed.append({"tool": "fetch_live_market_data", "input": {"ticker": ticker_res["ticker"]}, "result": market_res})
+
+            # 3. Fetch SEC 10-Ks
             filings_res = self.execute_tool("fetch_sec_10k_filings", {"ticker_or_company": ticker_res["ticker"], "limit_years": 5})
             tools_executed.append({"tool": "fetch_sec_10k_filings", "input": {"ticker": ticker_res["ticker"]}, "result": filings_res})
 
-        # 3. Query local metrics
+        # 4. Query local metrics
         metrics_res = self.execute_tool("query_processed_metrics", {"company": company_query})
         tools_executed.append({"tool": "query_processed_metrics", "input": {"company": company_query}, "result": metrics_res})
 
@@ -312,9 +345,21 @@ When asked about a public company:
         lines = [
             f"### Executive Intelligence Report: {company_name} ({ticker})",
             f"**SEC Central Index Key (CIK):** `{ticker_res.get('cik', 'N/A')}`",
-            "",
-            f"**Historical 10-K Filings Discovered on SEC EDGAR (Last {len(filings)} Years):**"
+            ""
         ]
+
+        if market_res.get("success"):
+            lines.extend([
+                "**Live Market Data (Yahoo Finance):**",
+                f"* **Current Price:** `{market_res.get('current_price')}` ({market_res.get('day_change')})",
+                f"* **Market Capitalization:** `{market_res.get('market_cap')}`",
+                f"* **52-Week Trading Range:** `{market_res.get('fifty_two_week_range')}`",
+                f"* **Valuation Multiples:** Trailing P/E: `{market_res.get('trailing_pe')}` | Forward P/E: `{market_res.get('forward_pe')}`",
+                f"* **Wall Street Target:** `{market_res.get('analyst_target_price')}` (Consensus: **{market_res.get('analyst_consensus')}**)",
+                ""
+            ])
+
+        lines.append(f"**Historical 10-K Filings Discovered on SEC EDGAR (Last {len(filings)} Years):**")
 
         for f in filings:
             lines.append(

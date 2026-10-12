@@ -7,6 +7,8 @@ from backend.tools.ticker_tool import ticker_tool
 from backend.agents.research_agent import research_agent
 from backend.database.save_metrics import parse_currency
 
+from backend.tools.yahoo_finance_tool import yahoo_finance_tool
+
 def test_ticker_tool():
     res = ticker_tool.resolve("Apple")
     assert res["success"] is True
@@ -18,6 +20,14 @@ def test_ticker_tool():
     assert res_tsla["success"] is True
     assert res_tsla["ticker"] == "TSLA"
     print("[PASS] ticker_tool.resolve('Tesla') passed:", res_tsla)
+
+def test_yahoo_finance_tool():
+    market_data = yahoo_finance_tool.fetch_live_market_data("AAPL")
+    assert market_data["success"] is True
+    assert market_data["ticker"] == "AAPL"
+    assert "current_price" in market_data
+    assert "market_cap" in market_data
+    print("[PASS] yahoo_finance_tool.fetch_live_market_data('AAPL') passed:", market_data["current_price"])
 
 def test_currency_parser():
     assert parse_currency("$391,035") == 391035.0
@@ -35,6 +45,7 @@ def test_research_agent():
 
 if __name__ == "__main__":
     test_ticker_tool()
+    test_yahoo_finance_tool()
     test_currency_parser()
     test_research_agent()
     print("All agent and tool unit tests passed!")

@@ -23,6 +23,7 @@ dependencies = [
     "slowapi>=0.1.9",
     "sentry-sdk>=2.0.0",
     "google-genai>=2.29.0",
+    "yfinance>=1.7.0",
 ]
 
 [build-system]
