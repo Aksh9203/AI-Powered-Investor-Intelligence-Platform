@@ -171,20 +171,26 @@ When asked about a public company:
         try:
             from google.genai import types
 
+            tools_executed = []
+
             def lookup_company_ticker(company_name: str) -> dict:
                 """Resolves a company name to its stock ticker and official SEC CIK number."""
+                tools_executed.append("lookup_company_ticker")
                 return self.execute_tool("lookup_company_ticker", {"company_name": company_name})
 
             def fetch_live_market_data(ticker: str) -> dict:
                 """Fetches real-time stock quotes, market cap, P/E ratios, and analyst consensus from Yahoo Finance."""
+                tools_executed.append("fetch_live_market_data")
                 return self.execute_tool("fetch_live_market_data", {"ticker": ticker})
 
             def fetch_sec_10k_filings(ticker_or_company: str, limit_years: int = 5) -> dict:
                 """Fetches official SEC EDGAR 10-K annual filings for a company (up to 5 years)."""
+                tools_executed.append("fetch_sec_10k_filings")
                 return self.execute_tool("fetch_sec_10k_filings", {"ticker_or_company": ticker_or_company, "limit_years": limit_years})
 
             def query_processed_metrics(company: str) -> dict:
                 """Queries processed financial KPI metrics stored in the platform database."""
+                tools_executed.append("query_processed_metrics")
                 return self.execute_tool("query_processed_metrics", {"company": company})
 
             logger.info(f"Invoking Gemini Tool Calling with {settings.GEMINI_MODEL_ID}...")
@@ -203,6 +209,7 @@ When asked about a public company:
             return {
                 "success": True,
                 "answer": final_text,
+                "tools_used": tools_executed,
                 "provider": f"Gemini ({settings.GEMINI_MODEL_ID})"
             }
 
