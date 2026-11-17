@@ -1,7 +1,4 @@
-import os
-import sys
-
-sys.path.insert(0, os.path.abspath("."))
+import pytest
 
 from backend.tools.ticker_tool import ticker_tool
 from backend.agents.research_agent import research_agent
@@ -21,6 +18,7 @@ def test_ticker_tool():
     assert res_tsla["ticker"] == "TSLA"
     print("[PASS] ticker_tool.resolve('Tesla') passed:", res_tsla)
 
+@pytest.mark.live
 def test_yahoo_finance_tool():
     market_data = yahoo_finance_tool.fetch_live_market_data("AAPL")
     assert market_data["success"] is True
@@ -36,16 +34,11 @@ def test_currency_parser():
     assert parse_currency(None) == 0.0
     print("[PASS] parse_currency passed including parenthesized negatives")
 
-def test_research_agent():
+def test_research_agent(fake_market_data):
     agent_output = research_agent.run("Give me a report on Apple")
     assert agent_output["success"] is True
     assert "Apple" in agent_output["answer"]
+    assert "$123.45" in agent_output["answer"]
+    assert "2024 Form 10-K" in agent_output["answer"]
     assert len(agent_output["tools_used"]) > 0
     print("[PASS] research_agent.run('Give me a report on Apple') passed")
-
-if __name__ == "__main__":
-    test_ticker_tool()
-    test_yahoo_finance_tool()
-    test_currency_parser()
-    test_research_agent()
-    print("All agent and tool unit tests passed!")
