@@ -1,5 +1,8 @@
 # AI-Powered Investor Intelligence Platform
 
+[![CI](https://github.com/Aksh9203/AI-Powered-Investor-Intelligence-Platform/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/Aksh9203/AI-Powered-Investor-Intelligence-Platform/actions/workflows/deploy.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 <!-- <img width="1906" height="945" alt="RAGproject" src="https://github.com/user-attachments/assets/5024af81-e07e-47ed-a4ab-a40c439522f2" /> -->
 
 An enterprise-grade, event-driven financial document intelligence and autonomous research platform. Built with a cost-optimized, hybrid AI foundation supporting both **Google Gemini 2.5 Flash** (zero-cost default with 1M token context) and **Amazon Bedrock (Claude 3 Haiku / Titan)**, the platform transforms complex 10-K annual reports, 10-Q quarterly filings, proprietary corporate documents, and real-time market data into structured investment insights, financial visualizations, and a grounded conversational AI interface.
@@ -277,6 +280,7 @@ AWS ECR Push & Deployment Trigger
 ├── .gitignore                     # Git tracking exclusions
 ├── CICD_Deployment_Guide.md       # Production CI/CD & GitHub Actions documentation
 ├── deployment-Document.md         # AWS infrastructure provisioning specifications
+├── LICENSE                        # MIT licence
 ├── dockerfile                     # Hardened non-root production container definition
 ├── instructions.md                # System engineering directives & specifications
 ├── project_journey.md             # Architecture decisions and migration logs
