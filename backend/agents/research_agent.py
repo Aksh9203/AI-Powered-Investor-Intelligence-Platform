@@ -313,13 +313,109 @@ When asked about a public company:
         Extracts company name, resolves ticker, fetches SEC filings, and formats an executive summary.
         """
         tools_executed = []
-        company_query = None
+        # Detect all companies mentioned in prompt
+        company_aliases = {
+            "google": "Alphabet",
+            "googl": "Alphabet",
+            "alphabet": "Alphabet",
+            "apple": "Apple",
+            "aapl": "Apple",
+            "tesla": "Tesla",
+            "tsla": "Tesla",
+            "microsoft": "Microsoft",
+            "msft": "Microsoft",
+            "amazon": "Amazon",
+            "amzn": "Amazon",
+            "nvidia": "NVIDIA",
+            "nvda": "NVIDIA",
+            "meta": "Meta",
+            "netflix": "Netflix",
+            "walmart": "Walmart"
+        }
 
-        # Detect company name from prompt
-        for name in ["apple", "tesla", "microsoft", "amazon", "google", "alphabet", "nvidia", "meta", "netflix", "walmart"]:
-            if name in user_prompt.lower():
-                company_query = name
-                break
+        detected_entities = []
+        for alias, normalized in company_aliases.items():
+            if re.search(r'\b' + re.escape(alias) + r'\b', user_prompt.lower()):
+                if normalized not in detected_entities:
+                    detected_entities.append(normalized)
+
+        # Multi-company comparison mode
+        if len(detected_entities) >= 2:
+            multi_records = []
+            for comp in detected_entities:
+                t_res = self.execute_tool("lookup_company_ticker", {"company_name": comp})
+                tools_executed.append({"tool": "lookup_company_ticker", "input": {"company_name": comp}, "result": t_res})
+                
+                m_res = {"success": False}
+                f_res = {"filings": []}
+                if t_res.get("success"):
+                    t_sym = t_res["ticker"]
+                    m_res = self.execute_tool("fetch_live_market_data", {"ticker": t_sym})
+                    tools_executed.append({"tool": "fetch_live_market_data", "input": {"ticker": t_sym}, "result": m_res})
+                    f_res = self.execute_tool("fetch_sec_10k_filings", {"ticker_or_company": t_sym, "limit_years": 3})
+                    tools_executed.append({"tool": "fetch_sec_10k_filings", "input": {"ticker": t_sym}, "result": f_res})
+
+                q_res = self.execute_tool("query_processed_metrics", {"company": comp})
+                tools_executed.append({"tool": "query_processed_metrics", "input": {"company": comp}, "result": q_res})
+
+                multi_records.append({
+                    "company": t_res.get("company", comp),
+                    "ticker": t_res.get("ticker", "N/A"),
+                    "cik": t_res.get("cik", "N/A"),
+                    "market": m_res,
+                    "filings": f_res.get("filings", []),
+                    "metrics": q_res.get("metrics")
+                })
+
+            # Format multi-company comparative report
+            title_tickers = " vs ".join([r["ticker"] for r in multi_records])
+            lines = [
+                f"### Multi-Company Institutional Benchmark: {title_tickers}",
+                f"Comparative intelligence audit across {len(multi_records)} public entities.",
+                "",
+                "| Company | Ticker | Price | Day Chg | Market Cap | Trailing P/E | Fwd P/E | Wall St Target | Consensus |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |"
+            ]
+
+            for r in multi_records:
+                m = r["market"]
+                price = m.get("current_price", "N/A") if m.get("success") else "N/A"
+                chg = m.get("day_change", "N/A") if m.get("success") else "N/A"
+                mcap = m.get("market_cap", "N/A") if m.get("success") else "N/A"
+                t_pe = str(m.get("trailing_pe", "N/A")) if m.get("success") else "N/A"
+                f_pe = str(m.get("forward_pe", "N/A")) if m.get("success") else "N/A"
+                tgt = m.get("analyst_target_price", "N/A") if m.get("success") else "N/A"
+                cons = m.get("analyst_consensus", "N/A") if m.get("success") else "N/A"
+                lines.append(f"| **{r['company']}** | `{r['ticker']}` | {price} | {chg} | {mcap} | {t_pe} | {f_pe} | {tgt} | {cons} |")
+
+            lines.extend([
+                "",
+                "**Comparative Executive Analysis & Peer Insights:**"
+            ])
+
+            for r in multi_records:
+                t = r["ticker"]
+                f_count = len(r["filings"])
+                latest_f = r["filings"][0] if r["filings"] else None
+                f_str = f"Latest 10-K: FY{latest_f.get('year')} ({latest_f.get('filing_date', 'N/A')})" if latest_f else "10-Ks synced"
+                lines.append(f"* **{r['company']} (`{t}`):** {f_str} on SEC EDGAR. Multiples reflect peer valuation positioning.")
+
+            lines.extend([
+                "",
+                "**Benchmarking Conclusion:**",
+                "Review the side-by-side operating margins, revenue scale, and cash flow conversion in the **Multi-Benchmark** analytical table to evaluate risk-adjusted capital allocation across these peers."
+            ])
+
+            return {
+                "success": True,
+                "answer": "\n".join(lines),
+                "tools_used": tools_executed,
+                "turns": 1,
+                "mode": "deterministic_multi_benchmark"
+            }
+
+        # Single company detection
+        company_query = detected_entities[0] if detected_entities else None
 
         if not company_query:
             words = user_prompt.split()

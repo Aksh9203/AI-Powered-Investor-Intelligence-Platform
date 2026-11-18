@@ -100,6 +100,26 @@ SAMPLE_METRICS = [
             "Integration of generative AI Copilots across Microsoft 365 and GitHub",
             "Market share gains in Azure AI cloud workloads"
         ]
+    },
+    {
+        "id": 4,
+        "company": "Alphabet",
+        "ticker": "GOOGL",
+        "year": "2023",
+        "revenue": "$307.39B",
+        "net_income": "$73.80B",
+        "operating_income": "$84.29B",
+        "cash_flow": "$101.75B",
+        "total_assets": "$402.39B",
+        "total_liabilities": "$119.50B",
+        "risk_factors": [
+            "Ad revenue exposure to cyclical macroeconomic advertising spend",
+            "Antitrust regulatory litigation in search distribution and ad tech"
+        ],
+        "growth_drivers": [
+            "Google Cloud annualized revenue run-rate exceeding $36B with expanding operating margins",
+            "Gemini multimodal AI model integration across Google Search, Workspace, and Android ecosystem"
+        ]
     }
 ]
 
