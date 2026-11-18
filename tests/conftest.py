@@ -18,7 +18,6 @@ os.environ.update({
     "AWS_CONFIG_FILE": os.path.join(os.path.dirname(__file__), "no-such-aws-config"),
     "AWS_EC2_METADATA_DISABLED": "true",
     # psycopg2 connects from C, so the socket guard below can't see it.
-    "POSTGRES_HOST": "127.0.0.1",
     "DATABASE_URL": "postgresql://postgres:postgres@127.0.0.1:5432/investor_intelligence",
 })
 

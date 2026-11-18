@@ -1,8 +1,5 @@
 from sqlalchemy import text
-try:
-    from backend.database.postgres_sql import get_engine
-except ImportError:
-    from database.postgres_sql import get_engine
+from backend.database.postgres_sql import get_engine
 
 def get_metrics():
     engine = get_engine()

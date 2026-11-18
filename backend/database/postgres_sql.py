@@ -1,84 +1,37 @@
-import os
-from urllib.parse import quote
+from functools import cache
 
-import psycopg2
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, make_url, text
+from sqlalchemy.engine import URL
 
+from backend.config.settings import get_settings
+
+# Also exports .env to os.environ for the tools that read os.getenv (sec_edgar_tool, ticker_tool).
 load_dotenv()
 
 
-def get_engine(database: str | None = None):
-    """
-    Create PostgreSQL connection.
-    
-    Args:
-        database: Database name. Defaults to POSTGRES_DATABASE from .env.
-    """
-    if database is None:
-        database = os.getenv("POSTGRES_DATABASE")
-    
-    host = os.getenv("POSTGRES_HOST", "localhost")
-    port = os.getenv("POSTGRES_PORT", "5432")
-    user = os.getenv("POSTGRES_USER", "postgres")
-    password = os.getenv("POSTGRES_PASSWORD", "")
-    sslmode = os.getenv("POSTGRES_SSLMODE", "prefer")
+def _database_url() -> URL:
+    """DATABASE_URL, with a bare postgresql:// mapped to psycopg2 (SQLAlchemy 2.1 would pick psycopg 3)."""
+    url = make_url(get_settings().DATABASE_URL)
+    return url.set(drivername="postgresql+psycopg2") if url.drivername == "postgresql" else url
 
-    # URL-encode credentials to handle special characters (e.g., @ in password)
-    encoded_user = quote(user or "", safe="")
-    encoded_password = quote(password or "", safe="")
 
-    connection_string = (
-        f"postgresql+psycopg2://"
-        f"{encoded_user}:{encoded_password}@{host}:{port}/{database}"
-        f"?sslmode={sslmode}"
-    )
-
-    return create_engine(connection_string)
+@cache
+def get_engine():
+    """The app's one engine and connection pool for DATABASE_URL."""
+    return create_engine(_database_url())
 
 
 def create_database() -> None:
-    """
-    Create the target database if it does not exist.
-    
-    Uses psycopg2 directly with autocommit to bypass SQLAlchemy transaction wrapping.
-    """
-    target_db = os.getenv("POSTGRES_DATABASE")
-    host = os.getenv("POSTGRES_HOST")
-    port = os.getenv("POSTGRES_PORT")
-    user = os.getenv("POSTGRES_USER")
-    password = os.getenv("POSTGRES_PASSWORD")
-    
+    """Create DATABASE_URL's database if it does not exist, via the server's 'postgres' database."""
+    url = _database_url()
+    admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
     try:
-        # Connect to default 'postgres' database using psycopg2 directly
-        conn = psycopg2.connect(
-            host=host,
-            port=port,
-            database="postgres",
-            user=user,
-            password=password,
-            sslmode="require"
-        )
-        # Enable autocommit mode before executing CREATE DATABASE
-        conn.autocommit = True
-        
-        cursor = conn.cursor()
-        try:
-            # Check if database exists
-            cursor.execute(
-                "SELECT 1 FROM pg_database WHERE datname = %s",
-                (target_db,)
-            )
-            
-            if not cursor.fetchone():
-                print(f"Database '{target_db}' does not exist. Creating...")
-                cursor.execute(f"CREATE DATABASE {target_db}")
-                print(f"Database '{target_db}' created successfully.")
+        with admin.connect() as conn:
+            if conn.execute(text("SELECT 1 FROM pg_database WHERE datname = :name"), {"name": url.database}).scalar():
+                print(f"Database '{url.database}' already exists.")
             else:
-                print(f"Database '{target_db}' already exists.")
-        finally:
-            cursor.close()
-            conn.close()
-    except Exception as exc:
-        print(f"Failed to create database: {exc}")
-        raise
+                conn.execute(text(f'CREATE DATABASE "{url.database}"'))
+                print(f"Database '{url.database}' created successfully.")
+    finally:
+        admin.dispose()

@@ -1,10 +1,7 @@
 import json
 import re
 from sqlalchemy import text
-try:
-    from backend.database.postgres_sql import get_engine
-except ImportError:
-    from database.postgres_sql import get_engine
+from backend.database.postgres_sql import get_engine
 
 def parse_currency(val_str: str) -> float:
     if not val_str:
