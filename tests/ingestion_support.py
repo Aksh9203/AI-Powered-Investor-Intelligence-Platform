@@ -4,11 +4,11 @@ No LLM, S3 or Step Functions call leaves the process: the clients are replaced a
 boundaries. Postgres tests use the `pg` fixture, which runs only when TEST_POSTGRES_PORT
 names a throwaway local database (its tables are truncated), and skips otherwise.
 """
-import asyncio
 import json
 import os
 import sys
 import time
+from datetime import datetime, timezone
 
 import pymupdf
 import pytest
@@ -17,6 +17,8 @@ from sqlalchemy import text
 import backend.rag  # noqa: F401  (package __init__ shadows the submodule names, so use sys.modules)
 import backend.vectorstore  # noqa: F401
 import backend.database  # noqa: F401
+from backend.ingestion.s3_upload import s3_uploader
+from backend.ingestion.step_functions_trigger import step_functions_trigger
 from backend.routes import ingestion
 
 KX = sys.modules["backend.rag.kpi_extractor"]
@@ -136,16 +138,83 @@ def pg(monkeypatch):
     create_tables()
     with engine.begin() as c:
         c.execute(text("TRUNCATE financial_metrics, document_embeddings RESTART IDENTITY"))
+        c.execute(text("DROP TABLE IF EXISTS ingestion_tasks"))
+    import backend.database.tasks as tasks
+    monkeypatch.setattr(tasks, "_engine", None)
     yield engine
+    if tasks._engine is not None:
+        tasks._engine.dispose()
     engine.dispose()
 
 
-def run_pipeline(monkeypatch, pdf=None, filename="tesla-2023-10k.pdf"):
-    """Run the local worker for one upload; return the (status, message) updates it published."""
-    events = []
+class FakeS3:
+    def __init__(self, error=None):
+        self.error, self.calls = error, []
 
-    async def record(task_id, status, progress, message, data=None):
-        events.append((status, message))
-    monkeypatch.setattr(ingestion.ws_manager, "broadcast_status", record)
-    asyncio.run(ingestion.process_document_pipeline("task-1", pdf or make_pdf(), filename, {"document_id": "doc-1"}))
-    return events
+    def put_object(self, **kw):
+        self.calls.append(kw)
+        if self.error:
+            raise self.error
+        return {}
+
+
+class FakeSFN:
+    def __init__(self, error=None):
+        self.error, self.calls = error, []
+
+    def start_execution(self, **kw):
+        self.calls.append(kw)
+        if self.error:
+            raise self.error
+        return {"executionArn": "arn:aws:states:us-east-1:000000000000:execution:fake:" + kw["name"]}
+
+
+@pytest.fixture
+def fake_aws(monkeypatch, tmp_path):
+    s3, sfn = FakeS3(), FakeSFN()
+    monkeypatch.setattr(s3_uploader, "_s3_client", s3)
+    monkeypatch.setattr(step_functions_trigger, "_client", sfn)
+    monkeypatch.setattr(sys.modules["backend.ingestion.s3_upload"].settings, "LOCAL_DATA_DIR", str(tmp_path))
+    return s3, sfn
+
+
+class FakeTaskStore:
+    """In-memory stand-in for backend.database.tasks with the same row shape."""
+
+    def __init__(self):
+        self.rows, self.history = {}, []
+
+    def create_task(self, task_id, filename, mode="local"):
+        self.rows[task_id] = {"task_id": task_id, "filename": filename, "status": "queued", "progress": 0,
+                              "message": None, "data": None, "mode": mode, "execution_arn": None,
+                              "updated_at": datetime.now(timezone.utc).isoformat()}
+
+    def update_task(self, task_id, status, progress, message, data=None):
+        self.rows[task_id].update(status=status, progress=progress, message=message, data=data,
+                                  updated_at=datetime.now(timezone.utc).isoformat())
+        self.history.append((status, message))
+
+    def get_task(self, task_id):
+        row = self.rows.get(task_id)
+        return dict(row) if row else None
+
+
+def install_task_store(monkeypatch):
+    import backend.database.tasks as tasks
+    store = FakeTaskStore()
+    for name in ("create_task", "update_task", "get_task"):
+        monkeypatch.setattr(tasks, name, getattr(store, name))
+    return store
+
+
+@pytest.fixture
+def task_store(monkeypatch):
+    return install_task_store(monkeypatch)
+
+
+def run_pipeline(monkeypatch, pdf=None, filename="tesla-2023-10k.pdf"):
+    """Run the local worker for one upload; return the (status, message) updates it recorded."""
+    store = install_task_store(monkeypatch)
+    store.create_task("task-1", filename)
+    ingestion.process_document_pipeline("task-1", pdf or make_pdf(), filename, {"document_id": "doc-1"})
+    return store.history
