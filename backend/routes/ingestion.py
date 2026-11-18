@@ -1,7 +1,8 @@
-import asyncio
 import logging
 import uuid
+from anyio import from_thread
 from fastapi import APIRouter, BackgroundTasks, File, UploadFile, HTTPException, Request, Depends
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from backend.ingestion.s3_upload import s3_uploader
@@ -11,46 +12,51 @@ from backend.rag.chunker import chunker
 from backend.rag.kpi_extractor import kpi_extractor
 from backend.vectorstore.pgvector_store import vector_store
 from backend.config.security import limiter, verify_api_key
-try:
-    from backend.database.connection import SessionLocal
-    from backend.database.models import FinancialMetric
-except Exception:
-    SessionLocal = None
-    FinancialMetric = None
-
+from backend.database import tasks
 from backend.routes.websocket import ws_manager
 
 logger = logging.getLogger("backend.routes.ingestion")
 router = APIRouter()
 
+TASK_STORE_UNAVAILABLE = "Task store unavailable: the database is unreachable, so documents cannot be ingested right now."
 
-async def process_document_pipeline(
+
+def publish_status(task_id: str, status: str, progress: int, message: str, data: dict = None) -> None:
+    """
+    Records a status update on the task row, which GET /api/tasks and /ws/ingestion read,
+    and echoes it to this worker's /ws/status subscribers. Call from a worker thread.
+    """
+    tasks.update_task(task_id, status, progress, message, data)
+    try:
+        from_thread.run(ws_manager.broadcast_status, task_id, status, progress, message, data)
+    except RuntimeError:
+        pass  # not on an AnyIO worker thread (a direct call), so there is no event loop to broadcast on
+
+
+def process_document_pipeline(
     task_id: str,
     file_bytes: bytes,
     filename: str,
     s3_info: dict
 ):
     """
-    Simulates / handles the local worker flow for Step Functions pipeline
-    and streams status updates over WebSockets.
+    Local worker for one upload. A plain def, so FastAPI runs it in its threadpool and the
+    blocking parser, LLM and database calls never stall the event loop.
     """
+    progress = 0
+
+    def report(status, new_progress, message, data=None):
+        nonlocal progress
+        progress = new_progress
+        publish_status(task_id, status, progress, message, data)
+
     try:
-        await ws_manager.broadcast_status(
-            task_id=task_id,
-            status="parsing",
-            progress=30,
-            message="Parsing financial document..."
-        )
+        report("parsing", 10, "Parsing financial document...")
 
         # 1. Parse PDF
         full_text, meta = document_parser.parse_pdf_bytes(file_bytes, filename)
 
-        await ws_manager.broadcast_status(
-            task_id=task_id,
-            status="extracting_kpis",
-            progress=55,
-            message="Extracting structured KPIs..."
-        )
+        report("extracting_kpis", 30, "Extracting structured KPIs...")
 
         # 2. Extract KPIs first: the LLM's company and year label the chunks and the metrics row
         kpis = kpi_extractor.extract_kpis(
@@ -61,12 +67,7 @@ async def process_document_pipeline(
         company, year = resolve_company_and_year(kpis.get("company"), kpis.get("year"), meta)
         kpis = dict(kpis, company=company, year=str(year))
 
-        await ws_manager.broadcast_status(
-            task_id=task_id,
-            status="chunking_embedding",
-            progress=80,
-            message=f"Generating embeddings & indexing in pgvector for {company} ({year})..."
-        )
+        report("chunking_embedding", 55, f"Generating embeddings & indexing in pgvector for {company} ({year})...")
 
         # 3. Chunk text and save to pgvector
         chunks = chunker.chunk_text(
@@ -77,36 +78,20 @@ async def process_document_pipeline(
         )
         vector_store.add_chunks(chunks, document_name=filename)
 
-        await ws_manager.broadcast_status(
-            task_id=task_id,
-            status="saving_database",
-            progress=92,
-            message="Persisting metrics to PostgreSQL..."
-        )
+        report("saving_database", 90, "Persisting metrics to PostgreSQL...")
 
         # 4. Save structured metrics using user's database module
         from backend.database.save_metrics import save_metrics
         save_metrics(company=company, year=year, metrics=kpis)
         logger.info(f"Successfully saved metrics for {company} ({year})")
 
-        await ws_manager.broadcast_status(
-            task_id=task_id,
-            status="completed",
-            progress=100,
-            message="Document ingestion and KPI extraction completed successfully!",
-            data=kpis
-        )
+        report("completed", 100, "Document ingestion and KPI extraction completed successfully!", kpis)
 
     except Exception as exc:
         logger.exception(f"Ingestion task {task_id} failed")
         # Driver errors can span many lines (SQL, parameters); clients get the first one.
         reason = (str(exc).strip().splitlines() or [type(exc).__name__])[0][:200]
-        await ws_manager.broadcast_status(
-            task_id=task_id,
-            status="failed",
-            progress=0,
-            message=f"Ingestion failed: {reason}"
-        )
+        publish_status(task_id, "failed", progress, f"Ingestion failed: {reason}")
 
 
 @router.post("/upload", dependencies=[Depends(verify_api_key)])
@@ -118,7 +103,7 @@ async def upload_document(
 ):
     """
     Intake endpoint for raw 10-K/10-Q PDFs.
-    Uploads to Amazon S3 and initiates the asynchronous processing pipeline.
+    Records a queued task, stores the file and initiates the asynchronous processing pipeline.
     """
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF documents are supported.")
@@ -129,10 +114,17 @@ async def upload_document(
 
     task_id = str(uuid.uuid4())
 
-    # 1. Upload to S3
+    # 1. Record the task first: progress lives in the database, so without it the upload can't be tracked
+    try:
+        await run_in_threadpool(tasks.create_task, task_id, file.filename)
+    except Exception:
+        logger.exception("Could not create ingestion task")
+        raise HTTPException(status_code=503, detail=TASK_STORE_UNAVAILABLE)
+
+    # 2. Upload to S3
     s3_info = s3_uploader.upload_file_bytes(file_bytes=file_bytes, filename=file.filename)
 
-    # 2. Trigger Step Functions execution
+    # 3. Trigger Step Functions execution
     step_functions_trigger.trigger_pipeline(
         task_id=task_id,
         s3_bucket=s3_info["s3_bucket"],
@@ -140,7 +132,7 @@ async def upload_document(
         filename=file.filename
     )
 
-    # 3. Schedule background worker
+    # 4. Schedule background worker
     background_tasks.add_task(
         process_document_pipeline,
         task_id=task_id,
@@ -159,3 +151,18 @@ async def upload_document(
             "websocket_url": f"/ws/ingestion/{task_id}"
         }
     )
+
+
+@router.get("/tasks/{task_id}", dependencies=[Depends(verify_api_key)])
+def get_task_status(task_id: str):
+    """
+    Current state of an ingestion task, as stored in the database.
+    """
+    try:
+        task = tasks.get_task(task_id)
+    except Exception:
+        logger.exception("Could not read ingestion task")
+        raise HTTPException(status_code=503, detail=TASK_STORE_UNAVAILABLE)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Unknown task")
+    return task

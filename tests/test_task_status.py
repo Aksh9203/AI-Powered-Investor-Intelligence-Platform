@@ -113,6 +113,19 @@ def test_unknown_task_websocket_sends_error_and_closes(task_store):
             ws.receive_json()
 
 
+def test_global_status_channel_still_streams_pipeline_updates(task_store, fake_aws, fake_llm, stored):
+    fake_llm()
+    client = TestClient(app)
+    with client.websocket_connect("/ws/status") as ws:
+        task_id = upload(client).json()["task_id"]
+        seen = []
+        while not seen or seen[-1] not in ("completed", "failed"):
+            msg = ws.receive_json()
+            if msg["task_id"] == task_id:
+                seen.append(msg["status"])
+    assert seen == ["parsing", "extracting_kpis", "chunking_embedding", "saving_database", "completed"]
+
+
 def test_upload_does_not_block_event_loop(task_store, fake_aws, fake_llm, stored):
     fake_llm(delay=1.0)
 
