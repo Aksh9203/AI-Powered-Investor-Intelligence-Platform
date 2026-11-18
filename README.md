@@ -71,7 +71,7 @@ The platform uses a decoupled, event-driven architecture designed to minimize la
 
 ---
 
-## Dual-Ingestion & 360° Market Intelligence Pipeline
+## Dual-Ingestion & 360Â° Market Intelligence Pipeline
 
 Standard Retrieval-Augmented Generation (RAG) applications force users to manually source, download, clean, and upload heavy financial PDFs. This platform goes beyond passive RAG by introducing an active, dual-pathway intake system combining official regulatory filings with real-time market data:
 
@@ -260,7 +260,7 @@ AWS ECR Push & Deployment Trigger
 ## Key Features & Capabilities
 
 * **Dual-Provider Hybrid LLM Support:** Seamlessly switch between Google Gemini 2.5 Flash (free default) and Amazon Bedrock (Claude 3 Haiku).
-* **360° Equity Analysis:** Combines official SEC EDGAR 10-K audited accounting figures with live Yahoo Finance stock quotes, valuation multiples, and Wall Street analyst targets.
+* **360Â° Equity Analysis:** Combines official SEC EDGAR 10-K audited accounting figures with live Yahoo Finance stock quotes, valuation multiples, and Wall Street analyst targets.
 * **Multi-Year Trend Analysis:** Compare revenue, profit margins, debt ratios, and operating cash flow across multi-year reporting cycles.
 * **Semantic Document Search:** Locate exact disclosures, accounting policies, and footnotes using natural language queries powered by dense vector embeddings.
 * **Grounded RAG Q&A:** Ask complex financial questions with answers supported by source chunk excerpts, company names, and filing years.
