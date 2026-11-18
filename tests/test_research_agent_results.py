@@ -1,6 +1,9 @@
 """The research agent never reports an empty or abandoned LLM run as a successful answer."""
+import boto3
 import pytest
+from botocore.stub import Stubber
 
+import backend.database.metrics as metrics_mod
 from backend.agents.research_agent import research_agent
 from backend.config.settings import get_settings
 from backend.llm.bedrock_client import bedrock_client
@@ -67,3 +70,18 @@ def test_fallback_reuses_tool_results_from_the_failed_llm_run(bedrock, fake_mark
                          RuntimeError("ThrottlingException")))
     research_agent.run("Give me a report on Apple")
     assert tool_calls.count("lookup_company_ticker") == 1, tool_calls
+
+
+def test_bedrock_sends_stored_metrics_back_to_the_model(bedrock, monkeypatch, fake_market_data):
+    # A real botocore client behind Stubber validates and serializes the tool result locally; nothing is sent.
+    monkeypatch.setattr(metrics_mod, "get_metrics", lambda: [
+        {"company": "Apple", "year": 2024, "revenue": "391035", "created_at": "2025-01-01T12:00:00"}])
+    real = boto3.client("bedrock-runtime", region_name="us-east-1")
+    stub = Stubber(real)
+    stub.add_response("converse", converse_response("tool_use", tool_use("query_processed_metrics", {"company": "Apple"})))
+    stub.add_response("converse", converse_response("end_turn", {"text": "Apple revenue was $391,035M."}))
+    stub.activate()
+    bedrock(real)
+    out = research_agent.run("Give me a report on Apple")
+    assert out["answer"] == "Apple revenue was $391,035M.", out
+    stub.assert_no_pending_responses()
