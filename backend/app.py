@@ -140,16 +140,17 @@ def fetch_metrics() -> List[Dict[str, Any]]:
     """
     Fetches latest metrics per company/year using user's database.metrics module.
     Falls back to benchmark sample records if database is empty or offline.
+    Each row's "source" is "database" or "sample", so callers can tell them apart.
     """
     try:
         from backend.database.metrics import get_metrics
         rows = get_metrics()
         if rows:
-            return rows
+            return [{**row, "source": "database"} for row in rows]
     except Exception as exc:
         logger.warning(f"Could not load metrics from DB ({exc}). Using benchmark sample data.")
 
-    return SAMPLE_METRICS
+    return [{**row, "source": "sample"} for row in SAMPLE_METRICS]
 
 
 @asynccontextmanager
@@ -221,7 +222,8 @@ def render_dashboard(request: Request):
         context={
             "metrics": metrics,
             "total_companies": len(companies),
-            "total_reports": len(metrics)
+            "total_reports": len(metrics),
+            "metrics_source": metrics[0]["source"]
         }
     )
 
