@@ -3,8 +3,7 @@ name: CI/CD Pipeline - Test, Build & Deploy
 on:
   push:
     branches: [ main ]
-  pull_request:
-    branches: [ main ]
+  pull_request:  # every base branch, so stacked PRs get CI too
 
 permissions:
   contents: read
