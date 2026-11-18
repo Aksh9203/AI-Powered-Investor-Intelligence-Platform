@@ -1,21 +1,30 @@
 import json
 import re
+from decimal import Decimal, InvalidOperation
 from sqlalchemy import text
 try:
     from backend.database.postgres_sql import get_engine
 except ImportError:
     from database.postgres_sql import get_engine
 
-def parse_currency(val_str: str) -> float:
-    if not val_str:
-        return 0.0
-    cleaned = re.sub(r'[$,\s]', '', str(val_str))
+SCALE_SUFFIXES = {"K": 10**3, "M": 10**6, "B": 10**9, "T": 10**12}
+
+
+def parse_currency(val_str) -> float | None:
+    """Parses a number or a display string ("$96.77B", "(1,234)"). Missing or unparseable is None, stored as NULL."""
+    if val_str is None:
+        return None
+    cleaned = re.sub(r'[$,\s]', '', str(val_str)).upper()
     if cleaned.startswith('(') and cleaned.endswith(')'):
         cleaned = "-" + cleaned[1:-1]
+    scale = SCALE_SUFFIXES.get(cleaned[-1:], 1)
+    if scale != 1:
+        cleaned = cleaned[:-1]
     try:
-        return float(cleaned)
-    except ValueError:
-        return 0.0
+        value = Decimal(cleaned) * scale
+    except InvalidOperation:
+        return None
+    return float(value) if value.is_finite() else None
 
 def save_metrics(company: str, year: int, metrics: dict) -> None:
     engine = get_engine()
