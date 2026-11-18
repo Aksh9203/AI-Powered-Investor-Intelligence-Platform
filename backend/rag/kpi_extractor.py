@@ -1,11 +1,8 @@
 import json
-import logging
 import re
 from typing import Any, Dict, Optional
 
 from backend.llm import get_llm_client
-
-logger = logging.getLogger("backend.rag.kpi_extractor")
 
 
 class KPIExtractor:
@@ -70,43 +67,25 @@ Document Excerpt:
 
 JSON Output:"""
 
+        raw_response = get_llm_client().generate_text(
+            prompt=prompt,
+            system_prompt=self.SYSTEM_PROMPT,
+            max_tokens=2048,
+            temperature=0.0
+        )
+
+        # Strip markdown fences if present
+        cleaned_text = re.sub(r"^```json\s*", "", raw_response.strip())
+        cleaned_text = re.sub(r"^```\s*", "", cleaned_text)
+        cleaned_text = re.sub(r"\s*```$", "", cleaned_text)
+
         try:
-            raw_response = get_llm_client().generate_text(
-                prompt=prompt,
-                system_prompt=self.SYSTEM_PROMPT,
-                max_tokens=2048,
-                temperature=0.0
-            )
-
-            # Strip markdown fences if present
-            cleaned_text = re.sub(r"^```json\s*", "", raw_response.strip())
-            cleaned_text = re.sub(r"^```\s*", "", cleaned_text)
-            cleaned_text = re.sub(r"\s*```$", "", cleaned_text)
-
             parsed_data = json.loads(cleaned_text)
-            return parsed_data
-
-        except Exception as exc:
-            logger.error(f"Failed to extract KPIs via Bedrock: {exc}")
-            # Return safe default structure on error
-            return {
-                "company": company_hint or "Unknown Corp",
-                "year": year_hint or "2024",
-                "revenue": 0,
-                "revenue_display": "$0",
-                "net_income": 0,
-                "net_income_display": "$0",
-                "operating_income": 0,
-                "operating_income_display": "$0",
-                "cash_flow": 0,
-                "cash_flow_display": "$0",
-                "total_assets": 0,
-                "total_assets_display": "$0",
-                "total_liabilities": 0,
-                "total_liabilities_display": "$0",
-                "growth_drivers": ["Extraction pending or unavailable"],
-                "risk_factors": ["Extraction pending or unavailable"]
-            }
+        except json.JSONDecodeError as exc:
+            raise ValueError("KPI extraction returned invalid JSON") from exc
+        if not isinstance(parsed_data, dict):
+            raise ValueError("KPI extraction returned JSON that is not an object")
+        return parsed_data
 
 
 kpi_extractor = KPIExtractor()

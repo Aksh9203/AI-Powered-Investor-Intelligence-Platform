@@ -31,6 +31,8 @@ class DocumentParser:
 
         doc.close()
         combined_text = "\n\n".join(full_text_pages)
+        if not combined_text:
+            raise ValueError("PDF has no extractable text (scanned or blank pages need OCR first)")
 
         # Extract company and year heuristics from filename or opening pages
         company, year = DocumentParser._detect_company_and_year(filename, combined_text[:3000])

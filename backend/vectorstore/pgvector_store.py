@@ -32,14 +32,16 @@ class PgVectorStore:
     ) -> int:
         """
         Embeds and stores document text chunks into the document_embeddings table.
+
+        All-or-nothing: an embedding or database failure raises and stores no rows,
+        so the return value is always the number of rows committed.
         """
         if not chunks:
             return 0
 
         engine = self._get_engine()
         if not engine:
-            logger.warning("Database engine unavailable. Skipping vector storage.")
-            return 0
+            raise RuntimeError("Database unavailable: could not store document chunks")
 
         insert_query = text("""
         INSERT INTO document_embeddings (
@@ -50,48 +52,38 @@ class PgVectorStore:
         )
         """)
 
-        inserted_count = 0
-        try:
-            with engine.begin() as conn:
-                for chunk in chunks:
-                    content = chunk.get("content", "")
-                    if not content.strip():
-                        continue
+        # Embed before opening the transaction so no connection is held across network calls.
+        rows = []
+        for chunk in chunks:
+            content = chunk.get("content", "")
+            if not content.strip():
+                continue
 
-                    # Generate dense vector embedding via configured provider (Gemini or Bedrock)
-                    try:
-                        embedding = get_llm_client().get_embedding(content)
-                        # Format as pgvector vector string '[0.1, 0.2, ...]'
-                        embedding_str = "[" + ",".join(str(f) for f in embedding) + "]"
-                    except Exception as exc:
-                        logger.warning(f"Could not generate vector embedding for chunk: {exc}")
-                        embedding_str = None
+            embedding = get_llm_client().get_embedding(content)
 
-                    doc_name = document_name or chunk.get("document_id") or chunk.get("company", "document")
-                    metadata = chunk.get("metadata", {})
-                    if "company" not in metadata and chunk.get("company"):
-                        metadata["company"] = chunk.get("company")
-                    if "year" not in metadata and chunk.get("year"):
-                        metadata["year"] = chunk.get("year")
-                    if "chunk_index" not in metadata and chunk.get("chunk_index") is not None:
-                        metadata["chunk_index"] = chunk.get("chunk_index")
+            doc_name = document_name or chunk.get("document_id") or chunk.get("company", "document")
+            metadata = chunk.get("metadata", {})
+            if "company" not in metadata and chunk.get("company"):
+                metadata["company"] = chunk.get("company")
+            if "year" not in metadata and chunk.get("year"):
+                metadata["year"] = chunk.get("year")
+            if "chunk_index" not in metadata and chunk.get("chunk_index") is not None:
+                metadata["chunk_index"] = chunk.get("chunk_index")
 
-                    params = {
-                        "document_name": str(doc_name),
-                        "chunk_text": content,
-                        "chunk_metadata": json.dumps(metadata),
-                        "embedding": embedding_str
-                    }
+            rows.append({
+                "document_name": str(doc_name),
+                "chunk_text": content,
+                "chunk_metadata": json.dumps(metadata),
+                # pgvector literal '[0.1, 0.2, ...]'
+                "embedding": "[" + ",".join(str(f) for f in embedding) + "]"
+            })
 
-                    conn.execute(insert_query, params)
-                    inserted_count += 1
+        with engine.begin() as conn:
+            for params in rows:
+                conn.execute(insert_query, params)
 
-            logger.info(f"Saved {inserted_count} chunks to document_embeddings.")
-            return inserted_count
-
-        except Exception as exc:
-            logger.error(f"Failed to add chunks to pgvector store: {exc}")
-            return inserted_count
+        logger.info(f"Saved {len(rows)} chunks to document_embeddings.")
+        return len(rows)
 
     def similarity_search(
         self,
