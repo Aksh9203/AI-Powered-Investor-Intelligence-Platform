@@ -1,11 +1,31 @@
 import logging
 import os
-from typing import List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from backend.config.settings import get_settings
 
 logger = logging.getLogger("backend.llm.gemini")
 settings = get_settings()
+
+# Candidate finish_reason name -> degraded_reason. Unlisted reasons (e.g. STOP) mean a complete answer.
+FINISH_REASON_DEGRADATION = {
+    "MAX_TOKENS": "llm_truncated",
+    "SAFETY": "guardrail",
+    "PROHIBITED_CONTENT": "guardrail",
+    "BLOCKLIST": "guardrail",
+    "SPII": "guardrail",
+    "RECITATION": "guardrail",
+}
+
+
+def read_gemini(response: Any) -> Tuple[str, Optional[str]]:
+    """Returns (text, degraded_reason) for a generate_content response."""
+    text = response.text or ""
+    candidates = getattr(response, "candidates", None) or []
+    finish = getattr(candidates[0].finish_reason, "name", None) if candidates else None
+    blocked = getattr(getattr(response, "prompt_feedback", None), "block_reason", None)
+    reason = "guardrail" if blocked else FINISH_REASON_DEGRADATION.get(finish)
+    return text, reason or (None if text else "empty_answer")
 
 
 class GeminiClient:
@@ -44,6 +64,19 @@ class GeminiClient:
         """
         Generates text using Gemini 2.5 Flash via google-genai SDK.
         """
+        return self.complete(prompt, system_prompt, max_tokens, temperature)["text"]
+
+    def complete(
+        self,
+        prompt: str,
+        system_prompt: Optional[str] = None,
+        max_tokens: int = 2048,
+        temperature: float = 0.0
+    ) -> Dict[str, Any]:
+        """
+        Like generate_text, but returns {"text", "degraded_reason", "provider"} so callers can tell
+        a complete answer from a truncated, blocked or empty one.
+        """
         client = self.client
         if client is None:
             raise RuntimeError("GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file.")
@@ -63,10 +96,11 @@ class GeminiClient:
                 contents=prompt,
                 config=config
             )
-            return response.text or ""
+            text, reason = read_gemini(response)
+            return {"text": text, "degraded_reason": reason, "provider": f"gemini:{self.model_id}"}
 
         except Exception as exc:
-            logger.error(f"Google Gemini generate_text error: {exc}")
+            logger.error(f"Google Gemini complete error: {exc}")
             raise RuntimeError(f"Google Gemini inference error: {exc}") from exc
 
     def get_embedding(self, text: str) -> List[float]:

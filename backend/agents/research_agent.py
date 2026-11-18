@@ -5,23 +5,14 @@ from typing import Dict, Any, List, Optional
 from botocore.exceptions import BotoCoreError, ClientError
 
 from backend.config.settings import get_settings
-from backend.llm.bedrock_client import bedrock_client
+from backend.llm.bedrock_client import bedrock_client, read_converse
+from backend.llm.gemini_client import read_gemini
 from backend.tools.ticker_tool import ticker_tool
 from backend.tools.sec_edgar_tool import sec_edgar_tool
 from backend.tools.yahoo_finance_tool import yahoo_finance_tool
 
 logger = logging.getLogger("backend.agents.research")
 settings = get_settings()
-
-# Bedrock Converse stopReason -> degraded_reason (None = a complete answer). Unlisted reasons map to "llm_error".
-STOP_REASON_DEGRADATION = {
-    "end_turn": None,
-    "stop_sequence": None,
-    "max_tokens": "llm_truncated",
-    "model_context_window_exceeded": "llm_truncated",
-    "guardrail_intervened": "guardrail",
-    "content_filtered": "guardrail",
-}
 
 
 class ResearchAgent:
@@ -155,7 +146,9 @@ When asked about a public company:
                             if ticker_tool.same_company(target, resolved_by_name[str(m.get("company") or "")])]
                 return {"success": True, "metrics": matching}
             except Exception as exc:
-                return {"success": False, "error": str(exc), "metrics": []}
+                # Driver errors carry hosts and credentials; they must not reach the model or the API response.
+                logger.warning(f"query_processed_metrics failed: {exc}")
+                return {"success": False, "error": "Metrics database unavailable", "metrics": []}
 
         return {"error": f"Unknown tool: {tool_name}"}
 
@@ -183,6 +176,15 @@ When asked about a public company:
             result = {"success": False, "error": f"{tool_name} failed: {exc}"}
         calls.append({"tool": tool_name, "input": tool_input, "result": result})
         return result
+
+    def _llm_result(self, user_prompt: str, text: str, reason: Optional[str], calls: List[Dict[str, Any]], provider: str) -> Dict[str, Any]:
+        """Turns the LLM's final (text, degraded_reason) into the agent result. A guardrail block is respected;
+        an empty answer falls back to the template."""
+        if reason == "guardrail":
+            return {"success": False, "answer": "", "tools_used": calls, "provider": provider, "degraded_reason": reason}
+        if not text:
+            return self._run_local_fallback(user_prompt, calls, reason)
+        return {"success": True, "answer": text, "tools_used": calls, "provider": provider, "degraded_reason": reason}
 
     def _run_gemini_agent(self, user_prompt: str) -> Dict[str, Any]:
         """
@@ -226,16 +228,8 @@ When asked about a public company:
                 )
             )
 
-            final_text = response.text or ""
-            if not final_text:
-                return self._run_local_fallback(user_prompt, calls, "empty_answer")
-            return {
-                "success": True,
-                "answer": final_text,
-                "tools_used": calls,
-                "provider": f"Gemini ({settings.GEMINI_MODEL_ID})",
-                "degraded_reason": None
-            }
+            final_text, reason = read_gemini(response)
+            return self._llm_result(user_prompt, final_text, reason, calls, f"gemini:{settings.GEMINI_MODEL_ID}")
 
         except Exception as exc:
             logger.warning(f"Gemini Tool Calling failed ({exc}). Running local deterministic agent fallback.")
@@ -299,19 +293,8 @@ When asked about a public company:
                     })
                     continue
 
-                final_text = "".join(block["text"] for block in output_msg.get("content", []) if "text" in block)
-                reason = STOP_REASON_DEGRADATION.get(stop_reason, "llm_error")
-                if reason == "guardrail":
-                    return {"success": False, "answer": "", "tools_used": calls, "turns": turn, "degraded_reason": reason}
-                if not final_text:
-                    return self._run_local_fallback(user_prompt, calls, reason or "empty_answer")
-                return {
-                    "success": True,
-                    "answer": final_text,
-                    "tools_used": calls,
-                    "turns": turn,
-                    "degraded_reason": reason
-                }
+                final_text, reason = read_converse(response)
+                return self._llm_result(user_prompt, final_text, reason, calls, f"bedrock:{settings.BEDROCK_TEXT_MODEL_ID}")
 
             return self._run_local_fallback(user_prompt, calls, "max_turns")
 
@@ -426,6 +409,7 @@ When asked about a public company:
                 "tools_used": calls,
                 "turns": 1,
                 "mode": "deterministic_multi_benchmark",
+                "provider": "template_fallback",
                 "degraded_reason": reason
             }
 
@@ -441,6 +425,7 @@ When asked about a public company:
                 "tools_used": calls,
                 "turns": 1,
                 "mode": "deterministic_fallback",
+                "provider": "template_fallback",
                 "degraded_reason": reason
             }
 
@@ -498,6 +483,7 @@ When asked about a public company:
             "tools_used": calls,
             "turns": 1,
             "mode": "deterministic_fallback",
+            "provider": "template_fallback",
             "degraded_reason": reason
         }
 

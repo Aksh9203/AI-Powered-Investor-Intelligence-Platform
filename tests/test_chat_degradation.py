@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from google.genai import types
 
+import backend.app as backend_app
 import backend.database.metrics as metrics_mod
 from backend.app import app
 from backend.config.settings import get_settings
@@ -70,6 +71,17 @@ def test_rag_llm_failure_is_flagged_not_answered(chunks, gemini):
     gemini(failing_gemini(RuntimeError("503 UNAVAILABLE")))
     data = rag()
     assert (data["answer"], data["degraded"], data["degraded_reason"]) == (None, True, "llm_unavailable")
+
+
+def test_rag_llm_failure_summarizes_stored_metrics_for_the_requested_company_only(monkeypatch, chunks, gemini):
+    monkeypatch.setattr(backend_app, "fetch_metrics", lambda: [
+        {"company": "Apple", "year": "2024", "revenue": "$391.04B"},
+        {"company": "Tesla", "year": "2023", "revenue": "$96.77B"}])
+    chunks([CHUNK])
+    gemini(failing_gemini(RuntimeError("503 UNAVAILABLE")))
+    data = rag(company="TSLA")
+    assert data["answer"].startswith("### Audited Financial Summary: Tesla"), data["answer"]
+    assert (data["provider"], data["degraded_reason"]) == ("template_fallback", "llm_unavailable")
 
 
 def test_rag_empty_llm_text_is_flagged(chunks, gemini):

@@ -1,6 +1,6 @@
 import json
 import logging
-from typing import List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -8,6 +8,23 @@ from backend.config.settings import get_settings
 
 logger = logging.getLogger("backend.llm.bedrock")
 settings = get_settings()
+
+# Converse stopReason -> degraded_reason (None = a complete answer). Unlisted reasons map to "llm_error".
+STOP_REASON_DEGRADATION = {
+    "end_turn": None,
+    "stop_sequence": None,
+    "max_tokens": "llm_truncated",
+    "model_context_window_exceeded": "llm_truncated",
+    "guardrail_intervened": "guardrail",
+    "content_filtered": "guardrail",
+}
+
+
+def read_converse(response: Dict[str, Any]) -> Tuple[str, Optional[str]]:
+    """Returns (text, degraded_reason) for a Converse response."""
+    text = "".join(block["text"] for block in response["output"]["message"].get("content", []) if "text" in block)
+    reason = STOP_REASON_DEGRADATION.get(response.get("stopReason"), "llm_error")
+    return text, reason or (None if text else "empty_answer")
 
 
 class BedrockClient:
@@ -47,6 +64,19 @@ class BedrockClient:
         """
         Generates text using Claude 3 Haiku via Bedrock Converse API.
         """
+        return self.complete(prompt, system_prompt, max_tokens, temperature)["text"]
+
+    def complete(
+        self,
+        prompt: str,
+        system_prompt: Optional[str] = None,
+        max_tokens: int = 2048,
+        temperature: float = 0.0
+    ) -> Dict[str, Any]:
+        """
+        Like generate_text, but returns {"text", "degraded_reason", "provider"} so callers can tell
+        a complete answer from a truncated, blocked or empty one.
+        """
         try:
             messages = [
                 {
@@ -68,13 +98,14 @@ class BedrockClient:
                 kwargs["system"] = [{"text": system_prompt}]
 
             response = self.client.converse(**kwargs)
-            return response["output"]["message"]["content"][0]["text"]
+            text, reason = read_converse(response)
+            return {"text": text, "degraded_reason": reason, "provider": f"bedrock:{self.text_model_id}"}
 
         except (BotoCoreError, ClientError) as exc:
             logger.error(f"Amazon Bedrock Converse error: {exc}")
             raise RuntimeError(f"Amazon Bedrock inference error: {exc}") from exc
         except Exception as exc:
-            logger.error(f"Unexpected error in Bedrock generate_text: {exc}")
+            logger.error(f"Unexpected error in Bedrock complete: {exc}")
             raise
 
     def get_embedding(self, text: str) -> List[float]:
