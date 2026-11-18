@@ -136,17 +136,6 @@ def check_database_connection() -> bool:
         return False
 
 
-def init_database() -> bool:
-    """Initialize tables and pgvector extension using user's create_table module."""
-    try:
-        from backend.database.create_table import create_tables
-        create_tables()
-        return True
-    except Exception as exc:
-        logger.warning(f"Could not auto-create tables: {exc}")
-        return False
-
-
 def fetch_metrics() -> List[Dict[str, Any]]:
     """
     Fetches latest metrics per company/year using user's database.metrics module.
@@ -167,7 +156,7 @@ def fetch_metrics() -> List[Dict[str, Any]]:
 async def lifespan(app: FastAPI):
     """
     Application startup and shutdown events.
-    Initializes PostgreSQL tables and pgvector extension if database is available.
+    The engine's first successful connection creates the tables, now or whenever the database comes up.
     """
     logger.info("Initializing AWS Investor Intelligence Platform...")
     logger.info(f"Target AWS Region: {settings.AWS_REGION}")
@@ -176,8 +165,7 @@ async def lifespan(app: FastAPI):
     logger.info(f"S3 Bucket: {settings.S3_BUCKET_NAME}")
 
     if check_database_connection():
-        logger.info("Database reachable. Initializing pgvector and tables...")
-        init_database()
+        logger.info("Database reachable.")
     else:
         logger.warning(
             "Database not currently reachable or awaiting custom setup. App running in development fallback mode."
