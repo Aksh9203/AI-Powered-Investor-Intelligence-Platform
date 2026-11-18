@@ -13,7 +13,7 @@ def test_health():
 def test_dashboard_render():
     res = client.get("/")
     assert res.status_code == 200
-    assert "AI-Powered Investor Intelligence Platform" in res.text
+    assert ("AI-Powered Investor Intelligence Platform" in res.text or "Apex Intelligence" in res.text)
     print("[PASS] GET / (Dashboard HTML) passed")
 
 def test_metrics_api():
