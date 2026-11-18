@@ -1,9 +1,12 @@
 import logging
 import uuid
+from typing import Any, Dict, Optional
 from anyio import from_thread
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, BackgroundTasks, File, UploadFile, HTTPException, Request, Depends
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 from backend.ingestion.s3_upload import s3_uploader
 from backend.ingestion.step_functions_trigger import step_functions_trigger
@@ -113,44 +116,59 @@ async def upload_document(
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
     task_id = str(uuid.uuid4())
+    mode = "aws" if step_functions_trigger.state_machine_arn else "local"
 
     # 1. Record the task first: progress lives in the database, so without it the upload can't be tracked
     try:
-        await run_in_threadpool(tasks.create_task, task_id, file.filename)
+        await run_in_threadpool(tasks.create_task, task_id, file.filename, mode)
     except Exception:
         logger.exception("Could not create ingestion task")
         raise HTTPException(status_code=503, detail=TASK_STORE_UNAVAILABLE)
 
-    # 2. Upload to S3
-    s3_info = s3_uploader.upload_file_bytes(file_bytes=file_bytes, filename=file.filename)
-
-    # 3. Trigger Step Functions execution
-    step_functions_trigger.trigger_pipeline(
-        task_id=task_id,
-        s3_bucket=s3_info["s3_bucket"],
-        s3_key=s3_info["s3_key"],
-        filename=file.filename
-    )
-
-    # 4. Schedule background worker
-    background_tasks.add_task(
-        process_document_pipeline,
-        task_id=task_id,
-        file_bytes=file_bytes,
-        filename=file.filename,
-        s3_info=s3_info
-    )
+    if mode == "local":
+        # 2. Keep the file on local disk and process it in this app
+        s3_info = s3_uploader.save_local(file_bytes, file.filename)
+        background_tasks.add_task(
+            process_document_pipeline,
+            task_id=task_id,
+            file_bytes=file_bytes,
+            filename=file.filename,
+            s3_info=s3_info
+        )
+    else:
+        # 2. AWS mode: the state machine does the work and reports progress to POST /api/tasks/{id}/events
+        s3_info = await run_aws_step(task_id, "S3 upload", s3_uploader.upload_file_bytes, file_bytes, file.filename)
+        execution = await run_aws_step(
+            task_id, "Step Functions start_execution", step_functions_trigger.trigger_pipeline,
+            task_id, s3_info["s3_bucket"], s3_info["s3_key"], file.filename
+        )
+        await run_in_threadpool(tasks.set_execution_arn, task_id, execution["execution_arn"])
 
     return JSONResponse(
         status_code=200,
         content={
             "message": "Document uploaded successfully",
             "task_id": task_id,
+            "mode": mode,
             "file_name": file.filename,
             "s3_uri": s3_info["s3_uri"],
             "websocket_url": f"/ws/ingestion/{task_id}"
         }
     )
+
+
+async def run_aws_step(task_id: str, step: str, func, *args):
+    """
+    Runs one blocking AWS call off the event loop. On failure the task is marked failed
+    and the client gets a 502, since nothing will process the upload.
+    """
+    try:
+        return await run_in_threadpool(func, *args)
+    except (BotoCoreError, ClientError) as exc:
+        logger.exception(f"{step} failed for task {task_id}")
+        detail = f"{step} failed: {exc}"
+        await run_in_threadpool(tasks.update_task, task_id, "failed", 0, detail)
+        raise HTTPException(status_code=502, detail=detail)
 
 
 @router.get("/tasks/{task_id}", dependencies=[Depends(verify_api_key)])
@@ -166,3 +184,28 @@ def get_task_status(task_id: str):
     if task is None:
         raise HTTPException(status_code=404, detail="Unknown task")
     return task
+
+
+class TaskEvent(BaseModel):
+    status: tasks.TaskStatus
+    progress: int = Field(ge=0, le=100)
+    message: Optional[str] = None
+    data: Optional[Dict[str, Any]] = None
+
+
+@router.post("/tasks/{task_id}/events", dependencies=[Depends(verify_api_key)])
+def post_task_event(task_id: str, event: TaskEvent):
+    """
+    Progress callback for the AWS pipeline. It writes through the same path as the local
+    worker, so GET /api/tasks and /ws/ingestion clients see AWS progress the same way.
+    """
+    try:
+        publish_status(task_id, event.status, event.progress, event.message, event.data)
+    except tasks.TaskNotFound:
+        raise HTTPException(status_code=404, detail="Unknown task")
+    except tasks.TaskAlreadyFinished:
+        raise HTTPException(status_code=409, detail="Task already finished; its state is final.")
+    except Exception:
+        logger.exception("Could not record ingestion task event")
+        raise HTTPException(status_code=503, detail=TASK_STORE_UNAVAILABLE)
+    return tasks.get_task(task_id)

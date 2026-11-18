@@ -3,7 +3,6 @@ import logging
 import uuid
 from typing import Dict, Any, Optional
 import boto3
-from botocore.exceptions import BotoCoreError, ClientError
 
 from backend.config.settings import get_settings
 
@@ -44,7 +43,8 @@ class StepFunctionsTrigger:
         metadata: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """
-        Starts execution of the Step Functions state machine.
+        Starts execution of the Step Functions state machine (AWS mode only).
+        Raises botocore errors; there is no local fallback.
         """
         payload = {
             "task_id": task_id,
@@ -56,29 +56,18 @@ class StepFunctionsTrigger:
 
         execution_name = f"ingest-{task_id[:8]}-{uuid.uuid4().hex[:6]}"
 
-        if self.state_machine_arn:
-            try:
-                logger.info(f"Triggering Step Functions state machine: {self.state_machine_arn}...")
-                response = self.client.start_execution(
-                    stateMachineArn=self.state_machine_arn,
-                    name=execution_name,
-                    input=json.dumps(payload)
-                )
-                logger.info(f"Step Functions execution started: {response['executionArn']}")
-                return {
-                    "task_id": task_id,
-                    "execution_arn": response["executionArn"],
-                    "status": "RUNNING",
-                    "mode": "aws_step_functions"
-                }
-            except (BotoCoreError, ClientError) as exc:
-                logger.warning(f"Could not trigger Step Functions ({exc}). Using local worker mode.")
-
+        logger.info(f"Triggering Step Functions state machine: {self.state_machine_arn}...")
+        response = self.client.start_execution(
+            stateMachineArn=self.state_machine_arn,
+            name=execution_name,
+            input=json.dumps(payload)
+        )
+        logger.info(f"Step Functions execution started: {response['executionArn']}")
         return {
             "task_id": task_id,
-            "execution_arn": f"local-exec-{execution_name}",
+            "execution_arn": response["executionArn"],
             "status": "RUNNING",
-            "mode": "local_background"
+            "mode": "aws_step_functions"
         }
 
 
