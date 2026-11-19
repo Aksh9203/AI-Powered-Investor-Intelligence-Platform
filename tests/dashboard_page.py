@@ -14,8 +14,8 @@ needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is no
 def page_spec(page_html):
     scripts = [s for s in re.findall(r"<script>(.*?)</script>", page_html, re.S) if "DOMContentLoaded" in s]
     assert len(scripts) == 1
-    seed = {i: t.strip() for i, t in re.findall(r'id="(\w+)"[^>]*>([^<]*)<', page_html) if t.strip()}
-    return {"scripts": scripts, "seed": seed}
+    seed = {i: t.strip() for i, t in re.findall(r'id="([\w-]+)"[^>]*>([^<]*)<', page_html) if t.strip()}
+    return {"scripts": scripts, "ids": re.findall(r'id="([\w-]+)"', page_html), "seed": seed}
 
 
 def run_page(page_html, scenario, tmp_path, **spec_extra):

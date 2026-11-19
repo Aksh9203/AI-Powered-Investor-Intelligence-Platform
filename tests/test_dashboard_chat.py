@@ -47,7 +47,7 @@ STATE = """
 const b = __h.bubbles(); const last = b[b.length - 1] || '';
 return {bubble: last.replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim(), html: last,
         status: __h.text('chatStatusText'), provider: __h.text('llmProviderBadge'),
-        sent: __h.fetchCalls.map(c => ({url: c.url, body: JSON.parse(c.opts.body), headers: c.opts.headers})),
+        sent: __h.fetchCalls.filter(c => c.url === '/api/chat').map(c => ({url: c.url, body: JSON.parse(c.opts.body), headers: c.opts.headers})),
         traces: __h.traces(), sendDisabled: __h.byId('btnSendChat').disabled};
 """
 
@@ -78,7 +78,7 @@ await __h.flush();
 const disabledWhilePending = __h.byId('btnSendChat').disabled;
 __h.byId('chatInput').value = 'second'; sendChatMessage(); runAgenticInquiry();
 await __h.flush();
-return {requests: __h.fetchCalls.length, disabledWhilePending, kept: __h.byId('chatInput').value};
+return {requests: __h.fetchCalls.filter(c => c.url === '/api/chat').length, disabledWhilePending, kept: __h.byId('chatInput').value};
 """
     res = run_chat(page, scenario, tmp_path)
     assert res == {"requests": 1, "disabledWhilePending": True, "kept": "second"}
@@ -194,7 +194,7 @@ def test_typed_ticker_html_never_reaches_the_page(page, tmp_path):
     scenario = """
 __h.byId('tickerInput').value = '<b>x</b>';
 runAgenticInquiry(); await __h.flush();
-return {summary: __h.byId('copilotSummaryText').innerHTML, trace: __h.byId('traceItems').innerHTML,
+return {badge: __h.byId('activeCompanyBadge').innerHTML, pills: __h.byId('tickerPills').innerHTML, trace: __h.byId('traceItems').innerHTML,
         bubbles: __h.bubbles().join(' ')};
 """
     res = run_chat(page, scenario, tmp_path)

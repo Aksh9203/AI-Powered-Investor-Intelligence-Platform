@@ -1,7 +1,9 @@
 // Runs the dashboard's real inline <script> against a small DOM, fetch and WebSocket stub. No npm packages.
 // Usage: node dashboard_harness.js spec.json -> one JSON line {errors, result}.
-// spec: {scripts: [str], seed: {id: text}, search: str, localStorage: {k: v}, prompts: [str],
-//        marked: path to marked.umd.js or null, scenario: "async JS body; __h is the harness API"}
+// spec: {scripts: [str], ids: [str], seed: {id: text}, search: str, localStorage: {k: v}, prompts: [str],
+//        routes: {url: [status, body]}, marked: path to marked.umd.js or null,
+//        scenario: "async JS body; __h is the harness API"}
+// Like a browser, getElementById returns null for an id the page doesn't have.
 const fs = require('fs');
 const vm = require('vm');
 
@@ -20,6 +22,8 @@ class El {
     this.classList = { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c),
                        toggle: c => (cls.has(c) ? (cls.delete(c), false) : (cls.add(c), true)) };
   }
+  get id() { return this._id; }
+  set id(v) { this._id = v; if (v) byId[v] = this; }
   set innerHTML(v) { this._html = String(v); this._text = undefined; this.children = []; }
   get innerHTML() { return this._html + this.children.map(c => c.outer()).join(''); }
   outer() { const t = this.tagName.toLowerCase(); return `<${t}${this.id ? ` id="${this.id}"` : ''}>${this.innerHTML}</${t}>`; }
@@ -44,10 +48,8 @@ class El {
 }
 
 const byId = {};
-const getById = id => {
-  if (!byId[id]) { byId[id] = new El('div', id); if (spec.seed && id in spec.seed) byId[id].textContent = spec.seed[id]; }
-  return byId[id];
-};
+(spec.ids || []).forEach(id => { const el = new El('div', id); if (spec.seed && id in spec.seed) el.textContent = spec.seed[id]; });
+const getById = id => byId[id] || null;
 const body = new El('body');
 const document = {
   body, getElementById: getById, createElement: tag => new El(tag),
@@ -70,7 +72,9 @@ function advance(ms) {
 }
 
 const fetchCalls = []; const sockets = [];
-let fetchImpl = () => new Promise(() => {}); // pending unless a scenario sets one
+const routes = spec.routes || {};
+// Canned routes answer from page load on; any other request stays pending unless a scenario sets a fetch.
+let fetchImpl = url => (url in routes ? respond(...routes[url]) : new Promise(() => {}));
 const fetch = (url, opts) => { fetchCalls.push({ url, opts: opts || {} }); return fetchImpl(url, opts || {}); };
 class WebSocket {
   constructor(url) { this.url = url; this.readyState = 0; this.closed = false; sockets.push(this); }
@@ -79,6 +83,12 @@ class WebSocket {
 }
 class XMLHttpRequest { constructor() { throw new Error('page used XHR'); } }
 class FormData { constructor() { this.entries = []; } append(k, v) { this.entries.push([k, v]); } }
+function respond(status, obj) {
+  return Promise.resolve({
+    ok: status >= 200 && status < 300, status, statusText: '',
+    json: () => (obj === undefined ? Promise.reject(new SyntaxError('Unexpected end of JSON input')) : Promise.resolve(obj)),
+  });
+}
 const store = Object.assign({}, spec.localStorage || {});
 const localStorage = {
   getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; },
@@ -110,11 +120,9 @@ const flush = async () => { for (let i = 0; i < 10; i++) await new Promise(r => 
 ctx.__h = {
   byId: getById, fetchCalls, sockets, alerts, clicks, errors, flush, localStorage: store,
   text: id => getById(id).textContent.replace(/\s+/g, ' ').trim(),
+  pageText: () => Object.values(byId).map(e => e.textContent).join(' ').replace(/\s+/g, ' '),
   setFetch: impl => { fetchImpl = impl; },
-  respond: (status, obj) => Promise.resolve({
-    ok: status >= 200 && status < 300, status, statusText: '',
-    json: () => (obj === undefined ? Promise.reject(new SyntaxError('Unexpected end of JSON input')) : Promise.resolve(obj)),
-  }),
+  respond,
   // Drives a socket the page opened: open, deliver a message, or close with a code.
   wsOpen: ws => { ws.readyState = 1; if (ws.onopen) ws.onopen({}); },
   wsSend: (ws, obj) => { if (ws.onmessage) ws.onmessage({ data: JSON.stringify(obj) }); },
