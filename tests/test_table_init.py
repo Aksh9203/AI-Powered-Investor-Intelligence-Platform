@@ -13,15 +13,14 @@ from backend.database.postgres_sql import get_engine
 
 @pytest.fixture
 def use_database_url(monkeypatch):
+    # Patch the shared Settings object: modules keep a reference to it, so a fresh one would leak.
     def use(url):
-        monkeypatch.setenv("DATABASE_URL", url)
-        get_settings.cache_clear()
+        monkeypatch.setattr(get_settings(), "DATABASE_URL", url)
         get_engine.cache_clear()
 
     yield use
     get_engine().dispose()
     monkeypatch.undo()
-    get_settings.cache_clear()
     get_engine.cache_clear()
 
 
