@@ -70,14 +70,10 @@ def test_get_engine_returns_one_shared_engine():
 
 def test_create_database_uses_database_url_without_requiring_ssl(fake_postgres, monkeypatch):
     port, startups = fake_postgres
-    monkeypatch.setenv("DATABASE_URL", f"postgresql://alice:pw@127.0.0.1:{port}/appdb")
-    get_settings.cache_clear()
-    try:
-        with contextlib.suppress(Exception):
-            create_database()
-    finally:
-        monkeypatch.undo()
-        get_settings.cache_clear()
+    # Patch the shared Settings object: modules keep a reference to it, so a fresh one would leak.
+    monkeypatch.setattr(get_settings(), "DATABASE_URL", f"postgresql://alice:pw@127.0.0.1:{port}/appdb")
+    with contextlib.suppress(Exception):
+        create_database()
 
     assert startups and startups[0]["user"] == "alice" and startups[0]["database"] == "postgres"
 
