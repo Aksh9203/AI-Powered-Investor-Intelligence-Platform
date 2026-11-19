@@ -13,6 +13,8 @@ from backend.database.postgres_sql import get_engine, create_database
 logger = logging.getLogger("backend.database")
 
 SCHEMA = [
+    # Serializes schema setup across worker processes: concurrent CREATE ... IF NOT EXISTS can still collide.
+    "SELECT pg_advisory_xact_lock(hashtext('investor_intelligence_schema'));",
     # Enable pgvector extension on the RDS instance
     "CREATE EXTENSION IF NOT EXISTS vector;",
     # Table for unstructured vector embeddings
@@ -41,6 +43,20 @@ SCHEMA = [
         risk_factors JSONB,
         growth_drivers JSONB,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    """,
+    # Persisted ingestion task state (backend/database/tasks.py)
+    """
+    CREATE TABLE IF NOT EXISTS ingestion_tasks (
+        task_id TEXT PRIMARY KEY,
+        filename TEXT,
+        status TEXT NOT NULL,
+        progress INT NOT NULL,
+        message TEXT,
+        data JSONB,
+        mode TEXT NOT NULL,
+        execution_arn TEXT,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     """,
 ]
