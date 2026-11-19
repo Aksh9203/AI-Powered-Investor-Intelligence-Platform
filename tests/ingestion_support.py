@@ -1,22 +1,23 @@
 """Fakes and fixtures shared by the ingestion tests.
 
 No LLM, S3 or Step Functions call leaves the process: the clients are replaced at their
-boundaries. Postgres tests use the `pg` fixture, which runs only when TEST_POSTGRES_PORT
-names a throwaway local database (its tables are truncated), and skips otherwise.
+boundaries. Postgres tests use the `pg` fixture: a fresh database on the server named by
+TEST_DATABASE_URL, dropped afterwards. They skip when it is unset or unreachable.
 """
 import json
-import os
 import sys
 import time
+import uuid
 from datetime import datetime, timezone
 
 import pymupdf
 import pytest
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 
 import backend.rag  # noqa: F401  (package __init__ shadows the submodule names, so use sys.modules)
 import backend.vectorstore  # noqa: F401
 import backend.database  # noqa: F401
+from backend.config.settings import get_settings
 from backend.ingestion.s3_upload import s3_uploader
 from backend.ingestion.step_functions_trigger import step_functions_trigger
 from backend.routes import ingestion
@@ -120,31 +121,21 @@ def stored(monkeypatch):
 
 
 @pytest.fixture
-def pg(monkeypatch):
-    port = os.environ.get("TEST_POSTGRES_PORT")
-    if not port:
-        pytest.skip("set TEST_POSTGRES_PORT to a throwaway local Postgres to run DB tests")
-    for k, v in {"POSTGRES_HOST": "127.0.0.1", "POSTGRES_PORT": port, "POSTGRES_USER": "postgres",
-                 "POSTGRES_PASSWORD": os.environ.get("TEST_POSTGRES_PASSWORD", "postgres"),
-                 "POSTGRES_DATABASE": "postgres", "POSTGRES_SSLMODE": "disable"}.items():
-        monkeypatch.setenv(k, v)
-    engine = PG.get_engine()
-    try:
-        with engine.connect() as c:
-            c.execute(text("SELECT 1"))
-    except Exception:
-        pytest.skip(f"Postgres not reachable on 127.0.0.1:{port}")
-    from backend.database.create_table import create_tables
-    create_tables()
-    with engine.begin() as c:
-        c.execute(text("TRUNCATE financial_metrics, document_embeddings RESTART IDENTITY"))
-        c.execute(text("DROP TABLE IF EXISTS ingestion_tasks"))
-    import backend.database.tasks as tasks
-    monkeypatch.setattr(tasks, "_engine", None)
-    yield engine
-    if tasks._engine is not None:
-        tasks._engine.dispose()
-    engine.dispose()
+def pg(real_postgres_url, monkeypatch):
+    """Points DATABASE_URL at a fresh database; the app's engine creates the schema on first connect."""
+    admin = create_engine(real_postgres_url, isolation_level="AUTOCOMMIT")
+    database = f"invint_test_{uuid.uuid4().hex[:8]}"
+    with admin.connect() as c:
+        c.execute(text(f'CREATE DATABASE "{database}"'))
+    monkeypatch.setattr(get_settings(), "DATABASE_URL",
+                        real_postgres_url.set(database=database).render_as_string(hide_password=False))
+    PG.get_engine.cache_clear()
+    yield PG.get_engine()
+    PG.get_engine().dispose()
+    PG.get_engine.cache_clear()
+    with admin.connect() as c:
+        c.execute(text(f'DROP DATABASE "{database}" WITH (FORCE)'))
+    admin.dispose()
 
 
 class FakeS3:

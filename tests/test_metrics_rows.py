@@ -47,6 +47,22 @@ def test_metrics_api_serves_database_rows(db_with_one_row):
     row = res.json()[0]
     assert row["company"] == "Apple"
     assert row["created_at"] == "2024-11-01T12:30:00"
+    assert (row["risk_factors"], row["growth_drivers"]) == (["Macroeconomic conditions"], ["Services revenue"])
+
+
+def test_rag_prompt_quotes_stored_risk_factors_whole(db_with_one_row, monkeypatch):
+    prompts = []
+
+    def complete(prompt, **kwargs):
+        prompts.append(prompt)
+        return {"text": "ok", "provider": "gemini:test", "degraded_reason": None}
+    monkeypatch.setattr("backend.routes.chat.get_llm_client", lambda: SimpleNamespace(complete=complete))
+    monkeypatch.setattr("backend.routes.chat.vector_store.similarity_search", lambda **kwargs: [])
+
+    TestClient(app).post("/api/chat", json={"question": "What are Apple's risks?", "mode": "rag"})
+
+    assert "Risk Factors: Macroeconomic conditions\n" in prompts[0], prompts[0]
+    assert "Growth Drivers: Services revenue\n" in prompts[0], prompts[0]
 
 
 def test_metrics_tool_result_passes_bedrock_converse_validation(db_with_one_row):

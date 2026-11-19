@@ -1,9 +1,10 @@
 import sqlite3
+import threading
 import uuid
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 
 from backend.app import app
 from backend.config.settings import get_settings
@@ -63,6 +64,35 @@ def test_tables_are_created_when_postgres_database_appears_after_startup(real_po
             assert {"financial_metrics", "document_embeddings"} <= set(inspect(get_engine()).get_table_names())
     finally:
         get_engine().dispose()
+        with admin.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{database_url.database}" WITH (FORCE)'))
+        admin.dispose()
+
+
+def test_workers_starting_together_all_set_up_the_schema(real_postgres_url, caplog):
+    database_url = real_postgres_url.set(database=f"invint_test_{uuid.uuid4().hex[:8]}")
+    admin = create_engine(real_postgres_url, isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text(f'CREATE DATABASE "{database_url.database}"'))
+    workers = [create_engine(database_url) for _ in range(8)]
+    for engine in workers:
+        event.listen(engine, "first_connect", create_table.create_schema_on_first_connect)
+    start = threading.Barrier(len(workers))
+
+    def first_connect(engine):
+        start.wait()
+        engine.connect().close()
+    try:
+        threads = [threading.Thread(target=first_connect, args=(engine,)) for engine in workers]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert "Could not auto-create tables" not in caplog.text
+        assert {"financial_metrics", "document_embeddings", "ingestion_tasks"} <= set(inspect(workers[0]).get_table_names())
+    finally:
+        for engine in workers:
+            engine.dispose()
         with admin.connect() as conn:
             conn.execute(text(f'DROP DATABASE IF EXISTS "{database_url.database}" WITH (FORCE)'))
         admin.dispose()
