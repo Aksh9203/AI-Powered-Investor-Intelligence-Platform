@@ -5,6 +5,7 @@ from typing import Set
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 
+from backend.config.security import accept_authorized_websocket
 from backend.database import tasks
 
 logger = logging.getLogger("backend.routes.websocket")
@@ -21,8 +22,7 @@ class WebSocketManager:
     def __init__(self):
         self.global_subscribers: Set[WebSocket] = set()
 
-    async def connect(self, websocket: WebSocket):
-        await websocket.accept()
+    def connect(self, websocket: WebSocket):
         self.global_subscribers.add(websocket)
         logger.info("WebSocket client connected to global status channel")
 
@@ -56,7 +56,8 @@ async def ingestion_websocket_endpoint(websocket: WebSocket, task_id: str):
     Streams the persisted task row: sent on connect and on every change, then the socket
     closes (code 1000) after a terminal state. Reads the database, so it works on any worker.
     """
-    await websocket.accept()
+    if not await accept_authorized_websocket(websocket):
+        return
     last_sent = None
     try:
         while True:
@@ -85,7 +86,9 @@ async def global_status_websocket_endpoint(websocket: WebSocket):
     """
     Subscribes client to all global events across the platform.
     """
-    await ws_manager.connect(websocket)
+    if not await accept_authorized_websocket(websocket):
+        return
+    ws_manager.connect(websocket)
     try:
         while True:
             await websocket.receive_text()

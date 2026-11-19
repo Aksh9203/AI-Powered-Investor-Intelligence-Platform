@@ -2,7 +2,7 @@ import logging
 import os
 from contextlib import asynccontextmanager
 from typing import List, Dict, Any
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -10,7 +10,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import text
 
 from backend.config.settings import get_settings
-from backend.config.security import limiter
+from backend.config.security import limiter, verify_api_key
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from backend.routes import (
@@ -228,7 +228,7 @@ def render_dashboard(request: Request):
     )
 
 
-@app.get("/api/metrics")
+@app.get("/api/metrics", dependencies=[Depends(verify_api_key)])
 def get_metrics():
     """
     Returns latest structured metrics in JSON.
