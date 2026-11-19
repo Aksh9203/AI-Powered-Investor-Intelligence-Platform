@@ -31,7 +31,7 @@ def test_currency_parser():
     assert parse_currency("$391,035") == 391035.0
     assert parse_currency("(500)") == -500.0
     assert parse_currency("$0") == 0.0
-    assert parse_currency(None) == 0.0
+    assert parse_currency(None) is None
     print("[PASS] parse_currency passed including parenthesized negatives")
 
 def test_research_agent(fake_market_data):

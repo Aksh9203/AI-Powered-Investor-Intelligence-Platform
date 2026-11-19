@@ -1,47 +1,36 @@
+import asyncio
 import json
 import logging
-from typing import Dict, Set
+from typing import Set
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi.concurrency import run_in_threadpool
+
+from backend.database import tasks
 
 logger = logging.getLogger("backend.routes.websocket")
 router = APIRouter()
 
+POLL_SECONDS = 1.0
+
 
 class WebSocketManager:
     """
-    Manages real-time WebSocket connections to stream ingestion pipeline
-    status updates directly to client browser sessions.
+    Fans ingestion status updates out to /ws/status subscribers connected to this worker process.
     """
 
     def __init__(self):
-        # Maps task_id -> set of active WebSockets
-        self.task_subscribers: Dict[str, Set[WebSocket]] = {}
-        # Global subscribers (dashboard-wide)
         self.global_subscribers: Set[WebSocket] = set()
 
-    async def connect(self, websocket: WebSocket, task_id: str = "global"):
+    async def connect(self, websocket: WebSocket):
         await websocket.accept()
-        if task_id == "global":
-            self.global_subscribers.add(websocket)
-        else:
-            if task_id not in self.task_subscribers:
-                self.task_subscribers[task_id] = set()
-            self.task_subscribers[task_id].add(websocket)
-        logger.info(f"WebSocket client connected to channel: {task_id}")
+        self.global_subscribers.add(websocket)
+        logger.info("WebSocket client connected to global status channel")
 
-    def disconnect(self, websocket: WebSocket, task_id: str = "global"):
-        if task_id == "global":
-            self.global_subscribers.discard(websocket)
-        elif task_id in self.task_subscribers:
-            self.task_subscribers[task_id].discard(websocket)
-            if not self.task_subscribers[task_id]:
-                del self.task_subscribers[task_id]
-        logger.info(f"WebSocket client disconnected from channel: {task_id}")
+    def disconnect(self, websocket: WebSocket):
+        self.global_subscribers.discard(websocket)
+        logger.info("WebSocket client disconnected from global status channel")
 
     async def broadcast_status(self, task_id: str, status: str, progress: int, message: str, data: dict = None):
-        """
-        Pushes a progress update to both specific task listeners and global listeners.
-        """
         payload = {
             "task_id": task_id,
             "status": status,
@@ -51,20 +40,11 @@ class WebSocketManager:
         }
         text_data = json.dumps(payload)
 
-        # Notify task subscribers
-        subscribers = list(self.task_subscribers.get(task_id, set()))
-        for ws in subscribers:
-            try:
-                await ws.send_text(text_data)
-            except Exception:
-                self.disconnect(ws, task_id)
-
-        # Notify global subscribers
         for ws in list(self.global_subscribers):
             try:
                 await ws.send_text(text_data)
             except Exception:
-                self.disconnect(ws, "global")
+                self.disconnect(ws)
 
 
 ws_manager = WebSocketManager()
@@ -73,15 +53,31 @@ ws_manager = WebSocketManager()
 @router.websocket("/ws/ingestion/{task_id}")
 async def ingestion_websocket_endpoint(websocket: WebSocket, task_id: str):
     """
-    Subscribes client to real-time status updates for a specific ingestion task.
+    Streams the persisted task row: sent on connect and on every change, then the socket
+    closes (code 1000) after a terminal state. Reads the database, so it works on any worker.
     """
-    await ws_manager.connect(websocket, task_id)
+    await websocket.accept()
+    last_sent = None
     try:
         while True:
-            # Keep-alive receive loop
-            await websocket.receive_text()
+            task = await run_in_threadpool(tasks.get_task, task_id)
+            if task is None:
+                await websocket.send_json({"task_id": task_id, "error": "Unknown task"})
+                await websocket.close(code=4404)
+                return
+            if task != last_sent:
+                await websocket.send_json(task)
+                last_sent = task
+            if task["status"] in tasks.TERMINAL_STATUSES:
+                await websocket.close(code=1000)
+                return
+            # Doubles as the poll interval and as disconnect detection; client messages are ignored.
+            try:
+                await asyncio.wait_for(websocket.receive_text(), timeout=POLL_SECONDS)
+            except asyncio.TimeoutError:
+                pass
     except WebSocketDisconnect:
-        ws_manager.disconnect(websocket, task_id)
+        pass
 
 
 @router.websocket("/ws/status")
@@ -89,9 +85,9 @@ async def global_status_websocket_endpoint(websocket: WebSocket):
     """
     Subscribes client to all global events across the platform.
     """
-    await ws_manager.connect(websocket, "global")
+    await ws_manager.connect(websocket)
     try:
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
-        ws_manager.disconnect(websocket, "global")
+        ws_manager.disconnect(websocket)
