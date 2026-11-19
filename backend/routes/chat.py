@@ -1,5 +1,6 @@
 import logging
-from typing import Optional
+import re
+from typing import Any, Dict, Literal, Optional
 from fastapi import APIRouter, HTTPException, Request, Depends
 from pydantic import BaseModel
 
@@ -7,10 +8,29 @@ from backend.config.settings import get_settings
 from backend.llm import get_llm_client
 from backend.vectorstore.pgvector_store import vector_store
 from backend.agents.research_agent import research_agent
+from backend.tools.ticker_tool import ticker_tool
 from backend.config.security import limiter, verify_api_key
 
 logger = logging.getLogger("backend.routes.chat")
 router = APIRouter()
+
+
+def _whole_words(phrases):
+    return re.compile(r"\b(?:" + "|".join(re.escape(p) for p in phrases) + r")\b")
+
+
+# Auto mode: public investigation, filings, or comparisons go to the agent. Whole words only, so "sector" is not "sec".
+AGENT_TRIGGERS = _whole_words([
+    "report on", "give me a report", "fetch", "download",
+    "sec", "edgar", "filing", "filings", "cik", "investigate",
+    "10-k", "10k",
+    "compare", "comparison", "better", "versus", "vs", "benchmark",
+    "peers", "difference", "ranking", "which company", "which companies"
+])
+COMPANY_MENTIONS = _whole_words([
+    "google", "alphabet", "googl", "apple", "aapl", "tesla", "tsla",
+    "microsoft", "msft", "amazon", "amzn", "nvidia", "nvda", "meta"
+])
 
 
 class ChatRequest(BaseModel):
@@ -19,9 +39,25 @@ class ChatRequest(BaseModel):
     message: Optional[str] = None
     company: Optional[str] = None
     year: Optional[int] = None
+    mode: Literal["auto", "agent", "rag"] = "auto"
 
     def get_prompt(self) -> str:
         return (self.message or self.question or self.query or "").strip()
+
+
+def _chat_response(answer: Optional[str], sources: list, mode: str, provider: Optional[str],
+                   degraded_reason: Optional[str]) -> Dict[str, Any]:
+    """answer is None when nothing usable came back; degraded_reason says why an answer is missing or weaker."""
+    return {
+        "answer": answer,
+        "response": answer,
+        "sources": sources,
+        "agentic": mode == "agent",
+        "mode": mode,
+        "provider": provider,
+        "degraded": degraded_reason is not None,
+        "degraded_reason": degraded_reason
+    }
 
 
 @router.post("/chat", dependencies=[Depends(verify_api_key)])
@@ -40,50 +76,36 @@ async def chat(request: Request, body: ChatRequest):
             raise HTTPException(status_code=400, detail="Query or question is required.")
 
         q_lower = user_query.lower()
-        agent_triggers = [
-            "report on", "give me a report", "fetch", "download", 
-            "sec", "edgar", "filing", "filings", "cik", "investigate",
-            "10-k", "10k"
-        ]
-
-        # Detect comparison terms or multi-company queries
-        comparison_triggers = [
-            "compare", "comparison", "better", "versus", "vs", "benchmark", 
-            "peers", "difference", "ranking", "which company", "which companies"
-        ]
-        is_comparison = any(t in q_lower for t in comparison_triggers)
-
-        mentioned_tickers = [
-            c for c in ["google", "alphabet", "googl", "apple", "aapl", "tesla", "tsla", 
-                        "microsoft", "msft", "amazon", "amzn", "nvidia", "nvda", "meta"]
-            if c in q_lower
-        ]
+        wants_agent = bool(AGENT_TRIGGERS.search(q_lower)) or len(set(COMPANY_MENTIONS.findall(q_lower))) >= 2
 
         # 1. Route to Autonomous Research Agent for public investigation, filings, or multi-company comparisons
-        if (any(trigger in q_lower for trigger in agent_triggers) or is_comparison or len(mentioned_tickers) >= 2):
+        if body.mode == "agent" or (body.mode == "auto" and wants_agent):
             logger.info("Routing query to Autonomous Research Agent (Agentic / Multi-Entity Mode)...")
             agent_result = research_agent.run(user_query)
-            ans = agent_result.get("answer", "Agent finished analysis.")
-            return {
-                "answer": ans,
-                "response": ans,
-                "sources": agent_result.get("tools_used", []),
-                "agentic": True
-            }
+            return _chat_response(
+                agent_result["answer"] or None, agent_result["tools_used"], "agent",
+                agent_result["provider"], agent_result["degraded_reason"]
+            )
 
         # 2. Standard Grounded RAG flow across pgvector store
-        chunks = vector_store.similarity_search(
-            query=user_query,
-            company=body.company,
-            year=str(body.year) if body.year else None,
-            k=4
-        )
+        context_reason = None
+        try:
+            chunks = vector_store.similarity_search(
+                query=user_query,
+                company=body.company,
+                year=str(body.year) if body.year else None,
+                k=4
+            )
+        except Exception as search_exc:
+            logger.warning(f"Similarity search unavailable ({search_exc}).")
+            chunks, context_reason = [], "vector_search_unavailable"
 
         context_texts = [c.get("content", "") for c in chunks if c.get("content")]
         context = "\n\n---\n\n".join(context_texts)
 
         # Fallback to structured audited metrics if vector store has no indexed chunks
         if not context:
+            context_reason = context_reason or "no_context"
             from backend.app import fetch_metrics
             metrics_list = fetch_metrics()
             target_entity = (body.company or "").lower()
@@ -132,23 +154,30 @@ Analyst Answer:"""
 
         settings = get_settings()
         try:
-            answer = get_llm_client().generate_text(
+            result = get_llm_client().complete(
                 prompt=user_prompt,
                 system_prompt=system_prompt,
                 max_tokens=1024,
                 temperature=0.2
             )
+            provider, llm_reason = result["provider"], result["degraded_reason"]
+            # A guardrail's canned refusal is not an analyst answer.
+            answer = None if llm_reason == "guardrail" else result["text"] or None
         except Exception as llm_exc:
             logger.warning(f"LLM ({settings.LLM_PROVIDER}) invocation failed ({llm_exc}). Providing fallback analyst response.")
-            # Retrieve available structured metrics for the company
-            from backend.app import fetch_metrics
-            metrics_list = fetch_metrics()
-            matched = next(
-                (m for m in metrics_list if m.get("company", "").lower() in (body.company or "").lower() or (body.company or "").lower() in m.get("company", "").lower()),
-                None
-            )
+            provider, llm_reason, answer = None, "llm_unavailable", None
+            # Retrieve available structured metrics for the requested company only
+            matched = None
+            if body.company:
+                from backend.app import fetch_metrics
+                target = ticker_tool.resolve(body.company)
+                matched = next(
+                    (m for m in fetch_metrics() if ticker_tool.same_company(target, ticker_tool.resolve(m.get("company", "")))),
+                    None
+                )
 
             if matched:
+                provider = "template_fallback"
                 c_name = matched.get("company")
                 yr = matched.get("year", "2023")
                 growth_list = "\n".join(f"* {d}" for d in matched.get("growth_drivers", []))
@@ -161,31 +190,19 @@ Analyst Answer:"""
                     f"* **Operating Cash Flow:** `{matched.get('cash_flow')}`\n"
                     f"* **Balance Sheet:** Total Assets `{matched.get('total_assets')}` vs Liabilities `{matched.get('total_liabilities')}`\n\n"
                     f"**Core Growth Drivers:**\n{growth_list}\n\n"
-                    f"**Disclosed Risk Factors (Item 1A):**\n{risk_list}\n\n"
-                    f"*For live conversational inference, ensure your {settings.LLM_PROVIDER.upper()} API credentials are configured in .env.*"
-                )
-            else:
-                answer = (
-                    f"### Financial Analysis for {body.company or 'Entity'}\n\n"
-                    f"Audited statement data retrieved for {body.company or 'the requested company'}. "
-                    f"Operating metrics indicate stable capital allocation and solvency. "
-                    f"To perform multi-entity peer comparison, switch to **Multi-Benchmark** mode or ask ALEX to fetch official SEC EDGAR 10-K filings."
+                    f"**Disclosed Risk Factors (Item 1A):**\n{risk_list}"
                 )
 
-        return {
-            "answer": answer,
-            "response": answer,
-            "sources": [
-                {
-                    "company": c.get("company"),
-                    "year": c.get("year"),
-                    "chunk_index": c.get("chunk_index"),
-                    "distance": c.get("distance")
-                }
-                for c in chunks
-            ],
-            "agentic": False
-        }
+        sources = [
+            {
+                "company": c.get("company"),
+                "year": c.get("year"),
+                "chunk_index": c.get("chunk_index"),
+                "distance": c.get("distance")
+            }
+            for c in chunks
+        ]
+        return _chat_response(answer, sources, "rag", provider, llm_reason or context_reason)
 
     except HTTPException:
         raise

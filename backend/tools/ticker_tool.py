@@ -36,6 +36,18 @@ POPULAR_TICKERS = {
     "dis": {"company": "The Walt Disney Company", "ticker": "DIS", "cik": "0001744489"},
 }
 
+LEGAL_SUFFIXES = {"the", "inc", "incorporated", "corp", "corporation", "co", "company", "com", "ltd", "limited", "plc", "llc"}
+
+
+def normalize_company_name(name: str) -> str:
+    """'Microsoft Corporation' -> 'microsoft', 'Coca-Cola Co' -> 'coca cola', '???' -> ''."""
+    words = re.sub(r"[^a-z0-9]+", " ", (name or "").lower()).split()
+    return " ".join(w for w in words if w not in LEGAL_SUFFIXES)
+
+
+# Aliases plus each company's normalized legal name ("apple", "aapl", and "apple" from "Apple Inc.")
+POPULAR_INDEX = {**{normalize_company_name(d["company"]): d for d in POPULAR_TICKERS.values()}, **POPULAR_TICKERS}
+
 
 class TickerTool:
     """
@@ -53,11 +65,11 @@ class TickerTool:
         """
         Resolves a company name or ticker query to official CIK and ticker symbol.
         """
-        cleaned = re.sub(r'[^a-zA-Z0-9\s]', '', query.strip().lower())
-        
-        # 1. Check direct popular mapping
-        if cleaned in POPULAR_TICKERS:
-            data = POPULAR_TICKERS[cleaned]
+        key = normalize_company_name(query)
+
+        # 1. Check popular aliases and legal names
+        if key in POPULAR_INDEX:
+            data = POPULAR_INDEX[key]
             return {
                 "success": True,
                 "company": data["company"],
@@ -65,32 +77,24 @@ class TickerTool:
                 "cik": str(data["cik"]).zfill(10)
             }
 
-        # 2. Check tokenized partial matches in popular list
-        tokens = cleaned.split()
-        for token in tokens:
-            if token in POPULAR_TICKERS:
-                data = POPULAR_TICKERS[token]
-                return {
-                    "success": True,
-                    "company": data["company"],
-                    "ticker": data["ticker"],
-                    "cik": str(data["cik"]).zfill(10)
-                }
-
-        # 3. Online lookup via SEC company tickers JSON
+        # 2. Online lookup via SEC company tickers JSON: exact ticker, then exact name, then whole-word name prefix
         try:
-            sec_data = self._fetch_sec_tickers()
+            sec_data = self._fetch_sec_tickers() if key else None
             if sec_data:
-                for entry in sec_data.values():
-                    c_title = entry.get("title", "").lower()
-                    c_ticker = entry.get("ticker", "").lower()
-                    if cleaned == c_ticker or cleaned in c_title or c_title in cleaned:
-                        return {
-                            "success": True,
-                            "company": entry.get("title"),
-                            "ticker": entry.get("ticker"),
-                            "cik": str(entry.get("cik_str")).zfill(10)
-                        }
+                entries = list(sec_data.values())
+                symbol = query.strip().upper()
+                entry = (
+                    next((e for e in entries if e.get("ticker", "").upper() == symbol), None)
+                    or next((e for e in entries if normalize_company_name(e.get("title", "")) == key), None)
+                    or next((e for e in entries if normalize_company_name(e.get("title", "")).startswith(key + " ")), None)
+                )
+                if entry:
+                    return {
+                        "success": True,
+                        "company": entry.get("title"),
+                        "ticker": entry.get("ticker"),
+                        "cik": str(entry.get("cik_str")).zfill(10)
+                    }
         except Exception as exc:
             logger.warning(f"Online SEC ticker resolution failed: {exc}")
 
@@ -101,6 +105,14 @@ class TickerTool:
             "ticker": query.upper(),
             "cik": None
         }
+
+    @staticmethod
+    def same_company(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+        """Compares two resolve() results by CIK, or by normalized name when either is unresolved."""
+        if a.get("cik") and b.get("cik"):
+            return a["cik"] == b["cik"]
+        name = normalize_company_name(a.get("company"))
+        return bool(name) and name == normalize_company_name(b.get("company"))
 
     def _fetch_sec_tickers(self) -> Optional[Dict[str, Any]]:
         if self._online_cache is not None:

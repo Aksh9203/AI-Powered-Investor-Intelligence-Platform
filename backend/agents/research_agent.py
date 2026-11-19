@@ -5,7 +5,8 @@ from typing import Dict, Any, List, Optional
 from botocore.exceptions import BotoCoreError, ClientError
 
 from backend.config.settings import get_settings
-from backend.llm.bedrock_client import bedrock_client
+from backend.llm.bedrock_client import bedrock_client, read_converse
+from backend.llm.gemini_client import read_gemini
 from backend.tools.ticker_tool import ticker_tool
 from backend.tools.sec_edgar_tool import sec_edgar_tool
 from backend.tools.yahoo_finance_tool import yahoo_finance_tool
@@ -139,10 +140,15 @@ When asked about a public company:
             try:
                 from backend.database.metrics import get_metrics
                 all_metrics = get_metrics()
-                matching = [m for m in all_metrics if company.lower() in str(m.get("company", "")).lower()]
+                target = ticker_tool.resolve(company)
+                resolved_by_name = {name: ticker_tool.resolve(name) for name in {str(m.get("company") or "") for m in all_metrics}}
+                matching = [m for m in all_metrics
+                            if ticker_tool.same_company(target, resolved_by_name[str(m.get("company") or "")])]
                 return {"success": True, "metrics": matching}
             except Exception as exc:
-                return {"success": False, "error": str(exc), "metrics": []}
+                # Driver errors carry hosts and credentials; they must not reach the model or the API response.
+                logger.warning(f"query_processed_metrics failed: {exc}")
+                return {"success": False, "error": "Metrics database unavailable", "metrics": []}
 
         return {"error": f"Unknown tool: {tool_name}"}
 
@@ -158,6 +164,28 @@ When asked about a public company:
 
         return self._run_bedrock_agent(user_prompt)
 
+    def _call_tool(self, tool_name: str, tool_input: Dict[str, Any], calls: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Runs a tool once per agent run and records it in `calls`; a repeat call with the same input reuses the result.
+        A tool that raises (e.g. on a bad argument from the model) returns the error as its result."""
+        for call in calls:
+            if call["tool"] == tool_name and call["input"] == tool_input:
+                return call["result"]
+        try:
+            result = self.execute_tool(tool_name, tool_input)
+        except Exception as exc:
+            result = {"success": False, "error": f"{tool_name} failed: {exc}"}
+        calls.append({"tool": tool_name, "input": tool_input, "result": result})
+        return result
+
+    def _llm_result(self, user_prompt: str, text: str, reason: Optional[str], calls: List[Dict[str, Any]], provider: str) -> Dict[str, Any]:
+        """Turns the LLM's final (text, degraded_reason) into the agent result. A guardrail block is respected;
+        an empty answer falls back to the template."""
+        if reason == "guardrail":
+            return {"success": False, "answer": "", "tools_used": calls, "provider": provider, "degraded_reason": reason}
+        if not text:
+            return self._run_local_fallback(user_prompt, calls, reason)
+        return {"success": True, "answer": text, "tools_used": calls, "provider": provider, "degraded_reason": reason}
+
     def _run_gemini_agent(self, user_prompt: str) -> Dict[str, Any]:
         """
         Executes autonomous agent loop using Google Gemini 2.5 Flash Tool Calling.
@@ -168,30 +196,25 @@ When asked about a public company:
             logger.info("Gemini client not initialized (GEMINI_API_KEY missing). Falling back to local agent.")
             return self._run_local_fallback(user_prompt)
 
+        calls: List[Dict[str, Any]] = []
         try:
             from google.genai import types
 
-            tools_executed = []
-
             def lookup_company_ticker(company_name: str) -> dict:
                 """Resolves a company name to its stock ticker and official SEC CIK number."""
-                tools_executed.append("lookup_company_ticker")
-                return self.execute_tool("lookup_company_ticker", {"company_name": company_name})
+                return self._call_tool("lookup_company_ticker", {"company_name": company_name}, calls)
 
             def fetch_live_market_data(ticker: str) -> dict:
                 """Fetches real-time stock quotes, market cap, P/E ratios, and analyst consensus from Yahoo Finance."""
-                tools_executed.append("fetch_live_market_data")
-                return self.execute_tool("fetch_live_market_data", {"ticker": ticker})
+                return self._call_tool("fetch_live_market_data", {"ticker": ticker}, calls)
 
             def fetch_sec_10k_filings(ticker_or_company: str, limit_years: int = 5) -> dict:
                 """Fetches official SEC EDGAR 10-K annual filings for a company (up to 5 years)."""
-                tools_executed.append("fetch_sec_10k_filings")
-                return self.execute_tool("fetch_sec_10k_filings", {"ticker_or_company": ticker_or_company, "limit_years": limit_years})
+                return self._call_tool("fetch_sec_10k_filings", {"ticker_or_company": ticker_or_company, "limit_years": limit_years}, calls)
 
             def query_processed_metrics(company: str) -> dict:
                 """Queries processed financial KPI metrics stored in the platform database."""
-                tools_executed.append("query_processed_metrics")
-                return self.execute_tool("query_processed_metrics", {"company": company})
+                return self._call_tool("query_processed_metrics", {"company": company}, calls)
 
             logger.info(f"Invoking Gemini Tool Calling with {settings.GEMINI_MODEL_ID}...")
             response = client.models.generate_content(
@@ -205,17 +228,12 @@ When asked about a public company:
                 )
             )
 
-            final_text = response.text or ""
-            return {
-                "success": True,
-                "answer": final_text,
-                "tools_used": tools_executed,
-                "provider": f"Gemini ({settings.GEMINI_MODEL_ID})"
-            }
+            final_text, reason = read_gemini(response)
+            return self._llm_result(user_prompt, final_text, reason, calls, f"gemini:{settings.GEMINI_MODEL_ID}")
 
         except Exception as exc:
             logger.warning(f"Gemini Tool Calling failed ({exc}). Running local deterministic agent fallback.")
-            return self._run_local_fallback(user_prompt)
+            return self._run_local_fallback(user_prompt, calls)
 
     def _run_bedrock_agent(self, user_prompt: str) -> Dict[str, Any]:
         """
@@ -228,15 +246,13 @@ When asked about a public company:
             }
         ]
 
-        tools_executed = []
+        calls: List[Dict[str, Any]] = []
         max_turns = 5
-        turn = 0
 
         try:
             client = bedrock_client.client
 
-            while turn < max_turns:
-                turn += 1
+            for turn in range(1, max_turns + 1):
                 logger.info(f"Bedrock Agent converse turn {turn}...")
 
                 response = client.converse(
@@ -261,8 +277,7 @@ When asked about a public company:
                             t_name = t_use["name"]
                             t_input = t_use.get("input", {})
 
-                            result = self.execute_tool(t_name, t_input)
-                            tools_executed.append({"tool": t_name, "input": t_input, "result": result})
+                            result = self._call_tool(t_name, t_input, calls)
 
                             tool_results_content.append({
                                 "toolResult": {
@@ -276,43 +291,29 @@ When asked about a public company:
                         "role": "user",
                         "content": tool_results_content
                     })
+                    continue
 
-                elif stop_reason in ["end_turn", "stop_sequence"]:
-                    # Agent completed its thoughts
-                    final_text = ""
-                    for block in output_msg.get("content", []):
-                        if "text" in block:
-                            final_text += block["text"]
+                final_text, reason = read_converse(response)
+                return self._llm_result(user_prompt, final_text, reason, calls, f"bedrock:{settings.BEDROCK_TEXT_MODEL_ID}")
 
-                    return {
-                        "success": True,
-                        "answer": final_text,
-                        "tools_used": tools_executed,
-                        "turns": turn
-                    }
-
-            # If max turns reached, pull last text
-            final_text = ""
-            for block in output_msg.get("content", []):
-                if "text" in block:
-                    final_text += block["text"]
-            return {
-                "success": True,
-                "answer": final_text,
-                "tools_used": tools_executed,
-                "turns": turn
-            }
+            return self._run_local_fallback(user_prompt, calls, "max_turns")
 
         except (BotoCoreError, ClientError, Exception) as exc:
             logger.warning(f"Bedrock Tool Calling converse failed ({exc}). Running local deterministic agent fallback.")
-            return self._run_local_fallback(user_prompt)
+            return self._run_local_fallback(user_prompt, calls)
 
-    def _run_local_fallback(self, user_prompt: str) -> Dict[str, Any]:
+    def _run_local_fallback(
+        self,
+        user_prompt: str,
+        calls: Optional[List[Dict[str, Any]]] = None,
+        reason: str = "llm_unavailable"
+    ) -> Dict[str, Any]:
         """
-        Deterministic local fallback agent used when AWS Bedrock is offline or awaiting credentials.
+        Deterministic local fallback agent used when the LLM is offline or gave no usable answer.
         Extracts company name, resolves ticker, fetches SEC filings, and formats an executive summary.
+        `calls` holds the tool calls the LLM run already made; their results are reused, not re-run.
         """
-        tools_executed = []
+        calls = [] if calls is None else calls
         # Detect all companies mentioned in prompt
         company_aliases = {
             "google": "Alphabet",
@@ -343,20 +344,16 @@ When asked about a public company:
         if len(detected_entities) >= 2:
             multi_records = []
             for comp in detected_entities:
-                t_res = self.execute_tool("lookup_company_ticker", {"company_name": comp})
-                tools_executed.append({"tool": "lookup_company_ticker", "input": {"company_name": comp}, "result": t_res})
-                
+                t_res = self._call_tool("lookup_company_ticker", {"company_name": comp}, calls)
+
                 m_res = {"success": False}
                 f_res = {"filings": []}
                 if t_res.get("success"):
                     t_sym = t_res["ticker"]
-                    m_res = self.execute_tool("fetch_live_market_data", {"ticker": t_sym})
-                    tools_executed.append({"tool": "fetch_live_market_data", "input": {"ticker": t_sym}, "result": m_res})
-                    f_res = self.execute_tool("fetch_sec_10k_filings", {"ticker_or_company": t_sym, "limit_years": 3})
-                    tools_executed.append({"tool": "fetch_sec_10k_filings", "input": {"ticker": t_sym}, "result": f_res})
+                    m_res = self._call_tool("fetch_live_market_data", {"ticker": t_sym}, calls)
+                    f_res = self._call_tool("fetch_sec_10k_filings", {"ticker_or_company": t_sym, "limit_years": 3}, calls)
 
-                q_res = self.execute_tool("query_processed_metrics", {"company": comp})
-                tools_executed.append({"tool": "query_processed_metrics", "input": {"company": comp}, "result": q_res})
+                q_res = self._call_tool("query_processed_metrics", {"company": comp}, calls)
 
                 multi_records.append({
                     "company": t_res.get("company", comp),
@@ -409,45 +406,46 @@ When asked about a public company:
             return {
                 "success": True,
                 "answer": "\n".join(lines),
-                "tools_used": tools_executed,
+                "tools_used": calls,
                 "turns": 1,
-                "mode": "deterministic_multi_benchmark"
+                "mode": "deterministic_multi_benchmark",
+                "provider": "template_fallback",
+                "degraded_reason": reason
             }
 
         # Single company detection
         company_query = detected_entities[0] if detected_entities else None
 
-        if not company_query:
-            words = user_prompt.split()
-            company_query = words[-1] if words else "Apple"
-
         # 1. Resolve ticker
-        ticker_res = self.execute_tool("lookup_company_ticker", {"company_name": company_query})
-        tools_executed.append({"tool": "lookup_company_ticker", "input": {"company_name": company_query}, "result": ticker_res})
+        ticker_res = self._call_tool("lookup_company_ticker", {"company_name": company_query}, calls) if company_query else {}
+        if not ticker_res.get("success"):
+            return {
+                "success": False,
+                "answer": "Could not identify a public company in this request. Name the company or its ticker and try again.",
+                "tools_used": calls,
+                "turns": 1,
+                "mode": "deterministic_fallback",
+                "provider": "template_fallback",
+                "degraded_reason": reason
+            }
 
-        market_res = {"success": False}
-        filings_res = {"filings": []}
-        if ticker_res.get("success"):
-            # 2. Fetch live market stats from Yahoo Finance
-            market_res = self.execute_tool("fetch_live_market_data", {"ticker": ticker_res["ticker"]})
-            tools_executed.append({"tool": "fetch_live_market_data", "input": {"ticker": ticker_res["ticker"]}, "result": market_res})
+        # 2. Fetch live market stats from Yahoo Finance
+        market_res = self._call_tool("fetch_live_market_data", {"ticker": ticker_res["ticker"]}, calls)
 
-            # 3. Fetch SEC 10-Ks
-            filings_res = self.execute_tool("fetch_sec_10k_filings", {"ticker_or_company": ticker_res["ticker"], "limit_years": 5})
-            tools_executed.append({"tool": "fetch_sec_10k_filings", "input": {"ticker": ticker_res["ticker"]}, "result": filings_res})
+        # 3. Fetch SEC 10-Ks
+        filings_res = self._call_tool("fetch_sec_10k_filings", {"ticker_or_company": ticker_res["ticker"], "limit_years": 5}, calls)
 
         # 4. Query local metrics
-        metrics_res = self.execute_tool("query_processed_metrics", {"company": company_query})
-        tools_executed.append({"tool": "query_processed_metrics", "input": {"company": company_query}, "result": metrics_res})
+        metrics_res = self._call_tool("query_processed_metrics", {"company": company_query}, calls)
 
         # Format synthetic answer
-        company_name = ticker_res.get("company", company_query.title())
-        ticker = ticker_res.get("ticker", "UNKNOWN")
+        company_name = ticker_res["company"]
+        ticker = ticker_res["ticker"]
         filings = filings_res.get("filings", [])
 
         lines = [
             f"### Executive Intelligence Report: {company_name} ({ticker})",
-            f"**SEC Central Index Key (CIK):** `{ticker_res.get('cik', 'N/A')}`",
+            f"**SEC Central Index Key (CIK):** `{ticker_res['cik']}`",
             ""
         ]
 
@@ -482,9 +480,11 @@ When asked about a public company:
         return {
             "success": True,
             "answer": "\n".join(lines),
-            "tools_used": tools_executed,
+            "tools_used": calls,
             "turns": 1,
-            "mode": "deterministic_fallback"
+            "mode": "deterministic_fallback",
+            "provider": "template_fallback",
+            "degraded_reason": reason
         }
 
 
