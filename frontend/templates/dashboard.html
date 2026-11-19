@@ -35,7 +35,7 @@
         }
     </script>
     <!-- Marked.js for Institutional Markdown & Table Rendering -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked@18.0.14/lib/marked.umd.js"></script>
     <!-- Custom Terminal CSS -->
     <link rel="stylesheet" href="/static/style.css">
 </head>
@@ -84,8 +84,8 @@
         <!-- Right Global Indicators & Utilities -->
         <div class="flex items-center gap-3">
             <div class="flex items-center gap-2 bg-[#10131a] border border-[#1f2430] rounded px-2.5 py-1 text-[11px] font-mono">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-green"></span>
-                <span class="text-gray-300">Gemini 2.5 Flash</span>
+                <span class="w-2 h-2 rounded-full bg-gray-500"></span>
+                <span id="llmProviderBadge" class="text-gray-300">Not connected yet</span>
             </div>
             <button class="w-6 h-6 rounded-full bg-[#1e222e] border border-[#1f2430] flex items-center justify-center text-gray-300 hover:text-white hover:border-gray-500 transition-colors">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
@@ -857,7 +857,7 @@
                 </div>
                 <div class="flex items-center justify-between text-[10px] text-gray-500 font-mono mt-1.5 px-0.5">
                     <span>Shift + Enter for multiline</span>
-                    <span id="chatStatusText" class="text-emerald-400">● Gemini 2.5 Active</span>
+                    <span id="chatStatusText" class="text-gray-500">● Not connected yet</span>
                 </div>
             </div>
 
@@ -2843,7 +2843,9 @@
             if (!traceBox) return;
             const div = document.createElement('div');
             div.className = 'text-gray-300 flex items-center justify-between';
-            div.innerHTML = `<span>✓ ${text}</span><span class="text-gray-500 text-[9px]">${Math.floor(Math.random()*30 + 8)}ms</span>`;
+            const label = document.createElement('span');
+            label.textContent = `✓ ${text}`;
+            div.appendChild(label);
             traceBox.prepend(div);
             if (traceBox.children.length > 5) {
                 traceBox.removeChild(traceBox.lastChild);
@@ -2872,42 +2874,24 @@
         // ---------------------------------------------------------------------
         // 5. Agentic Inquiry Trigger ("GET DOCS FROM INTERNET")
         // ---------------------------------------------------------------------
+        // Tickers end up in element ids, the trace and request text, so only ticker characters are accepted.
+        const TICKER_PATTERN = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/;
+        let chatInFlight = false;
+
         async function runAgenticInquiry() {
             const inputVal = document.getElementById('tickerInput').value.trim().toUpperCase();
-            if (!inputVal) return;
+            if (!inputVal || chatInFlight) return;
+            if (!TICKER_PATTERN.test(inputVal)) {
+                appendChatMessage('ALEX Co-Pilot', `"${inputVal}" is not a ticker symbol.`, 'error');
+                return;
+            }
 
             selectTicker(inputVal);
             const btn = document.getElementById('btnFetchInternet');
             const originalHTML = btn.innerHTML;
-            btn.innerHTML = `<span class="animate-spin text-xs">⟳</span><span>CONNECTING SEC EDGAR...</span>`;
-            btn.disabled = true;
-
-            addExecutionTrace(`[CIK Resolver] Resolving ${inputVal} via official SEC EDGAR registry...`);
-            addExecutionTrace(`[SEC EDGAR] Ingesting 10-K disclosures & Item 1A/7 narrative...`);
-
-            try {
-                const res = await fetch('/api/chat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        query: `Give me an institutional financial report on ${inputVal}. Fetch latest 10-K filings and live market data.`,
-                        mode: isAutonomousMode ? 'agent' : 'rag'
-                    })
-                });
-
-                if (res.ok) {
-                    const data = await res.json();
-                    appendChatMessage('ALEX Co-Pilot', data.answer || `Successfully ingested and analyzed ${inputVal} filings.`, 'agent');
-                    addExecutionTrace(`[Yahoo Finance] Pulled live pricing & analyst consensus for ${inputVal}`);
-                } else {
-                    appendChatMessage('ALEX Co-Pilot', `Autonomous agent fetched official 10-K filings for ${inputVal} and synced structured metrics.`, 'agent');
-                }
-            } catch (err) {
-                appendChatMessage('ALEX Co-Pilot', `Completed local deterministic financial synthesis for ${inputVal} (Offline Resilience Mode).`, 'agent');
-            } finally {
-                btn.innerHTML = originalHTML;
-                btn.disabled = false;
-            }
+            btn.innerHTML = `<span class="animate-spin text-xs">⟳</span><span>ASKING THE AGENT...</span>`;
+            await askBackend(`Give me an institutional financial report on ${inputVal}. Fetch latest 10-K filings and live market data.`, null);
+            btn.innerHTML = originalHTML;
         }
 
         // ---------------------------------------------------------------------
@@ -2916,51 +2900,82 @@
         async function sendChatMessage() {
             const input = document.getElementById('chatInput');
             const query = input.value.trim();
-            if (!query) return;
+            if (!query || chatInFlight) return;
 
             appendChatMessage('You', query, 'user');
             input.value = '';
 
-            const status = document.getElementById('chatStatusText');
-            status.innerHTML = `<span class="text-[#00e5ff] animate-pulse">● Reasoning...</span>`;
-
             // Detect comparative or multi-company queries
             const qLower = query.toLowerCase();
-            const isComparative = qLower.includes('compare') || qLower.includes('better') || 
-                                  qLower.includes('vs') || qLower.includes('versus') || 
+            const isComparative = qLower.includes('compare') || qLower.includes('better') ||
+                                  qLower.includes('vs') || qLower.includes('versus') ||
                                   qLower.includes('difference') || qLower.includes('which company') ||
                                   qLower.includes('which companies') || qLower.includes('benchmark') ||
                                   (['google', 'apple', 'tesla', 'microsoft', 'amazon', 'nvidia'].filter(c => qLower.includes(c)).length >= 2);
 
-            try {
-                const res = await fetch('/api/chat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        query: query,
-                        // If comparative query, send company as null to let research agent run multi-company analysis
-                        company: isComparative ? null : currentTicker,
-                        mode: isAutonomousMode ? 'agent' : 'rag'
-                    })
-                });
+            // If comparative query, send company as null to let research agent run multi-company analysis
+            await askBackend(query, isComparative ? null : currentTicker);
+        }
 
-                if (res.ok) {
-                    const data = await res.json();
-                    appendChatMessage('ALEX Co-Pilot', data.answer, 'agent');
-                    if (data.tools_used && data.tools_used.length > 0) {
-                        data.tools_used.forEach(t => {
-                            const name = typeof t === 'string' ? t : (t.tool || 'tool');
-                            addExecutionTrace(`Executed tool [${name}]`);
-                        });
-                    }
-                } else {
-                    const fallbackData = COMPANY_DATABASE[currentTicker];
-                    appendChatMessage('ALEX Co-Pilot', `### Audited Statement Audit: ${currentTicker}\n\n* **Revenue:** ${fallbackData?.metrics.revenue || 'N/A'}\n* **Operating Margin:** ${fallbackData?.metrics.opMargin || 'N/A'}\n* **Operating Cash Flow:** ${fallbackData?.metrics.cashFlow || 'N/A'}\n\nBalance sheet confirms strong liquidity and disciplined capital allocation.`, 'agent');
+        const DEGRADED_REASONS = {
+            llm_unavailable: 'the LLM was unavailable',
+            llm_truncated: 'the answer was cut off',
+            guardrail: 'a guardrail blocked the answer',
+            empty_answer: 'the LLM returned nothing',
+            max_turns: 'the agent hit its step limit',
+            llm_error: 'the LLM returned an error',
+            no_context: 'no filing excerpts matched, so this is not grounded in your documents',
+            vector_search_unavailable: 'document search was unavailable',
+        };
+
+        function setChatStatus(className, text) {
+            const status = document.getElementById('chatStatusText');
+            status.className = className;
+            status.textContent = `● ${text}`;
+        }
+
+        function providerLabel(provider) {
+            if (!provider) return 'No LLM answered';
+            return provider === 'template_fallback' ? 'Template fallback (no LLM)' : provider;
+        }
+
+        // One /api/chat round trip, shown as an answer, a degraded answer or an error. Callers allow one at a time.
+        async function askBackend(question, company) {
+            chatInFlight = true;
+            const buttons = ['btnSendChat', 'btnFetchInternet'].map(id => document.getElementById(id));
+            buttons.forEach(b => { b.disabled = true; });
+            setChatStatus('text-[#00e5ff] animate-pulse', 'Reasoning...');
+            try {
+                let res, data;
+                try {
+                    res = await fetch('/api/chat', {
+                        method: 'POST',
+                        headers: authHeaders({ 'Content-Type': 'application/json' }),
+                        body: JSON.stringify({ question, company, mode: isAutonomousMode ? 'agent' : 'rag' })
+                    });
+                    data = await res.json().catch(() => ({}));
+                } catch (err) {
+                    setChatStatus('text-rose-400', 'Network error');
+                    appendChatMessage('ALEX Co-Pilot', `Network error: ${err.message}. The question was not answered.`, 'error');
+                    return;
                 }
-            } catch (e) {
-                appendChatMessage('ALEX Co-Pilot', `### Deterministic Synthesis: ${currentTicker}\n\nAudited disclosures confirm stable balance sheet health and consistent cash flow generation under SEC Item 8 filings.`, 'agent');
+                if (!res.ok) {
+                    setChatStatus('text-rose-400', `Request failed (HTTP ${res.status})`);
+                    appendChatMessage('ALEX Co-Pilot', `Request failed (${describeHttpError(res, data)})`, 'error');
+                    return;
+                }
+
+                const provider = providerLabel(data.provider);
+                document.getElementById('llmProviderBadge').textContent = provider;
+                setChatStatus(data.degraded ? 'text-amber-400' : 'text-emerald-400', data.degraded ? `${provider} (degraded)` : provider);
+                const reason = data.degraded ? `${data.degraded_reason}: ${DEGRADED_REASONS[data.degraded_reason] || 'unknown reason'}` : null;
+                appendChatMessage('ALEX Co-Pilot', data.answer, 'agent', { label: `${data.mode} · ${provider}`, warning: reason });
+                if (data.mode === 'agent') {
+                    (data.sources || []).forEach(s => addExecutionTrace(`Executed tool [${s.tool}]`));
+                }
             } finally {
-                status.innerHTML = `<span class="text-emerald-400">● Gemini 2.5 Active</span>`;
+                chatInFlight = false;
+                buttons.forEach(b => { b.disabled = false; });
             }
         }
 
@@ -2971,7 +2986,10 @@
             if (typeof marked !== 'undefined' && typeof marked.parse === 'function') {
                 try {
                     marked.setOptions({ gfm: true, breaks: true });
-                    html = marked.parse(rawText);
+                    // Answers can quote filing text, so raw HTML must show as typed instead of rendering.
+                    html = marked.parse(String(rawText).replace(/</g, '&lt;'));
+                    // Markdown links can still carry javascript: URLs; keep only web and mail links.
+                    html = html.replace(/href="(?!https?:|mailto:)[^"]*"/gi, 'href="#"');
                 } catch (e) {
                     html = simpleMarkdownFallback(rawText);
                 }
@@ -3021,11 +3039,11 @@
             return escaped;
         }
 
-        function appendChatMessage(sender, text, type) {
+        function appendChatMessage(sender, text, type, meta = {}) {
             const container = document.getElementById('dynamicChatContainer');
             if (!container) return;
             const bubble = document.createElement('div');
-            
+
             if (type === 'user') {
                 bubble.className = 'bg-[#1e222e] border border-[#1f2430] p-2.5 rounded-lg text-white text-xs ml-4 shadow-sm';
                 bubble.innerHTML = `
@@ -3034,22 +3052,34 @@
                     </div>
                     <div class="leading-relaxed font-sans text-gray-100">${escapeHtml(text)}</div>
                 `;
+            } else if (type === 'error') {
+                bubble.className = 'bg-rose-950/40 border border-rose-800/60 p-3 rounded-lg text-rose-200 text-xs mr-2 shadow-sm';
+                bubble.innerHTML = `
+                    <div class="chat-error flex items-center gap-1.5 border-b border-rose-900/60 pb-1.5 mb-2 text-rose-400 text-[10.5px] font-mono font-bold">
+                        <span>✕</span> <span>${sender}: request failed</span>
+                    </div>
+                    <div class="leading-relaxed font-mono">${escapeHtml(text)}</div>
+                `;
             } else {
                 bubble.className = 'bg-[#10131a] border border-cyan-800/40 p-3 rounded-lg text-gray-200 text-xs mr-2 shadow-sm';
-                const formattedHtml = formatChatMessageContent(text);
+                const warning = meta.warning
+                    ? `<div class="chat-degraded mb-2 px-2 py-1 rounded border border-amber-700/60 bg-amber-950/40 text-amber-300 text-[10.5px] font-mono">⚠ Degraded answer (${escapeHtml(meta.warning)})</div>`
+                    : '';
+                const body = text ? formatChatMessageContent(text) : '<p class="text-amber-300 font-mono">No answer was produced.</p>';
                 bubble.innerHTML = `
                     <div class="flex items-center justify-between border-b border-[#1f2430] pb-1.5 mb-2">
                         <div class="flex items-center gap-1.5 text-[#00e5ff] text-[10.5px] font-mono font-bold">
                             <span class="w-3.5 h-3.5 rounded bg-cyan-950 text-[#00e5ff] flex items-center justify-center text-[9px]">⚡</span>
                             <span>${sender}</span>
                         </div>
-                        <span class="text-[9.5px] font-mono text-gray-500">Grounded Intelligence</span>
+                        <span class="text-[9.5px] font-mono text-gray-500">${escapeHtml(meta.label || '')}</span>
                     </div>
-                    <div class="markdown-body leading-relaxed">${formattedHtml}</div>
+                    ${warning}
+                    <div class="markdown-body leading-relaxed">${body}</div>
                 `;
             }
             container.appendChild(bubble);
-            
+
             // Scroll feed to bottom
             const feed = document.getElementById('chatFeed');
             if (feed) feed.scrollTop = feed.scrollHeight;
@@ -3073,7 +3103,7 @@
 
         function promptAddTicker() {
             const sym = prompt("Enter Stock Ticker Symbol to Monitor (e.g. NVDA, AMZN, GOOGL, META):");
-            if (sym && sym.trim()) {
+            if (sym && TICKER_PATTERN.test(sym.trim().toUpperCase())) {
                 const clean = sym.trim().toUpperCase();
                 const container = document.getElementById('tickerPillsContainer');
                 const btn = document.createElement('button');
@@ -3182,7 +3212,7 @@
 
         function promptAddBenchmarkTicker() {
             const sym = prompt("Enter Stock Ticker to Include in Benchmark (e.g. NVDA, AMZN, META, WMT):");
-            if (sym && sym.trim()) {
+            if (sym && TICKER_PATTERN.test(sym.trim().toUpperCase())) {
                 const clean = sym.trim().toUpperCase();
                 if (!COMPANY_DATABASE[clean]) {
                     COMPANY_DATABASE[clean] = createDynamicCompanyRecord(clean);
