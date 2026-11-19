@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from backend.config.settings import get_settings
 from backend.config.security import limiter, verify_api_key
+from backend.tools.ticker_tool import POPULAR_INDEX, normalize_company_name
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from backend.routes import (
@@ -146,11 +147,17 @@ def fetch_metrics() -> List[Dict[str, Any]]:
         from backend.database.metrics import get_metrics
         rows = get_metrics()
         if rows:
-            return [{**row, "source": "database"} for row in rows]
+            return [_labelled(row, "database") for row in rows]
     except Exception as exc:
         logger.warning(f"Could not load metrics from DB ({exc}). Using benchmark sample data.")
 
-    return [{**row, "source": "sample"} for row in SAMPLE_METRICS]
+    return [_labelled(row, "sample") for row in SAMPLE_METRICS]
+
+
+def _labelled(row: Dict[str, Any], source: str) -> Dict[str, Any]:
+    """The row plus its source and its ticker from the offline index of well-known companies ("" when unknown)."""
+    entry = POPULAR_INDEX.get(normalize_company_name(row.get("company") or ""))
+    return {**row, "ticker": row.get("ticker") or (entry["ticker"] if entry else ""), "source": source}
 
 
 @asynccontextmanager

@@ -424,7 +424,7 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-2 text-[10.5px] font-mono">
-                        <button onclick="promptAddBenchmarkTicker()" class="px-2 py-0.5 rounded bg-[#161922] border border-dashed border-[#1f2430] text-gray-300 hover:text-[#00e5ff] hover:border-[#00e5ff] transition-all">
+                        <button onclick="promptAddTicker()" class="px-2 py-0.5 rounded bg-[#161922] border border-dashed border-[#1f2430] text-gray-300 hover:text-[#00e5ff] hover:border-[#00e5ff] transition-all">
                             + Add Peer
                         </button>
                         <button onclick="toggleAllBenchmarkPeers(true)" class="px-2 py-0.5 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white transition-colors">
@@ -819,10 +819,11 @@
 
         function findCompany(text) {
             const wanted = text.trim().toLowerCase();
-            return [...companies.values()].find(c => c.name.toLowerCase() === wanted) || null;
+            return [...companies.values()].find(c => c.name.toLowerCase() === wanted || (c.ticker && c.ticker.toLowerCase() === wanted)) || null;
         }
 
-        async function loadMetrics() {
+        // Reloads every view from /api/metrics; `select` ({company, year}, e.g. a finished upload) picks what to show.
+        async function loadMetrics(select) {
             try {
                 const res = await fetch('/api/metrics', { headers: authHeaders() });
                 const body = await res.json().catch(() => null);
@@ -830,7 +831,7 @@
                 companies = new Map();
                 body.forEach(row => {
                     const name = row.company || 'Unknown company';
-                    if (!companies.has(name)) companies.set(name, { name, years: {} });
+                    if (!companies.has(name)) companies.set(name, { name, ticker: row.ticker || '', years: {} });
                     const parsed = { ...row, year: String(row.year) };
                     METRIC_FIELDS.forEach(f => { parsed[f] = toNumber(row[f]); });
                     companies.get(name).years[parsed.year] = parsed;
@@ -840,7 +841,11 @@
                 companies = new Map();
                 metricsError = err.message;
             }
-            if (!companies.has(currentCompany)) {
+            const picked = select && companies.get(select.company);
+            if (picked) {
+                currentCompany = picked.name;
+                currentFiscalYear = picked.years[String(select.year)] ? String(select.year) : latestRow(picked).year;
+            } else if (!companies.has(currentCompany)) {
                 const first = companies.values().next().value;
                 currentCompany = first ? first.name : null;
                 currentFiscalYear = first ? latestRow(first).year : null;
@@ -1470,12 +1475,18 @@
             }
         }
 
+        // Adds a company the backend has data for to the comparison and shows it; anything else is refused with a pointer.
         function promptAddTicker() {
-            const sym = prompt("Enter a company to show (e.g. Tesla, Apple):");
+            const sym = prompt("Enter a ticker or company name (e.g. TSLA, Apple):");
             if (!sym || !sym.trim()) return;
             const company = findCompany(sym);
-            if (company) selectCompany(company.name);
-            else alert(`No data for ${sym.trim().toUpperCase()} yet. Upload its 10-K or ask the agent.`);
+            if (!company) {
+                alert(`No data for ${sym.trim().toUpperCase()} yet. Upload its 10-K or ask the agent.`);
+                return;
+            }
+            benchmarkSelectedCompanies.add(company.name);
+            if (currentMode === 'benchmark') renderBenchmarkMode();
+            else selectCompany(company.name);
         }
 
         // ---------------------------------------------------------------------
@@ -1560,18 +1571,6 @@
 
         function resetBenchmarkPeers() {
             benchmarkSelectedCompanies = new Set(companies.keys());
-            renderBenchmarkMode();
-        }
-
-        function promptAddBenchmarkTicker() {
-            const sym = prompt("Enter a company to include in the benchmark (e.g. Tesla, Apple):");
-            if (!sym || !sym.trim()) return;
-            const company = findCompany(sym);
-            if (!company) {
-                alert(`No data for ${sym.trim().toUpperCase()} yet. Upload its 10-K or ask the agent.`);
-                return;
-            }
-            benchmarkSelectedCompanies.add(company.name);
             renderBenchmarkMode();
         }
 
@@ -1705,9 +1704,8 @@
         // 7. CSV Export
         // ---------------------------------------------------------------------
         function exportCSV() {
-            const company = companies.get(currentCompany);
-            if (!company) return;
-            const row = latestRow(company);
+            const row = currentRow();
+            if (!row) return;
             downloadCsv([["Company", "Fiscal_Year", "Source", "Metric", "Value"],
                          ...METRIC_FIELDS.map(f => [row.company, row.year, row.source, f, row[f]])],
                         `${row.company}_FY${row.year}_metrics.csv`);
@@ -1799,6 +1797,7 @@
                 if (task.status === 'completed' || task.status === 'failed') {
                     finished = true;
                     finishUpload(fileName, task.status, task.progress, describeFinishedTask(task));
+                    if (task.status === 'completed') loadMetrics(task.data);
                 } else {
                     showIngestState(task.status, task.progress, task.message || task.status);
                 }
@@ -1836,7 +1835,7 @@
         }
 
         // Initialize default view on load
-        window.addEventListener('DOMContentLoaded', loadMetrics);
+        window.addEventListener('DOMContentLoaded', () => loadMetrics());
     </script>
 </body>
 </html>
