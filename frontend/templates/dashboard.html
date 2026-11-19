@@ -62,25 +62,6 @@
             </div>
         </div>
 
-        <!-- Center Real-Time Market Ticker Stream -->
-        <div class="hidden md:flex items-center gap-6 font-mono text-[11px] tabular-nums">
-            <div class="flex items-center gap-1.5 bg-[#10131a] px-2 py-0.5 rounded border border-[#1f2430]">
-                <span class="text-gray-400 font-semibold">TSLA</span>
-                <span class="text-white">$242.80</span>
-                <span class="text-emerald-400 font-bold flex items-center text-[10px]">▲+3.4%</span>
-            </div>
-            <div class="flex items-center gap-1.5 bg-[#10131a] px-2 py-0.5 rounded border border-[#1f2430]">
-                <span class="text-gray-400 font-semibold">AAPL</span>
-                <span class="text-white">$224.23</span>
-                <span class="text-emerald-400 font-bold flex items-center text-[10px]">▲+0.8%</span>
-            </div>
-            <div class="flex items-center gap-1.5 bg-[#10131a] px-2 py-0.5 rounded border border-[#1f2430]">
-                <span class="text-gray-400 font-semibold">MSFT</span>
-                <span class="text-white">$448.90</span>
-                <span class="text-emerald-400 font-bold flex items-center text-[10px]">▲+1.2%</span>
-            </div>
-        </div>
-
         <!-- Right Global Indicators & Utilities -->
         <div class="flex items-center gap-3">
             <div class="flex items-center gap-2 bg-[#10131a] border border-[#1f2430] rounded px-2.5 py-1 text-[11px] font-mono">
@@ -107,7 +88,7 @@
                 <input 
                     type="text" 
                     id="tickerInput" 
-                    value="MSFT" 
+                    value="" 
                     placeholder="Enter ticker (e.g. MSFT, TSLA, NVDA)..."
                     class="w-full h-8 pl-8 pr-3 bg-[#0b0e15] border border-[#1f2430] focus:border-[#00e5ff] rounded text-xs font-mono text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00e5ff] transition-all uppercase"
                 />
@@ -139,18 +120,7 @@
         <div class="flex items-center gap-4 flex-shrink-0">
             <!-- Ticker Pills -->
             <div class="flex items-center gap-1.5 font-mono text-xs" id="tickerPillsContainer">
-                <button onclick="selectTicker('TSLA')" id="pill-TSLA" class="ticker-pill px-2.5 py-1 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-gray-500"></span> TSLA
-                </button>
-                <button onclick="selectTicker('AAPL')" id="pill-AAPL" class="ticker-pill px-2.5 py-1 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-gray-500"></span> AAPL
-                </button>
-                <button onclick="selectTicker('MSFT')" id="pill-MSFT" class="ticker-pill active px-2.5 py-1 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#00e5ff]"></span> MSFT
-                </button>
-                <button onclick="selectTicker('GOOGL')" id="pill-GOOGL" class="ticker-pill px-2.5 py-1 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-gray-500"></span> GOOGL
-                </button>
+                <div id="tickerPills" class="flex items-center gap-1.5"></div>
                 <button onclick="promptAddTicker()" class="px-2 py-1 rounded bg-[#0b0e15] border border-dashed border-[#1f2430] text-gray-500 hover:text-gray-300 hover:border-gray-500 transition-colors">
                     + Add
                 </button>
@@ -198,19 +168,13 @@
                             FINANCIAL KPI EXTRACTION MATRIX
                         </h2>
                         <span id="activeCompanyBadge" class="bg-[#161922] text-gray-300 border border-[#1f2430] rounded px-2 py-0.5 text-[10px] font-mono">
-                            ACTIVE: MSFT (MICROSOFT CORP.)
+                            Loading metrics...
                         </span>
+                        <span id="dataSourceBadge"></span>
                     </div>
 
                     <div class="flex items-center gap-2.5 text-[11px] font-mono text-gray-400">
-                        <span>Denom: USD $B</span>
-                        <!-- Phase 4 Fiscal Year Pill Switcher -->
-                        <div class="flex items-center bg-[#0b0e15] p-0.5 rounded border border-[#1f2430]">
-                            <button onclick="selectFiscalYear('2024')" id="yearPill-2024" class="year-pill px-2 py-0.5 rounded text-gray-400 hover:text-white transition-all">FY24</button>
-                            <button onclick="selectFiscalYear('2023')" id="yearPill-2023" class="year-pill active px-2 py-0.5 rounded bg-[#161922] text-[#00e5ff] font-bold border border-cyan-800/80 transition-all">FY23</button>
-                            <button onclick="selectFiscalYear('2022')" id="yearPill-2022" class="year-pill px-2 py-0.5 rounded text-gray-400 hover:text-white transition-all">FY22</button>
-                            <button onclick="selectFiscalYear('2021')" id="yearPill-2021" class="year-pill px-2 py-0.5 rounded text-gray-400 hover:text-white transition-all">FY21</button>
-                        </div>
+                        <div id="yearPills" class="flex items-center bg-[#0b0e15] p-0.5 rounded border border-[#1f2430]"></div>
                         <button onclick="exportCSV()" class="hover:text-[#00e5ff] text-gray-400 flex items-center gap-1 transition-colors pl-1">
                             <span>↓</span> CSV
                         </button>
@@ -225,18 +189,18 @@
                         <div class="flex items-center justify-between text-[10px] text-gray-400 font-mono">
                             <span>01 / REVENUE</span>
                             <span id="kpiYoY" class="bg-emerald-950/70 text-emerald-400 border border-emerald-800/60 rounded px-1.5 py-0.2 text-[9px] font-bold">
-                                +6.9% YoY
+                                —
                             </span>
                         </div>
                         <div id="kpiRevenue" class="text-xl font-bold text-white font-mono tabular-nums tracking-tight">
-                            $211.91B
+                            —
                         </div>
                         <div class="progress-track mt-0.5">
-                            <div id="kpiRevenueBar" class="progress-fill bg-[#00e5ff]" style="width: 78%;"></div>
+                            <div id="kpiRevenueBar" class="progress-fill bg-[#00e5ff]" style="width: 0%;"></div>
                         </div>
                         <div class="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-[#1f2430]/60">
                             <span>Item 8</span>
-                            <span id="kpiRevBaseline" class="text-gray-400">AAPL: $383.3B</span>
+                            <span id="kpiRevBaseline" class="text-gray-400">—</span>
                         </div>
                     </div>
 
@@ -245,18 +209,18 @@
                         <div class="flex items-center justify-between text-[10px] text-gray-400 font-mono">
                             <span>02 / NET INCOME</span>
                             <span id="kpiNetMargin" class="bg-emerald-950/70 text-emerald-400 border border-emerald-800/60 rounded px-1.5 py-0.2 text-[9px] font-bold">
-                                34.1% Margin
+                                —
                             </span>
                         </div>
                         <div id="kpiNetIncome" class="text-xl font-bold text-emerald-400 font-mono tabular-nums tracking-tight">
-                            $72.36B
+                            —
                         </div>
                         <div class="progress-track mt-0.5">
-                            <div id="kpiNetIncomeBar" class="progress-fill bg-emerald-400" style="width: 82%;"></div>
+                            <div id="kpiNetIncomeBar" class="progress-fill bg-emerald-400" style="width: 0%;"></div>
                         </div>
                         <div class="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-[#1f2430]/60">
                             <span>GAAP Net</span>
-                            <span id="kpiNetBaseline" class="text-gray-400">AAPL: $97.0B</span>
+                            <span id="kpiNetBaseline" class="text-gray-400">—</span>
                         </div>
                     </div>
 
@@ -265,18 +229,18 @@
                         <div class="flex items-center justify-between text-[10px] text-gray-400 font-mono">
                             <span>03 / OP INCOME</span>
                             <span id="kpiOpMargin" class="bg-cyan-950/70 text-[#00e5ff] border border-cyan-800/60 rounded px-1.5 py-0.2 text-[9px] font-bold">
-                                41.8% Margin
+                                —
                             </span>
                         </div>
                         <div id="kpiOpIncome" class="text-xl font-bold text-white font-mono tabular-nums tracking-tight">
-                            $88.52B
+                            —
                         </div>
                         <div class="progress-track mt-0.5">
-                            <div id="kpiOpIncomeBar" class="progress-fill bg-[#00e5ff]" style="width: 85%;"></div>
+                            <div id="kpiOpIncomeBar" class="progress-fill bg-[#00e5ff]" style="width: 0%;"></div>
                         </div>
                         <div class="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-[#1f2430]/60">
                             <span>EBIT</span>
-                            <span id="kpiOpBaseline" class="text-gray-400">AAPL: $114.3B</span>
+                            <span id="kpiOpBaseline" class="text-gray-400">—</span>
                         </div>
                     </div>
 
@@ -285,18 +249,18 @@
                         <div class="flex items-center justify-between text-[10px] text-gray-400 font-mono">
                             <span>04 / CASH FLOW</span>
                             <span id="kpiCashConv" class="bg-emerald-950/70 text-emerald-400 border border-emerald-800/60 rounded px-1.5 py-0.2 text-[9px] font-bold">
-                                Cash Conv 121%
+                                —
                             </span>
                         </div>
                         <div id="kpiCashFlow" class="text-xl font-bold text-emerald-400 font-mono tabular-nums tracking-tight">
-                            $87.58B
+                            —
                         </div>
                         <div class="progress-track mt-0.5">
-                            <div id="kpiCashFlowBar" class="progress-fill bg-emerald-400" style="width: 79%;"></div>
+                            <div id="kpiCashFlowBar" class="progress-fill bg-emerald-400" style="width: 0%;"></div>
                         </div>
                         <div class="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-[#1f2430]/60">
                             <span>Operating</span>
-                            <span id="kpiCashBaseline" class="text-gray-400">AAPL: $110.5B</span>
+                            <span id="kpiCashBaseline" class="text-gray-400">—</span>
                         </div>
                     </div>
 
@@ -305,18 +269,18 @@
                         <div class="flex items-center justify-between text-[10px] text-gray-400 font-mono">
                             <span>05 / ASSETS</span>
                             <span id="kpiAssetTag" class="bg-gray-800/70 text-gray-300 border border-gray-700/60 rounded px-1.5 py-0.2 text-[9px]">
-                                Cloud/AI Infra
+                                —
                             </span>
                         </div>
                         <div id="kpiAssets" class="text-xl font-bold text-white font-mono tabular-nums tracking-tight">
-                            $411.98B
+                            —
                         </div>
                         <div class="progress-track mt-0.5">
-                            <div id="kpiAssetsBar" class="progress-fill bg-[#00e5ff]" style="width: 92%;"></div>
+                            <div id="kpiAssetsBar" class="progress-fill bg-[#00e5ff]" style="width: 0%;"></div>
                         </div>
                         <div class="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-[#1f2430]/60">
                             <span>Balance Sheet</span>
-                            <span id="kpiAssetsBaseline" class="text-gray-400">AAPL: $352.0B</span>
+                            <span id="kpiAssetsBaseline" class="text-gray-400">—</span>
                         </div>
                     </div>
 
@@ -325,18 +289,18 @@
                         <div class="flex items-center justify-between text-[10px] text-gray-400 font-mono">
                             <span>06 / LIABILITIES</span>
                             <span id="kpiSolvencyTag" class="bg-emerald-950/70 text-emerald-400 border border-emerald-800/60 rounded px-1.5 py-0.2 text-[9px] font-bold">
-                                D/A: 0.50 Pristine
+                                —
                             </span>
                         </div>
                         <div id="kpiLiabilities" class="text-xl font-bold text-emerald-400 font-mono tabular-nums tracking-tight">
-                            $205.75B
+                            —
                         </div>
                         <div class="progress-track mt-0.5">
-                            <div id="kpiLiabilitiesBar" class="progress-fill bg-emerald-400" style="width: 58%;"></div>
+                            <div id="kpiLiabilitiesBar" class="progress-fill bg-emerald-400" style="width: 0%;"></div>
                         </div>
                         <div class="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-[#1f2430]/60">
-                            <span>Solvent</span>
-                            <span id="kpiLiabBaseline" class="text-gray-400">AAPL: $290.4B</span>
+                            <span>Leverage</span>
+                            <span id="kpiLiabBaseline" class="text-gray-400">—</span>
                         </div>
                     </div>
 
@@ -347,7 +311,7 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
                 
                 <!-- Left: Multi-Year Trajectory Performance Chart (7 cols) -->
-                <div class="lg:col-span-7 bg-[#10131a] border border-[#1f2430] rounded-md p-3.5 flex flex-col justify-between gap-2.5">
+                <div class="lg:col-span-12 bg-[#10131a] border border-[#1f2430] rounded-md p-3.5 flex flex-col justify-between gap-2.5">
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-2">
                             <span class="w-1.5 h-1.5 rounded-full bg-[#00e5ff]"></span>
@@ -355,7 +319,7 @@
                                 MULTI-YEAR PERFORMANCE TRAJECTORY
                             </span>
                             <span id="cagrBadge" class="bg-[#161922] text-emerald-400 border border-emerald-800/60 rounded px-1.5 py-0.2 text-[9.5px] font-mono font-bold">
-                                3-YR CAGR: +13.4%
+                                CAGR: n/a
                             </span>
                         </div>
                         <!-- Trajectory Metric Mode Switcher -->
@@ -378,41 +342,10 @@
                             <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-[#00e5ff] rounded"></span> Top-Line Revenue</span>
                             <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-emerald-400 rounded"></span> GAAP Net Income</span>
                         </div>
-                        <span id="chartAuditTag" class="text-gray-500 text-[10px]">Source: Audited Form 10-K Consolidated Statements</span>
+                        <span id="chartAuditTag" class="text-gray-500 text-[10px]">Source: —</span>
                     </div>
                 </div>
 
-                <!-- Right: Business Segment Revenue Breakdown (5 cols) -->
-                <div class="lg:col-span-5 bg-[#10131a] border border-[#1f2430] rounded-md p-3.5 flex flex-col justify-between gap-2.5">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-2">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                            <span class="text-xs font-bold text-white uppercase tracking-wider font-sans">
-                                BUSINESS SEGMENT REVENUE MIX
-                            </span>
-                        </div>
-                        <span id="segmentTotalLabel" class="text-[10px] font-mono text-gray-400">
-                            Total: $211.91B
-                        </span>
-                    </div>
-
-                    <!-- Stacked visual progress bar -->
-                    <div id="segmentStackedBar" class="segment-stack-container w-full">
-                        <!-- Populated dynamically -->
-                    </div>
-
-                    <!-- Segment items list -->
-                    <div id="segmentItemsList" class="flex flex-col gap-2 font-mono text-[11px] overflow-y-auto max-h-[140px]">
-                        <!-- Populated dynamically -->
-                    </div>
-
-                    <div class="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-[#1f2430]/60">
-                        <span>Item 1 / Segment Reporting</span>
-                        <button onclick="injectQuery(`Provide a detailed segment breakdown analysis for ${currentTicker}`)" class="text-[#00e5ff] hover:underline flex items-center gap-1">
-                            <span>Deep Dive Segment</span> <span>→</span>
-                        </button>
-                    </div>
-                </div>
 
             </div>
 
@@ -438,11 +371,8 @@
                         <button onclick="switchTab('health')" id="tabHealth" class="tab-btn px-3 py-1 rounded border border-transparent text-gray-400 hover:text-gray-200 flex items-center gap-1.5">
                             <span>🏛</span> Financial Health & Ratios
                         </button>
-                        <button onclick="switchTab('executive')" id="tabExecutive" class="tab-btn px-3 py-1 rounded border border-transparent text-gray-400 hover:text-gray-200 flex items-center gap-1.5">
-                            <span>💬</span> Executive Commentary
-                        </button>
                         <button onclick="switchTab('sec_items')" id="tabSecItems" class="tab-btn px-3 py-1 rounded border border-transparent text-gray-400 hover:text-gray-200 flex items-center gap-1.5">
-                            <span>📄</span> SEC 10-K Explorer (Items 1, 1A, 7, 8)
+                            <span>📄</span> SEC 10-K Explorer (Items 1A, 7, 8)
                         </button>
                     </div>
                 </div>
@@ -450,65 +380,6 @@
                 <!-- Catalyst Card Deck (3-Card Horizontal Grid) -->
                 <div id="catalystDeck" class="grid grid-cols-1 md:grid-cols-3 gap-3 flex-1 min-h-[220px]">
                     
-                    <!-- Catalyst Card 1 -->
-                    <div id="catCard1" class="card-hover bg-[#10131a] border border-[#1f2430] rounded-md p-4 flex flex-col justify-between">
-                        <div class="flex flex-col gap-2">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-mono font-bold text-[#00e5ff] tracking-wider" id="cat1Num">CATALYST 01</span>
-                                <span class="bg-[#161922] text-emerald-400 border border-emerald-800/60 rounded px-2 py-0.5 text-[10px] font-mono font-bold" id="cat1Badge">CapEx >$9.0B</span>
-                            </div>
-                            <h4 class="text-sm font-semibold text-white font-sans mt-0.5" id="cat1Title">
-                                Azure Cloud & OpenAI Partnership
-                            </h4>
-                            <p class="text-xs text-gray-400 leading-relaxed font-sans" id="cat1Body">
-                                Hyper-scale cloud revenue expanding +27% YoY driven by enterprise adoption of Azure OpenAI Service, Copilot for Microsoft 365, and AI infrastructure workloads.
-                            </p>
-                        </div>
-                        <div class="flex items-center justify-between text-[10px] font-mono pt-3 border-t border-[#1f2430]/70 mt-3">
-                            <span class="text-gray-500" id="cat1Source">MSFT 10-K p.31</span>
-                            <span class="text-emerald-400 font-bold" id="cat1Conf">Confidence: 97.4%</span>
-                        </div>
-                    </div>
-
-                    <!-- Catalyst Card 2 -->
-                    <div id="catCard2" class="card-hover bg-[#10131a] border border-[#1f2430] rounded-md p-4 flex flex-col justify-between">
-                        <div class="flex flex-col gap-2">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-mono font-bold text-[#00e5ff] tracking-wider" id="cat2Num">CATALYST 02</span>
-                                <span class="bg-[#161922] text-emerald-400 border border-emerald-800/60 rounded px-2 py-0.5 text-[10px] font-mono font-bold" id="cat2Badge">+125% Deploy</span>
-                            </div>
-                            <h4 class="text-sm font-semibold text-white font-sans mt-0.5" id="cat2Title">
-                                Activision Blizzard Acquisition Close
-                            </h4>
-                            <p class="text-xs text-gray-400 leading-relaxed font-sans" id="cat2Body">
-                                Completed $68.7B purchase of Activision Blizzard King, creating the world's 3rd largest gaming publisher and expanding Game Pass subscription moat.
-                            </p>
-                        </div>
-                        <div class="flex items-center justify-between text-[10px] font-mono pt-3 border-t border-[#1f2430]/70 mt-3">
-                            <span class="text-gray-500" id="cat2Source">MSFT 10-K p.35</span>
-                            <span class="text-emerald-400 font-bold" id="cat2Conf">Confidence: 96.1%</span>
-                        </div>
-                    </div>
-
-                    <!-- Catalyst Card 3 -->
-                    <div id="catCard3" class="card-hover bg-[#10131a] border border-[#1f2430] rounded-md p-4 flex flex-col justify-between">
-                        <div class="flex flex-col gap-2">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-mono font-bold text-[#00e5ff] tracking-wider" id="cat3Num">CATALYST 03</span>
-                                <span class="bg-[#161922] text-gray-300 border border-gray-700/60 rounded px-2 py-0.5 text-[10px] font-mono font-bold" id="cat3Badge">AI Compute Scale</span>
-                            </div>
-                            <h4 class="text-sm font-semibold text-white font-sans mt-0.5" id="cat3Title">
-                                Enterprise B2B Security & SaaS Expansion
-                            </h4>
-                            <p class="text-xs text-gray-400 leading-relaxed font-sans" id="cat3Body">
-                                Security division exceeding $20B annual run-rate with Defender and Sentinel, consolidating enterprise vendor spend across Fortune 500 accounts.
-                            </p>
-                        </div>
-                        <div class="flex items-center justify-between text-[10px] font-mono pt-3 border-t border-[#1f2430]/70 mt-3">
-                            <span class="text-gray-500" id="cat3Source">MSFT 10-K p.40</span>
-                            <span class="text-emerald-400 font-bold" id="cat3Conf">Confidence: 94.8%</span>
-                        </div>
-                    </div>
 
                 </div>
 
@@ -518,40 +389,6 @@
                 </div>
             </div>
 
-            <!-- SECTION C: OFFICIAL SEC EDGAR FILING ARCHIVE & ACCESSION TIMELINE (Phase 4) -->
-            <div class="bg-[#10131a] border border-[#1f2430] rounded-md p-3.5 flex flex-col gap-2.5">
-                <div class="flex items-center justify-between cursor-pointer" onclick="toggleFilingHistoryAccordion()">
-                    <div class="flex items-center gap-2">
-                        <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
-                        <h3 class="text-xs font-bold tracking-wider text-gray-200 uppercase font-sans">
-                            OFFICIAL SEC EDGAR FILING ARCHIVE & ACCESSION TIMELINE
-                        </h3>
-                        <span id="filingCountBadge" class="bg-[#161922] text-[#00e5ff] border border-cyan-800/60 rounded px-2 py-0.2 text-[9.5px] font-mono">
-                            4 ANNUAL 10-K ARCHIVES
-                        </span>
-                    </div>
-                    <div class="flex items-center gap-2 text-xs text-gray-400 font-mono">
-                        <span id="filingHistoryArrow">▾</span>
-                    </div>
-                </div>
-
-                <div id="filingHistoryAccordionContent" class="overflow-x-auto pt-1">
-                    <table class="w-full text-left font-mono text-[11px] border-collapse">
-                        <thead>
-                            <tr class="text-gray-400 border-b border-[#1f2430] text-[10px]">
-                                <th class="py-1.5 px-3">PERIOD</th>
-                                <th class="py-1.5 px-3">FORM TYPE</th>
-                                <th class="py-1.5 px-3">FILING DATE</th>
-                                <th class="py-1.5 px-3">SEC ACCESSION NUMBER</th>
-                                <th class="py-1.5 px-3 text-right">ACTION</th>
-                            </tr>
-                        </thead>
-                        <tbody id="filingHistoryTableBody" class="divide-y divide-[#1f2430]/60">
-                            <!-- Populated dynamically -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
             <!-- END VIEW A: SINGLE COMPANY DEEP-DIVE VIEW -->
 
             <!-- ================================================================= -->
@@ -566,15 +403,12 @@
                             MULTI-COMPANY COMPARATIVE BENCHMARK MATRIX
                         </h2>
                         <span id="benchmarkCountBadge" class="bg-[#161922] text-[#00e5ff] border border-cyan-800/60 rounded px-2 py-0.5 text-[10px] font-mono">
-                            COMPARING 4 PEERS
+                            COMPARING 0 PEERS
                         </span>
                     </div>
 
                     <div class="flex items-center gap-3 text-[11px] font-mono text-gray-400">
-                        <span>Denom: USD $B</span>
-                        <span class="text-emerald-400 flex items-center gap-1">
-                            <span>✓</span> Audited SEC Filings + Real-Time
-                        </span>
+                        <span id="benchmarkSourceLabel" class="text-gray-300"></span>
                         <button onclick="exportBenchmarkCSV()" class="hover:text-[#00e5ff] text-gray-200 bg-[#161922] border border-[#1f2430] hover:border-cyan-800 px-2.5 py-1 rounded flex items-center gap-1 transition-all">
                             <span>↓</span> Export Benchmark CSV
                         </button>
@@ -606,9 +440,9 @@
                 <div class="bg-[#10131a] border border-[#1f2430] rounded-md overflow-hidden shadow-sm">
                     <div class="px-3 py-2 bg-[#161922] border-b border-[#1f2430] flex items-center justify-between">
                         <span class="text-xs font-semibold text-white font-sans flex items-center gap-1.5">
-                            <span>📊</span> Cross-Company Financial Metrics & Valuation Multiples
+                            <span>📊</span> Cross-Company Financial Metrics
                         </span>
-                        <span class="text-[10px] text-gray-400 font-mono">Normalized SEC 10-K Data</span>
+                        <span class="text-[10px] text-gray-400 font-mono">Latest fiscal year per company</span>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left font-mono text-xs border-collapse">
@@ -637,7 +471,7 @@
                     <div class="bg-[#10131a] border border-[#1f2430] rounded-md p-3 flex flex-col gap-2">
                         <div class="flex items-center justify-between border-b border-[#1f2430]/60 pb-1.5">
                             <span class="text-xs font-bold text-white">01 / REVENUE SCALE ($B)</span>
-                            <span class="text-[9.5px] font-mono text-gray-500">Item 8 Filings</span>
+                            <span class="text-[9.5px] font-mono text-gray-500">Latest FY</span>
                         </div>
                         <div id="chartRevBars" class="flex flex-col gap-2 pt-1 font-mono text-[11px]">
                             <!-- Dynamic bars -->
@@ -672,9 +506,8 @@
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-1.5">
                             <span class="w-4 h-4 rounded bg-[#00e5ff] text-[#0b0e15] font-bold text-[10px] flex items-center justify-center">⚡</span>
-                            <span class="font-bold text-white text-xs">ALEX Peer Benchmark Synthesis</span>
+                            <span class="font-bold text-white text-xs">Peer Leaders</span>
                         </div>
-                        <span class="text-[10px] text-emerald-400 font-mono bg-emerald-950/60 border border-emerald-800/60 rounded px-1.5 py-0.2">Institutional Intelligence</span>
                     </div>
 
                     <div id="benchmarkSynthesisText" class="text-gray-300 leading-relaxed text-xs space-y-1.5 font-sans">
@@ -728,7 +561,6 @@
                     <button onclick="toggleTraceAccordion()" class="flex items-center gap-1.5 text-gray-300 hover:text-white transition-colors">
                         <span id="traceArrow" class="text-xs text-[#00e5ff] transition-transform">▸</span>
                         <span class="font-semibold text-gray-200">⚡ Agent Trace</span>
-                        <span class="text-emerald-400 text-[10px]">● 4 Tools Synced</span>
                     </button>
                     <div class="flex items-center gap-2">
                         <button onclick="inspectTools()" class="text-[#00e5ff] hover:underline text-[10px]">[Inspect]</button>
@@ -738,22 +570,6 @@
                 <!-- Collapsible Trace Content -->
                 <div id="traceAccordionContent" class="hidden mt-2 p-2 bg-[#10131a] border border-[#1f2430] rounded text-[10px] font-mono space-y-1">
                     <div id="traceItems" class="space-y-1">
-                        <div class="text-gray-300 flex items-center justify-between">
-                            <span>✓ [CIK Resolver] SEC CIK & Ticker Database</span>
-                            <span class="text-emerald-400">Ready (8ms)</span>
-                        </div>
-                        <div class="text-gray-300 flex items-center justify-between">
-                            <span>✓ [EDGAR 10-K] Official Submissions Feed</span>
-                            <span class="text-emerald-400">Synced (112ms)</span>
-                        </div>
-                        <div class="text-gray-300 flex items-center justify-between">
-                            <span>✓ [Yahoo Finance] Live Market Multiples & Targets</span>
-                            <span class="text-emerald-400">Ready (34ms)</span>
-                        </div>
-                        <div class="text-gray-300 flex items-center justify-between">
-                            <span>✓ [pgvector] Similarity Embedding Search</span>
-                            <span class="text-emerald-400">Active (26ms)</span>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -928,1086 +744,11 @@
     <!-- 5. FRONTEND STATE ENGINE & CLIENT-SIDE INTERACTIVITY                     -->
     <!-- ========================================================================= -->
     <script>
-        // High-density institutional data models for MSFT, TSLA, AAPL
-        const COMPANY_DATABASE = {
-            MSFT: {
-                name: "MICROSOFT CORP.",
-                ticker: "MSFT",
-                cik: "0000789019",
-                yearly: {
-                    '2024': {
-                        revenue: "$245.12B",
-                        revenueYoY: "+15.7% YoY",
-                        revBaseline: "AAPL: $391.0B",
-                        revPercent: 88,
-                        netIncome: "$88.14B",
-                        netMargin: "36.0% Margin",
-                        netBaseline: "AAPL: $93.7B",
-                        netPercent: 92,
-                        opIncome: "$109.43B",
-                        opMargin: "44.6% Margin",
-                        opBaseline: "AAPL: $123.2B",
-                        opPercent: 94,
-                        cashFlow: "$118.55B",
-                        cashConv: "Cash Conv 134%",
-                        cashBaseline: "AAPL: $118.2B",
-                        cashPercent: 95,
-                        assets: "$512.16B",
-                        assetTag: "AI Supercomputing / GPUs",
-                        assetsBaseline: "AAPL: $365.0B",
-                        assetsPercent: 98,
-                        liabilities: "$243.69B",
-                        solvencyTag: "D/A: 0.48 Pristine",
-                        liabBaseline: "AAPL: $308.0B",
-                        liabPercent: 54
-                    },
-                    '2023': {
-                        revenue: "$211.91B",
-                        revenueYoY: "+6.9% YoY",
-                        revBaseline: "AAPL: $383.3B",
-                        revPercent: 78,
-                        netIncome: "$72.36B",
-                        netMargin: "34.1% Margin",
-                        netBaseline: "AAPL: $97.0B",
-                        netPercent: 82,
-                        opIncome: "$88.52B",
-                        opMargin: "41.8% Margin",
-                        opBaseline: "AAPL: $114.3B",
-                        opPercent: 85,
-                        cashFlow: "$87.58B",
-                        cashConv: "Cash Conv 121%",
-                        cashBaseline: "AAPL: $110.5B",
-                        cashPercent: 79,
-                        assets: "$411.98B",
-                        assetTag: "Cloud/AI Infra",
-                        assetsBaseline: "AAPL: $352.0B",
-                        assetsPercent: 92,
-                        liabilities: "$205.75B",
-                        solvencyTag: "D/A: 0.50 Pristine",
-                        liabBaseline: "AAPL: $290.4B",
-                        liabPercent: 58
-                    },
-                    '2022': {
-                        revenue: "$198.27B",
-                        revenueYoY: "+18.0% YoY",
-                        revBaseline: "AAPL: $394.3B",
-                        revPercent: 72,
-                        netIncome: "$72.74B",
-                        netMargin: "36.7% Margin",
-                        netBaseline: "AAPL: $99.8B",
-                        netPercent: 80,
-                        opIncome: "$83.38B",
-                        opMargin: "42.1% Margin",
-                        opBaseline: "AAPL: $119.4B",
-                        opPercent: 81,
-                        cashFlow: "$89.04B",
-                        cashConv: "Cash Conv 122%",
-                        cashBaseline: "AAPL: $122.2B",
-                        cashPercent: 80,
-                        assets: "$364.84B",
-                        assetTag: "Cloud Datacenters",
-                        assetsBaseline: "AAPL: $352.8B",
-                        assetsPercent: 86,
-                        liabilities: "$198.30B",
-                        solvencyTag: "D/A: 0.54 Solid",
-                        liabBaseline: "AAPL: $302.1B",
-                        liabPercent: 60
-                    },
-                    '2021': {
-                        revenue: "$168.09B",
-                        revenueYoY: "+17.5% YoY",
-                        revBaseline: "AAPL: $365.8B",
-                        revPercent: 62,
-                        netIncome: "$61.27B",
-                        netMargin: "36.5% Margin",
-                        netBaseline: "AAPL: $94.7B",
-                        netPercent: 74,
-                        opIncome: "$69.92B",
-                        opMargin: "41.6% Margin",
-                        opBaseline: "AAPL: $109.0B",
-                        opPercent: 75,
-                        cashFlow: "$76.74B",
-                        cashConv: "Cash Conv 125%",
-                        cashBaseline: "AAPL: $104.0B",
-                        cashPercent: 72,
-                        assets: "$333.78B",
-                        assetTag: "Enterprise Hardware",
-                        assetsBaseline: "AAPL: $351.0B",
-                        assetsPercent: 80,
-                        liabilities: "$191.79B",
-                        solvencyTag: "D/A: 0.57 Controlled",
-                        liabBaseline: "AAPL: $287.9B",
-                        liabPercent: 62
-                    }
-                },
-                // Default metrics backwards compatibility
-                get metrics() {
-                    return this.yearly['2023'];
-                },
-                trajectory: [
-                    { year: 'FY21', rev: 168.09, net: 61.27, margin: 41.6 },
-                    { year: 'FY22', rev: 198.27, net: 72.74, margin: 42.1 },
-                    { year: 'FY23', rev: 211.91, net: 72.36, margin: 41.8 },
-                    { year: 'FY24', rev: 245.12, net: 88.14, margin: 44.6 }
-                ],
-                cagr: "+13.4%",
-                segments: [
-                    { name: "Intelligent Cloud (Azure)", val: "$105.4B", pct: 43, color: "#00e5ff" },
-                    { name: "Productivity & Business (M365)", val: "$77.7B", pct: 32, color: "#10b981" },
-                    { name: "More Personal Computing (Windows/Xbox)", val: "$62.0B", pct: 25, color: "#818cf8" }
-                ],
-                secItems: {
-                    item1: {
-                        title: "Item 1: Business Operations & Global Moat",
-                        highlight: "Enterprise cloud software, Azure hyperscale infrastructure, and OpenAI partnership.",
-                        details: "Three primary operating segments: Productivity & Business Processes, Intelligent Cloud, and More Personal Computing. Massive ecosystem with over 1B Windows active devices and 400M+ paid commercial Microsoft 365 seats.",
-                        source: "MSFT 10-K p. 3-18"
-                    },
-                    item1a: {
-                        title: "Item 1A: Risk Factors & Disclosures",
-                        highlight: "AI supercomputing infrastructure CapEx requirements and cyber threats.",
-                        details: "Accelerated capital expenditures for GPUs, custom Maia silicon, and high-density datacenters; intense competition across hyperscale cloud; and persistent nation-state cyber threats targeting tenant workloads.",
-                        severity: "HIGH RISK",
-                        source: "MSFT 10-K p. 19-30"
-                    },
-                    item7: {
-                        title: "Item 7: Management's Discussion & Analysis (MD&A)",
-                        highlight: "Commercial Cloud gross margin expanded to 72% driven by Azure scale.",
-                        details: "Operating income increased 24% in FY24 driven by cloud operational leverage. R&D investments reached $29.5B (12% of revenue) prioritizing generative AI Copilot applications.",
-                        source: "MSFT 10-K p. 31-50"
-                    },
-                    item8: {
-                        title: "Item 8: Consolidated Financial Statements & Notes",
-                        highlight: "Unqualified audit opinion issued by Deloitte & Touche LLP.",
-                        details: "Cash and short-term investments totaled $75.5B. Operating cash flows funded $44.5B in property and equipment CapEx while generating $74.1B in free cash flow.",
-                        source: "MSFT 10-K p. 51-102"
-                    }
-                },
-                secFilings: [
-                    { form: "10-K", year: "FY2024", date: "2024-07-31", acc: "0000789019-24-000068", url: "https://www.sec.gov/edgar/browse/?CIK=0000789019" },
-                    { form: "10-K", year: "FY2023", date: "2023-07-27", acc: "0000789019-23-000085", url: "https://www.sec.gov/edgar/browse/?CIK=0000789019" },
-                    { form: "10-K", year: "FY2022", date: "2022-07-28", acc: "0000789019-22-000090", url: "https://www.sec.gov/edgar/browse/?CIK=0000789019" },
-                    { form: "10-K", year: "FY2021", date: "2021-07-29", acc: "0000789019-21-000056", url: "https://www.sec.gov/edgar/browse/?CIK=0000789019" }
-                ],
-                catalysts: {
-                    growth: [
-                        {
-                            num: "CATALYST 01",
-                            badge: "CapEx >$11.5B/Q",
-                            title: "Azure Cloud & OpenAI Enterprise Partnership",
-                            body: "Hyper-scale cloud revenue expanding +27% YoY driven by enterprise adoption of Azure OpenAI Service, Copilot for Microsoft 365, and AI infrastructure workloads.",
-                            source: "MSFT 10-K p.31",
-                            conf: "Confidence: 97.4%"
-                        },
-                        {
-                            num: "CATALYST 02",
-                            badge: "$68.7B Close",
-                            title: "Activision Blizzard Acquisition Integration",
-                            body: "Completed $68.7B purchase of Activision Blizzard King, creating the world's 3rd largest gaming publisher and expanding Game Pass subscription moat.",
-                            source: "MSFT 10-K p.35",
-                            conf: "Confidence: 96.1%"
-                        },
-                        {
-                            num: "CATALYST 03",
-                            badge: "Security $20B+",
-                            title: "Enterprise B2B Security & SaaS Expansion",
-                            body: "Security division exceeding $20B annual run-rate with Defender and Sentinel, consolidating enterprise vendor spend across Fortune 500 accounts.",
-                            source: "MSFT 10-K p.40",
-                            conf: "Confidence: 94.8%"
-                        }
-                    ],
-                    risks: [
-                        {
-                            num: "RISK FACTOR 01",
-                            badge: "High Exposure",
-                            title: "GPU Allocation & AI Infrastructure Constraints",
-                            body: "Accelerated capital expenditures of $11.5B/quarter may pressure near-term gross margins if enterprise cloud conversion cycles extend beyond 18 months.",
-                            source: "MSFT 10-K Item 1A",
-                            conf: "Confidence: 98.2%"
-                        },
-                        {
-                            num: "RISK FACTOR 02",
-                            badge: "Regulatory Focus",
-                            title: "Global Antitrust & Software Bundling Inquiries",
-                            body: "Scrutiny across EU DG-Comp regarding Teams bundling with Office 365 suite and AI platform interoperability across sovereign cloud jurisdictions.",
-                            source: "MSFT 10-K p.18",
-                            conf: "Confidence: 95.0%"
-                        },
-                        {
-                            num: "RISK FACTOR 03",
-                            badge: "Cyber Threat",
-                            title: "Nation-State Targeted Cyber Incursions",
-                            body: "Persistent threats against enterprise identity (Entra ID) and Exchange systems requiring aggressive zero-trust redesign expenditures.",
-                            source: "MSFT 10-K Item 1C",
-                            conf: "Confidence: 96.5%"
-                        }
-                    ],
-                    health: [
-                        {
-                            num: "METRIC 01",
-                            badge: "AAA Grade",
-                            title: "Total Cash & Short-Term Liquidity: $111.3B",
-                            body: "Unlevered balance sheet enabling aggressive strategic share repurchases ($22.2B in FY23) and continuous R&D self-funding at 13% of revenue.",
-                            source: "MSFT 10-K Balance Sheet",
-                            conf: "Solvency: Pristine"
-                        },
-                        {
-                            num: "METRIC 02",
-                            badge: "ROIC: 29.8%",
-                            title: "Return on Invested Capital & Margin Defense",
-                            body: "Operating margin sustained at 44.6% despite inflationary hardware depreciation and massive accelerated data center build-outs.",
-                            source: "MSFT 10-K MD&A",
-                            conf: "Peer Rank: #1"
-                        },
-                        {
-                            num: "METRIC 03",
-                            badge: "Net Debt: -$64.3B",
-                            title: "Negative Net Debt Position & Interest Coverage",
-                            body: "Total cash exceeds long-term debt ($47.0B) by $64.3B, generating substantial net interest income under high-rate macroeconomic regimes.",
-                            source: "MSFT 10-K Note 11",
-                            conf: "Rating: Pristine"
-                        }
-                    ],
-                    executive: [
-                        {
-                            num: "EXECUTIVE 01",
-                            badge: "Satya Nadella",
-                            title: "CEO Strategic Outlook: 'Age of AI at Scale'",
-                            body: "'We are moving from talking about AI to applying AI at scale. By infusing AI across every layer of our tech stack, we are expanding our TAM across cloud and enterprise software.'",
-                            source: "MSFT 10-K Shareholder Letter",
-                            conf: "Tone: High Conviction"
-                        },
-                        {
-                            num: "EXECUTIVE 02",
-                            badge: "Amy Hood (CFO)",
-                            title: "Capital Allocation: Disciplined High-ROI Expansion",
-                            body: "'Capital expenditures will continue to scale sequentially to support AI demand signals, with operational leverage maintained through disciplined headcount management.'",
-                            source: "MSFT Earnings Transcript",
-                            conf: "Tone: Disciplined Growth"
-                        },
-                        {
-                            num: "EXECUTIVE 03",
-                            badge: "Brad Smith",
-                            title: "Responsible AI Governance Framework",
-                            body: "'We have established comprehensive AI red-teaming and copyright commitment indemnification to accelerate enterprise security compliance across regulated industries.'",
-                            source: "MSFT Governance Brief",
-                            conf: "Risk Mitigation: High"
-                        }
-                    ]
-                },
-                summary: "Synthesized <strong>Microsoft (MSFT)</strong> audited 10-K reports. Unrivaled operational efficiency with <span class='text-emerald-400 font-semibold'>44.6% operating margin</span> and $109.4B operating profit. Azure and cloud segments lead enterprise market adoption.",
-                alphaNote: "<span class='text-emerald-400 font-bold'>Alpha Note:</span> $118.55B Operating Cash Flow generated, delivering exceptional cash flow conversion and dividend/repurchase coverage."
-            },
-
-            TSLA: {
-                name: "TESLA, INC.",
-                ticker: "TSLA",
-                cik: "0001318605",
-                yearly: {
-                    '2024': {
-                        revenue: "$97.69B",
-                        revenueYoY: "+1.0% YoY",
-                        revBaseline: "MSFT: $245.1B",
-                        revPercent: 40,
-                        netIncome: "$7.09B",
-                        netMargin: "7.3% Margin",
-                        netBaseline: "MSFT: $88.1B",
-                        netPercent: 28,
-                        opIncome: "$7.08B",
-                        opMargin: "7.2% Margin",
-                        opBaseline: "MSFT: $109.4B",
-                        opPercent: 25,
-                        cashFlow: "$14.15B",
-                        cashConv: "Cash Conv 200%",
-                        cashBaseline: "MSFT: $118.6B",
-                        cashPercent: 32,
-                        assets: "$122.08B",
-                        assetTag: "Gigafactories / Megapack",
-                        assetsBaseline: "MSFT: $512.2B",
-                        assetsPercent: 38,
-                        liabilities: "$47.38B",
-                        solvencyTag: "D/A: 0.39 Super-Solvent",
-                        liabBaseline: "MSFT: $243.7B",
-                        liabPercent: 18
-                    },
-                    '2023': {
-                        revenue: "$96.77B",
-                        revenueYoY: "+18.8% YoY",
-                        revBaseline: "MSFT: $211.9B",
-                        revPercent: 42,
-                        netIncome: "$14.97B",
-                        netMargin: "15.5% Margin",
-                        netBaseline: "MSFT: $72.4B",
-                        netPercent: 45,
-                        opIncome: "$8.89B",
-                        opMargin: "9.2% Margin",
-                        opBaseline: "MSFT: $88.5B",
-                        opPercent: 38,
-                        cashFlow: "$13.26B",
-                        cashConv: "Cash Conv 89%",
-                        cashBaseline: "MSFT: $87.6B",
-                        cashPercent: 36,
-                        assets: "$106.62B",
-                        assetTag: "Gigafactories & Tooling",
-                        assetsBaseline: "MSFT: $412.0B",
-                        assetsPercent: 35,
-                        liabilities: "$43.01B",
-                        solvencyTag: "D/A: 0.40 Pristine",
-                        liabBaseline: "MSFT: $205.8B",
-                        liabPercent: 22
-                    },
-                    '2022': {
-                        revenue: "$81.46B",
-                        revenueYoY: "+51.4% YoY",
-                        revBaseline: "MSFT: $198.3B",
-                        revPercent: 35,
-                        netIncome: "$12.58B",
-                        netMargin: "15.4% Margin",
-                        netBaseline: "MSFT: $72.7B",
-                        netPercent: 40,
-                        opIncome: "$13.66B",
-                        opMargin: "16.8% Margin",
-                        opBaseline: "MSFT: $83.4B",
-                        opPercent: 42,
-                        cashFlow: "$14.72B",
-                        cashConv: "Cash Conv 117%",
-                        cashBaseline: "MSFT: $89.0B",
-                        cashPercent: 38,
-                        assets: "$82.34B",
-                        assetTag: "Production Lines",
-                        assetsBaseline: "MSFT: $364.8B",
-                        assetsPercent: 28,
-                        liabilities: "$36.44B",
-                        solvencyTag: "D/A: 0.44 Pristine",
-                        liabBaseline: "MSFT: $198.3B",
-                        liabPercent: 20
-                    },
-                    '2021': {
-                        revenue: "$53.82B",
-                        revenueYoY: "+70.7% YoY",
-                        revBaseline: "MSFT: $168.1B",
-                        revPercent: 24,
-                        netIncome: "$5.52B",
-                        netMargin: "10.3% Margin",
-                        netBaseline: "MSFT: $61.3B",
-                        netPercent: 25,
-                        opIncome: "$6.50B",
-                        opMargin: "12.1% Margin",
-                        opBaseline: "MSFT: $69.9B",
-                        opPercent: 28,
-                        cashFlow: "$11.50B",
-                        cashConv: "Cash Conv 208%",
-                        cashBaseline: "MSFT: $76.7B",
-                        cashPercent: 30,
-                        assets: "$62.13B",
-                        assetTag: "EV Tooling",
-                        assetsBaseline: "MSFT: $333.8B",
-                        assetsPercent: 22,
-                        liabilities: "$30.55B",
-                        solvencyTag: "D/A: 0.49 Clean",
-                        liabBaseline: "MSFT: $191.8B",
-                        liabPercent: 18
-                    }
-                },
-                get metrics() {
-                    return this.yearly['2023'];
-                },
-                trajectory: [
-                    { year: 'FY21', rev: 53.82, net: 5.52, margin: 12.1 },
-                    { year: 'FY22', rev: 81.46, net: 12.58, margin: 16.8 },
-                    { year: 'FY23', rev: 96.77, net: 14.97, margin: 9.2 },
-                    { year: 'FY24', rev: 97.69, net: 7.09, margin: 7.2 }
-                ],
-                cagr: "+22.0%",
-                segments: [
-                    { name: "Automotive (Model 3/Y/Cybertruck)", val: "$78.5B", pct: 80, color: "#00e5ff" },
-                    { name: "Energy Storage & Solar (Megapack)", val: "$10.1B", pct: 10, color: "#10b981" },
-                    { name: "Services, Parts & Supercharging", val: "$9.1B", pct: 10, color: "#818cf8" }
-                ],
-                secItems: {
-                    item1: {
-                        title: "Item 1: Business Operations & Manufacturing Moat",
-                        highlight: "Vertically integrated clean energy and autonomous transport ecosystem.",
-                        details: "Design, manufacture, and deployment of electric passenger vehicles, commercial semi-trucks, solar systems, utility-scale Megapack storage, and AI humanoid robotics (Optimus). Vertical battery cathode refining and proprietary Supercharger network.",
-                        source: "TSLA 10-K p. 1-18"
-                    },
-                    item1a: {
-                        title: "Item 1A: Risk Factors & Disclosures",
-                        highlight: "Vehicle price elasticity, Chinese EV competition, and autonomous liability.",
-                        details: "Automotive gross margin compression from global price competition; delayed timelines on unsupervised Full Self-Driving robotaxi regulation; and capital intensity of Cybertruck volume manufacturing.",
-                        severity: "HIGH RISK",
-                        source: "TSLA 10-K p. 19-34"
-                    },
-                    item7: {
-                        title: "Item 7: Management's Discussion & Analysis (MD&A)",
-                        highlight: "Energy storage deployments grew +125% to 15.3 GWh with expanding gross margins.",
-                        details: "Automotive regulatory credit revenues contributed $1.79B. Cost of goods sold per vehicle decreased to under $36,000, partially shielding gross margins from vehicle price cuts.",
-                        source: "TSLA 10-K p. 35-50"
-                    },
-                    item8: {
-                        title: "Item 8: Consolidated Financial Statements & Notes",
-                        highlight: "Unqualified audit opinion issued by PricewaterhouseCoopers LLP.",
-                        details: "Cash, cash equivalents, and short-term marketable securities reached $33.6B. Total debt (excluding vehicle non-recourse debt) is under $3B, leaving an unlevered fortress balance sheet.",
-                        source: "TSLA 10-K p. 51-92"
-                    }
-                },
-                secFilings: [
-                    { form: "10-K", year: "FY2024", date: "2025-01-30", acc: "0001318605-25-000018", url: "https://www.sec.gov/edgar/browse/?CIK=0001318605" },
-                    { form: "10-K", year: "FY2023", date: "2024-01-29", acc: "0001318605-24-000008", url: "https://www.sec.gov/edgar/browse/?CIK=0001318605" },
-                    { form: "10-K", year: "FY2022", date: "2023-01-31", acc: "0001318605-23-000014", url: "https://www.sec.gov/edgar/browse/?CIK=0001318605" },
-                    { form: "10-K", year: "FY2021", date: "2022-02-04", acc: "0001318605-22-000007", url: "https://www.sec.gov/edgar/browse/?CIK=0001318605" }
-                ],
-                catalysts: {
-                    growth: [
-                        {
-                            num: "CATALYST 01",
-                            badge: "Next-Gen EV",
-                            title: "Unboxed Vehicle Architecture & Gen 3 Platform",
-                            body: "Radical manufacturing architecture targeting 50% cost-of-goods reduction, paving the way for high-volume $25k compact vehicles and Cybercab autonomous fleet.",
-                            source: "TSLA 10-K p.24",
-                            conf: "Confidence: 94.2%"
-                        },
-                        {
-                            num: "CATALYST 02",
-                            badge: "+125% Deploy",
-                            title: "Megapack Energy Storage Ramp (15 GWh+)",
-                            body: "Energy storage deployments grew +125% YoY to 14.7 GWh. Lathrop Megafactory scaling toward 40 GWh annual capacity with higher gross margins than automotive segment.",
-                            source: "TSLA 10-K p.28",
-                            conf: "Confidence: 98.6%"
-                        },
-                        {
-                            num: "CATALYST 03",
-                            badge: "Dojo & FSD",
-                            title: "Full Self-Driving (V12 End-to-End Neural Net)",
-                            body: "Shift from C++ heuristic code to end-to-end vision neural networks trained on over 1.3 billion real-world video miles, driving high-margin recurring software revenues.",
-                            source: "TSLA 10-K p.31",
-                            conf: "Confidence: 91.5%"
-                        }
-                    ],
-                    risks: [
-                        {
-                            num: "RISK FACTOR 01",
-                            badge: "Price War",
-                            title: "Automotive Gross Margin Compression",
-                            body: "Global EV price cuts and competitive pressure from Chinese domestic manufacturers reduced automotive gross margin (ex-regulatory credits) below 17%.",
-                            source: "TSLA 10-K Item 1A",
-                            conf: "Confidence: 99.1%"
-                        },
-                        {
-                            num: "RISK FACTOR 02",
-                            badge: "Ramp Risk",
-                            title: "Cybertruck Manufacturing 4680 Cell Yields",
-                            body: "Scaling the stainless steel exoskeleton and dry-cathode 4680 cell manufacturing presents negative free cash flow drag through initial volume ramp.",
-                            source: "TSLA 10-K p.19",
-                            conf: "Confidence: 96.0%"
-                        },
-                        {
-                            num: "RISK FACTOR 03",
-                            badge: "Supply Chain",
-                            title: "Raw Material & Critical Mineral Exposure",
-                            body: "Volatility in lithium hydroxide and nickel cathode contracts creates cyclical production cost headwinds.",
-                            source: "TSLA 10-K p.22",
-                            conf: "Confidence: 93.4%"
-                        }
-                    ],
-                    health: [
-                        {
-                            num: "METRIC 01",
-                            badge: "Cash: $29.1B",
-                            title: "Total Cash & Equivalents Cushion",
-                            body: "Total cash reserves expanded to $29.1B, allowing self-funding of $8.9B annual automotive and AI compute CapEx with negligible debt service obligations.",
-                            source: "TSLA 10-K Cash Statement",
-                            conf: "Liquidity: High"
-                        },
-                        {
-                            num: "METRIC 02",
-                            badge: "Debt: $2.8B",
-                            title: "Virtually Debt-Free Capital Structure",
-                            body: "Total debt (excluding vehicle financing) represents less than 3% of total assets, shielding Tesla from high interest rate debt refinancing shocks.",
-                            source: "TSLA 10-K Note 8",
-                            conf: "Solvency: Pristine"
-                        },
-                        {
-                            num: "METRIC 03",
-                            badge: "Free Cash: $4.4B",
-                            title: "Free Cash Flow Resilience Amid Price Reductions",
-                            body: "Positive $4.4B free cash flow maintained despite aggressive capital investments in Texas, Berlin, and Mexico Gigafactories.",
-                            source: "TSLA 10-K MD&A",
-                            conf: "Resilience: Strong"
-                        }
-                    ],
-                    executive: [
-                        {
-                            num: "EXECUTIVE 01",
-                            badge: "Elon Musk",
-                            title: "Autonomous Fleet Economics & Real-World AI",
-                            body: "'Tesla is an AI/robotics company disguised as an automaker. The value of Tesla long term will be dominated by autonomous transport and humanoid robotics (Optimus).'",
-                            source: "TSLA Shareholder Letter",
-                            conf: "Tone: Visionary Disruptor"
-                        },
-                        {
-                            num: "EXECUTIVE 02",
-                            badge: "Vaibhav Taneja (CFO)",
-                            title: "Cost of Goods Sold per Vehicle Reductions",
-                            body: "'We continue to ruthlessly drive out manufacturing costs across our supply chain, partially offsetting macroeconomic retail financing pressures.'",
-                            source: "TSLA Earnings Call",
-                            conf: "Tone: Operational Discipline"
-                        },
-                        {
-                            num: "EXECUTIVE 03",
-                            badge: "Karn Budhiraj",
-                            title: "Supply Chain Vertical Integration",
-                            body: "'Our in-house lithium refining facility in Corpus Christi, Texas will supply over 50 GWh of battery-grade lithium, securing domestic IRA tax credits.'",
-                            source: "TSLA Investor Day",
-                            conf: "Integration: High"
-                        }
-                    ]
-                },
-                summary: "Synthesized <strong>Tesla (TSLA)</strong> audited reports. Energy storage deployments surged +125% to 15.3 GWh while automotive margins faced cyclical global pricing headwinds. Balance sheet remains pristine with $33.6B cash & equivalents and under $3B funded debt.",
-                alphaNote: "<span class='text-emerald-400 font-bold'>Alpha Note:</span> Energy storage division gross profit expanded 4x YoY, becoming an increasingly potent counter-cyclical margin hedge."
-            },
-
-            AAPL: {
-                name: "APPLE INC.",
-                ticker: "AAPL",
-                cik: "0000320193",
-                yearly: {
-                    '2024': {
-                        revenue: "$391.04B",
-                        revenueYoY: "+2.0% YoY",
-                        revBaseline: "MSFT: $245.1B",
-                        revPercent: 96,
-                        netIncome: "$93.74B",
-                        netMargin: "24.0% Margin",
-                        netBaseline: "MSFT: $88.1B",
-                        netPercent: 94,
-                        opIncome: "$123.22B",
-                        opMargin: "31.5% Margin",
-                        opBaseline: "MSFT: $109.4B",
-                        opPercent: 97,
-                        cashFlow: "$118.24B",
-                        cashConv: "Cash Conv 126%",
-                        cashBaseline: "MSFT: $118.6B",
-                        cashPercent: 96,
-                        assets: "$364.98B",
-                        assetTag: "Cash / Supply Chain",
-                        assetsBaseline: "MSFT: $512.2B",
-                        assetsPercent: 82,
-                        liabilities: "$308.03B",
-                        solvencyTag: "D/A: 0.84 Levered Capital Return",
-                        liabBaseline: "MSFT: $243.7B",
-                        liabPercent: 88
-                    },
-                    '2023': {
-                        revenue: "$383.29B",
-                        revenueYoY: "-2.8% YoY",
-                        revBaseline: "MSFT: $211.9B",
-                        revPercent: 94,
-                        netIncome: "$96.99B",
-                        netMargin: "25.3% Margin",
-                        netBaseline: "MSFT: $72.4B",
-                        netPercent: 96,
-                        opIncome: "$114.30B",
-                        opMargin: "29.8% Margin",
-                        opBaseline: "MSFT: $88.5B",
-                        opPercent: 95,
-                        cashFlow: "$110.54B",
-                        cashConv: "Cash Conv 114%",
-                        cashBaseline: "MSFT: $87.6B",
-                        cashPercent: 94,
-                        assets: "$352.58B",
-                        assetTag: "Global Supply Chain",
-                        assetsBaseline: "MSFT: $412.0B",
-                        assetsPercent: 84,
-                        liabilities: "$290.44B",
-                        solvencyTag: "D/A: 0.82 Levered",
-                        liabBaseline: "MSFT: $205.8B",
-                        liabPercent: 85
-                    },
-                    '2022': {
-                        revenue: "$394.33B",
-                        revenueYoY: "+7.8% YoY",
-                        revBaseline: "MSFT: $198.3B",
-                        revPercent: 98,
-                        netIncome: "$99.80B",
-                        netMargin: "25.3% Margin",
-                        netBaseline: "MSFT: $72.7B",
-                        netPercent: 98,
-                        opIncome: "$119.44B",
-                        opMargin: "30.3% Margin",
-                        opBaseline: "MSFT: $83.4B",
-                        opPercent: 96,
-                        cashFlow: "$122.15B",
-                        cashConv: "Cash Conv 122%",
-                        cashBaseline: "MSFT: $89.0B",
-                        cashPercent: 98,
-                        assets: "$352.75B",
-                        assetTag: "Hardware Assembly",
-                        assetsBaseline: "MSFT: $364.8B",
-                        assetsPercent: 84,
-                        liabilities: "$302.08B",
-                        solvencyTag: "D/A: 0.86 Levered",
-                        liabBaseline: "MSFT: $198.3B",
-                        liabPercent: 88
-                    },
-                    '2021': {
-                        revenue: "$365.82B",
-                        revenueYoY: "+33.3% YoY",
-                        revBaseline: "MSFT: $168.1B",
-                        revPercent: 90,
-                        netIncome: "$94.68B",
-                        netMargin: "25.9% Margin",
-                        netBaseline: "MSFT: $61.3B",
-                        netPercent: 95,
-                        opIncome: "$108.95B",
-                        opMargin: "29.8% Margin",
-                        opBaseline: "MSFT: $69.9B",
-                        opPercent: 92,
-                        cashFlow: "$104.04B",
-                        cashConv: "Cash Conv 110%",
-                        cashBaseline: "MSFT: $76.7B",
-                        cashPercent: 90,
-                        assets: "$351.00B",
-                        assetTag: "Consumer Ecosystem",
-                        assetsBaseline: "MSFT: $333.8B",
-                        assetsPercent: 83,
-                        liabilities: "$287.91B",
-                        solvencyTag: "D/A: 0.82 Levered",
-                        liabBaseline: "MSFT: $191.8B",
-                        liabPercent: 84
-                    }
-                },
-                get metrics() {
-                    return this.yearly['2023'];
-                },
-                trajectory: [
-                    { year: 'FY21', rev: 365.82, net: 94.68, margin: 29.8 },
-                    { year: 'FY22', rev: 394.33, net: 99.80, margin: 30.3 },
-                    { year: 'FY23', rev: 383.29, net: 96.99, margin: 29.8 },
-                    { year: 'FY24', rev: 391.04, net: 93.74, margin: 31.5 }
-                ],
-                cagr: "+2.2%",
-                segments: [
-                    { name: "iPhone", val: "$201.2B", pct: 51, color: "#00e5ff" },
-                    { name: "Services (AppStore/iCloud/Pay)", val: "$96.2B", pct: 25, color: "#10b981" },
-                    { name: "Wearables, Home & Accessories", val: "$37.0B", pct: 9, color: "#f59e0b" },
-                    { name: "Mac", val: "$30.0B", pct: 8, color: "#818cf8" },
-                    { name: "iPad", val: "$26.6B", pct: 7, color: "#ec4899" }
-                ],
-                secItems: {
-                    item1: {
-                        title: "Item 1: Business Operations & Product Footprint",
-                        highlight: "2.2+ billion active installed Apple devices powering the high-margin Services ecosystem.",
-                        details: "Broad portfolio of personal computing, smartphones, wearables, and enterprise subscription services. Services gross margin reached 74%, significantly insulating corporate cash flow from consumer hardware upgrade cycles.",
-                        source: "AAPL 10-K p. 1-14"
-                    },
-                    item1a: {
-                        title: "Item 1A: Risk Factors & Disclosures",
-                        highlight: "Concentration in third-party manufacturing in Asia and global antitrust scrutiny.",
-                        details: "High dependence on single-source outsourced contract manufacturing (Foxconn) and geographic concentration in China; regulatory challenges to App Store commission models in EU (DMA) and US DOJ antitrust suits.",
-                        severity: "HIGH RISK",
-                        source: "AAPL 10-K p. 15-28"
-                    },
-                    item7: {
-                        title: "Item 7: Management's Discussion & Analysis (MD&A)",
-                        highlight: "Services revenue hit an all-time record of $96.2B (+12.9% YoY).",
-                        details: "Installed base of active devices reached all-time highs across all product categories and geographic segments. Record operating cash flow supported $95.9B in share repurchases and $15.3B in dividends.",
-                        source: "AAPL 10-K p. 29-45"
-                    },
-                    item8: {
-                        title: "Item 8: Consolidated Financial Statements & Notes",
-                        highlight: "Unqualified audit opinion issued by Ernst & Young LLP.",
-                        details: "Total cash, cash equivalents, and marketable securities reached $156.7B against commercial paper and term debt of $106.6B. Net cash-neutral capital return objective maintained.",
-                        source: "AAPL 10-K p. 46-88"
-                    }
-                },
-                secFilings: [
-                    { form: "10-K", year: "FY2024", date: "2024-11-01", acc: "0000320193-24-000106", url: "https://www.sec.gov/edgar/browse/?CIK=0000320193" },
-                    { form: "10-K", year: "FY2023", date: "2023-11-03", acc: "0000320193-23-000106", url: "https://www.sec.gov/edgar/browse/?CIK=0000320193" },
-                    { form: "10-K", year: "FY2022", date: "2022-10-28", acc: "0000320193-22-000108", url: "https://www.sec.gov/edgar/browse/?CIK=0000320193" },
-                    { form: "10-K", year: "FY2021", date: "2021-10-29", acc: "0000320193-21-000105", url: "https://www.sec.gov/edgar/browse/?CIK=0000320193" }
-                ],
-                catalysts: {
-                    growth: [
-                        {
-                            num: "CATALYST 01",
-                            badge: "$96.2B Services",
-                            title: "Services Division Monetization Flywheel",
-                            body: "Services revenue reached $96.2B with 74% gross margins, converting hardware user base into recurring high-margin subscription cash flow.",
-                            source: "AAPL 10-K p.25",
-                            conf: "Confidence: 99.0%"
-                        },
-                        {
-                            num: "CATALYST 02",
-                            badge: "Installed Base",
-                            title: "Active Device Base Exceeds 2.2 Billion",
-                            body: "Installed active devices reached an all-time record across every major geography, expanding customer retention and device upgrade switching barriers.",
-                            source: "AAPL 10-K p.18",
-                            conf: "Confidence: 98.2%"
-                        },
-                        {
-                            num: "CATALYST 03",
-                            badge: "Apple Silicon",
-                            title: "M-Series & A-Series Vertical Silicon Integration",
-                            body: "Custom ARM-based SoC architecture delivering superior performance-per-watt metrics, reducing component supplier royalty outlays.",
-                            source: "AAPL 10-K p.32",
-                            conf: "Confidence: 95.7%"
-                        }
-                    ],
-                    risks: [
-                        {
-                            num: "RISK FACTOR 01",
-                            badge: "Antitrust Suit",
-                            title: "DOJ Antitrust Lawsuit & EU Digital Markets Act",
-                            body: "Regulatory mandates enforcing third-party app stores and alternative in-app payment processors in the European Union threaten Services take-rate margins.",
-                            source: "AAPL 10-K Item 1A",
-                            conf: "Confidence: 98.8%"
-                        },
-                        {
-                            num: "RISK FACTOR 02",
-                            badge: "China Market",
-                            title: "Greater China Regional Competition & Regulations",
-                            body: "Intensifying domestic smartphone competition in China and government enterprise device restrictions impacting regional top-line hardware shipments.",
-                            source: "AAPL 10-K p.21",
-                            conf: "Confidence: 96.3%"
-                        },
-                        {
-                            num: "RISK FACTOR 03",
-                            badge: "Supply Chain",
-                            title: "Manufacturing Outsourcing Concentration",
-                            body: "Dependence on outsourced assembly facilities concentrated in Zhengzhou, China creates catastrophic supply chain single-point-of-failure exposure.",
-                            source: "AAPL 10-K p.27",
-                            conf: "Confidence: 94.5%"
-                        }
-                    ],
-                    health: [
-                        {
-                            num: "METRIC 01",
-                            badge: "Cash: $156.7B",
-                            title: "Exceptional Cash & Marketable Securities Reserve",
-                            body: "Total liquidity of $156.7B supports aggressive shareholder distributions through $95.9B annual share repurchases and $15.3B dividends.",
-                            source: "AAPL Balance Sheet",
-                            conf: "Grade: Top Tier"
-                        },
-                        {
-                            num: "METRIC 02",
-                            badge: "FCF: $108.8B",
-                            title: "World-Class Free Cash Flow Engine",
-                            body: "Operating cash flow of $118.2B with modest CapEx requirements ($9.4B) converts 92% of operational cash straight to free cash flow.",
-                            source: "AAPL Cash Flow",
-                            conf: "Conversion: Elite"
-                        },
-                        {
-                            num: "METRIC 03",
-                            badge: "Capital Return",
-                            title: "Net-Cash-Neutral Long-Term Commitment",
-                            body: "Management targeting a net-cash-neutral position over time, returning excess capital systematically while maintaining pristine credit ratings.",
-                            source: "AAPL Note 9",
-                            conf: "Capital Return: Leading"
-                        }
-                    ],
-                    executive: [
-                        {
-                            num: "EXECUTIVE 01",
-                            badge: "Tim Cook",
-                            title: "Apple Intelligence & Spatial Computing Ecosystem",
-                            body: "'We are excited to introduce Apple Intelligence, putting powerful generative models at the core of iPhone, iPad, and Mac while protecting user privacy.'",
-                            source: "AAPL Shareholder Letter",
-                            conf: "Tone: Confident"
-                        },
-                        {
-                            num: "EXECUTIVE 02",
-                            badge: "Luca Maestri",
-                            title: "Disciplined Operating Expense & Margin Defense",
-                            body: "'Our gross margin reached 46.2%, up sequentially driven by Services mix and cost savings across hardware components.'",
-                            source: "AAPL Earnings Call",
-                            conf: "Tone: Prudent"
-                        },
-                        {
-                            num: "EXECUTIVE 03",
-                            badge: "Kevan Parekh",
-                            title: "Capital Allocation & Repurchase Velocity",
-                            body: "'We continue to generate extraordinary cash flow, allowing us to maintain our disciplined capital return program and strategic R&D investments.'",
-                            source: "AAPL Investor Brief",
-                            conf: "Capital: Disciplined"
-                        }
-                    ]
-                },
-                summary: "Synthesized <strong>Apple Inc. (AAPL)</strong> audited reports. Monumental cash flow generation with $118.2B Operating Cash Flow and $96.2B Services revenue. Fortress user retention across 2.2B active installed devices.",
-                alphaNote: "<span class='text-emerald-400 font-bold'>Alpha Note:</span> High-margin Services expansion (74% gross margin) provides durable recurring revenue buffering hardware cycle swings."
-            },
-
-            GOOGL: {
-                name: "ALPHABET INC.",
-                ticker: "GOOGL",
-                cik: "0001652044",
-                yearly: {
-                    '2024': {
-                        revenue: "$350.02B",
-                        revenueYoY: "+13.9% YoY",
-                        revBaseline: "MSFT: $245.1B",
-                        revPercent: 92,
-                        netIncome: "$88.35B",
-                        netMargin: "25.2% Margin",
-                        netBaseline: "MSFT: $88.1B",
-                        netPercent: 92,
-                        opIncome: "$101.46B",
-                        opMargin: "29.0% Margin",
-                        opBaseline: "MSFT: $109.4B",
-                        opPercent: 90,
-                        cashFlow: "$125.10B",
-                        cashConv: "Cash Conv 142%",
-                        cashBaseline: "MSFT: $118.6B",
-                        cashPercent: 96,
-                        assets: "$440.18B",
-                        assetTag: "Data Centers & Iron TPU",
-                        assetsBaseline: "MSFT: $512.2B",
-                        assetsPercent: 90,
-                        liabilities: "$128.40B",
-                        solvencyTag: "D/A: 0.29 Super-Solvent",
-                        liabBaseline: "MSFT: $243.7B",
-                        liabPercent: 36
-                    },
-                    '2023': {
-                        revenue: "$307.39B",
-                        revenueYoY: "+8.7% YoY",
-                        revBaseline: "MSFT: $211.9B",
-                        revPercent: 88,
-                        netIncome: "$73.80B",
-                        netMargin: "24.0% Margin",
-                        netBaseline: "MSFT: $72.4B",
-                        netPercent: 88,
-                        opIncome: "$84.29B",
-                        opMargin: "27.4% Margin",
-                        opBaseline: "MSFT: $88.5B",
-                        opPercent: 85,
-                        cashFlow: "$101.75B",
-                        cashConv: "Cash Conv 138%",
-                        cashBaseline: "MSFT: $87.6B",
-                        cashPercent: 92,
-                        assets: "$402.39B",
-                        assetTag: "Data Centers & TPU",
-                        assetsBaseline: "MSFT: $412.0B",
-                        assetsPercent: 90,
-                        liabilities: "$112.56B",
-                        solvencyTag: "D/A: 0.28 Super-Solvent",
-                        liabBaseline: "MSFT: $205.8B",
-                        liabPercent: 35
-                    },
-                    '2022': {
-                        revenue: "$282.84B",
-                        revenueYoY: "+9.8% YoY",
-                        revBaseline: "MSFT: $198.3B",
-                        revPercent: 82,
-                        netIncome: "$59.97B",
-                        netMargin: "21.2% Margin",
-                        netBaseline: "MSFT: $72.7B",
-                        netPercent: 78,
-                        opIncome: "$74.84B",
-                        opMargin: "26.5% Margin",
-                        opBaseline: "MSFT: $83.4B",
-                        opPercent: 80,
-                        cashFlow: "$91.50B",
-                        cashConv: "Cash Conv 153%",
-                        cashBaseline: "MSFT: $89.0B",
-                        cashPercent: 82,
-                        assets: "$365.26B",
-                        assetTag: "Server Infrastructure",
-                        assetsBaseline: "MSFT: $364.8B",
-                        assetsPercent: 82,
-                        liabilities: "$109.12B",
-                        solvencyTag: "D/A: 0.30 Pristine",
-                        liabBaseline: "MSFT: $198.3B",
-                        liabPercent: 34
-                    },
-                    '2021': {
-                        revenue: "$257.64B",
-                        revenueYoY: "+41.2% YoY",
-                        revBaseline: "MSFT: $168.1B",
-                        revPercent: 78,
-                        netIncome: "$76.03B",
-                        netMargin: "29.5% Margin",
-                        netBaseline: "MSFT: $61.3B",
-                        netPercent: 88,
-                        opIncome: "$78.71B",
-                        opMargin: "30.6% Margin",
-                        opBaseline: "MSFT: $69.9B",
-                        opPercent: 84,
-                        cashFlow: "$91.65B",
-                        cashConv: "Cash Conv 121%",
-                        cashBaseline: "MSFT: $76.7B",
-                        cashPercent: 82,
-                        assets: "$359.27B",
-                        assetTag: "Search Moat",
-                        assetsBaseline: "MSFT: $333.8B",
-                        assetsPercent: 81,
-                        liabilities: "$107.63B",
-                        solvencyTag: "D/A: 0.30 Pristine",
-                        liabBaseline: "MSFT: $191.8B",
-                        liabPercent: 34
-                    }
-                },
-                get metrics() {
-                    return this.yearly['2023'];
-                },
-                trajectory: [
-                    { year: 'FY21', rev: 257.64, net: 76.03, margin: 30.6 },
-                    { year: 'FY22', rev: 282.84, net: 59.97, margin: 26.5 },
-                    { year: 'FY23', rev: 307.39, net: 73.80, margin: 27.4 },
-                    { year: 'FY24', rev: 350.02, net: 88.35, margin: 29.0 }
-                ],
-                cagr: "+10.7%",
-                segments: [
-                    { name: "Google Search & Advertising", val: "$264.4B", pct: 76, color: "#00e5ff" },
-                    { name: "Google Cloud (GCP/Workspace)", val: "$43.2B", pct: 12, color: "#10b981" },
-                    { name: "YouTube Subscriptions & Hardware", val: "$42.4B", pct: 12, color: "#818cf8" }
-                ],
-                secItems: {
-                    item1: {
-                        title: "Item 1: Business Operations & AI Moat",
-                        highlight: "Full-stack AI leadership from custom Iron TPUs and Gemini models to Android ecosystem.",
-                        details: "Core search and advertising services, YouTube video streaming, Google Cloud enterprise platform, hardware (Pixel), and Other Bets (Waymo commercial autonomous robotaxis).",
-                        source: "GOOGL 10-K p. 1-16"
-                    },
-                    item1a: {
-                        title: "Item 1A: Risk Factors & Disclosures",
-                        highlight: "Antitrust litigation regarding default search agreements and ad technology stack.",
-                        details: "DOJ search distribution antitrust ruling remedies; ongoing ad-tech antitrust trial; high CapEx for datacenter build-outs; and cyclical macroeconomic fluctuations in digital advertising spend.",
-                        severity: "HIGH RISK",
-                        source: "GOOGL 10-K p. 17-32"
-                    },
-                    item7: {
-                        title: "Item 7: Management's Discussion & Analysis (MD&A)",
-                        highlight: "Google Cloud revenue expanded +26% with sustained operating margins.",
-                        details: "Operating income grew 31% in FY24 driven by cloud scale and disciplined workforce re-engineering. CapEx increased to support AI technical infrastructure and custom silicon.",
-                        source: "GOOGL 10-K p. 33-51"
-                    },
-                    item8: {
-                        title: "Item 8: Consolidated Financial Statements & Notes",
-                        highlight: "Unqualified audit opinion issued by Ernst & Young LLP.",
-                        details: "Cash, cash equivalents, and marketable securities reached $110.9B against term debt of just $13.3B, representing the strongest liquidity profile in big tech.",
-                        source: "GOOGL 10-K p. 52-94"
-                    }
-                },
-                secFilings: [
-                    { form: "10-K", year: "FY2024", date: "2025-02-05", acc: "0001652044-25-000012", url: "https://www.sec.gov/edgar/browse/?CIK=0001652044" },
-                    { form: "10-K", year: "FY2023", date: "2024-01-31", acc: "0001652044-24-000018", url: "https://www.sec.gov/edgar/browse/?CIK=0001652044" },
-                    { form: "10-K", year: "FY2022", date: "2023-02-03", acc: "0001652044-23-000011", url: "https://www.sec.gov/edgar/browse/?CIK=0001652044" },
-                    { form: "10-K", year: "FY2021", date: "2022-02-02", acc: "0001652044-22-000015", url: "https://www.sec.gov/edgar/browse/?CIK=0001652044" }
-                ],
-                catalysts: {
-                    growth: [
-                        {
-                            num: "CATALYST 01",
-                            badge: "+26% Cloud Growth",
-                            title: "Google Cloud Enterprise & Gemini Infusion",
-                            body: "Google Cloud reached $43.2B revenue with sustained operating profitability, driven by enterprise adoption of Vertex AI and custom Iron TPU hardware.",
-                            source: "GOOGL 10-K p.28",
-                            conf: "Confidence: 98.4%"
-                        },
-                        {
-                            num: "CATALYST 02",
-                            badge: "$42.4B Media",
-                            title: "YouTube Advertising & Subscription Flywheel",
-                            body: "Combined YouTube Advertising and Subscription revenue exceeded $42B run-rate propelled by Shorts monetization and NFL Sunday Ticket subscription locks.",
-                            source: "GOOGL 10-K p.32",
-                            conf: "Confidence: 96.7%"
-                        },
-                        {
-                            num: "CATALYST 03",
-                            badge: "Autonomous Mobility",
-                            title: "Waymo Commercial Robotaxi Expansion",
-                            body: "Waymo providing over 150,000 paid autonomous commercial rides per week across San Francisco, Phoenix, and Los Angeles with industry-leading safety record.",
-                            source: "GOOGL 10-K p.39",
-                            conf: "Confidence: 94.1%"
-                        }
-                    ],
-                    risks: [
-                        {
-                            num: "RISK FACTOR 01",
-                            badge: "Antitrust Search",
-                            title: "DOJ Search Distribution Ruling Remedies",
-                            body: "US District Court antitrust ruling regarding default browser search distribution agreements may impact search volume distribution economics and TAC margins.",
-                            source: "GOOGL 10-K Item 1A",
-                            conf: "Confidence: 99.2%"
-                        },
-                        {
-                            num: "RISK FACTOR 02",
-                            badge: "AI CapEx Intensity",
-                            title: "Data Center & Custom Silicon Capital Expenditure",
-                            body: "FY24/FY25 CapEx guided significantly higher for servers and data center infrastructure, accelerating hardware depreciation cycles.",
-                            source: "GOOGL 10-K p.22",
-                            conf: "Confidence: 96.5%"
-                        },
-                        {
-                            num: "RISK FACTOR 03",
-                            badge: "Ad Tech Inquiry",
-                            title: "DOJ Ad Tech Antitrust Trial Scrutiny",
-                            body: "Ongoing litigation targeting Google's publisher ad server and ad network integrations with potential structural or behavioral remedies.",
-                            source: "GOOGL 10-K p.26",
-                            conf: "Confidence: 95.8%"
-                        }
-                    ],
-                    health: [
-                        {
-                            num: "METRIC 01",
-                            badge: "Cash: $110.9B",
-                            title: "Fortress Balance Sheet & Short-Term Liquidity",
-                            body: "Cash, cash equivalents, and marketable securities totaled $110.9B against long-term debt of only $13.3B, generating substantial net interest income.",
-                            source: "GOOGL Balance Sheet",
-                            conf: "Liquidity: Pristine"
-                        },
-                        {
-                            num: "METRIC 02",
-                            badge: "FCF: $69.5B",
-                            title: "Massive Free Cash Flow After CapEx",
-                            body: "Operating cash flow of $125.1B funded $32.3B in capital expenditures while yielding $69.5B in free cash flow, supporting ongoing share repurchases.",
-                            source: "GOOGL Cash Statement",
-                            conf: "Cash Conv: Pristine"
-                        },
-                        {
-                            num: "METRIC 03",
-                            badge: "D/A: 0.28",
-                            title: "Lowest Debt-to-Assets Ratio in Peer Group",
-                            body: "Total liabilities of $128.4B represent just 29% of total assets, preserving maximum flexibility for strategic acquisitions and AI compute build-outs.",
-                            source: "GOOGL Note 7",
-                            conf: "Solvency: Best-in-Class"
-                        }
-                    ],
-                    executive: [
-                        {
-                            num: "EXECUTIVE 01",
-                            badge: "Sundar Pichai",
-                            title: "Full-Stack AI Leadership & Enterprise Adoption",
-                            body: "'Our unique full-stack approach to AI—from custom TPU infrastructure and world-class foundational models (Gemini) to our global product surface—positions us exceptionally well.'",
-                            source: "GOOGL Shareholder Letter",
-                            conf: "Tone: Conviction"
-                        },
-                        {
-                            num: "EXECUTIVE 02",
-                            badge: "Anat Ashkenazi (CFO)",
-                            title: "Disciplined Expense Structure & AI Efficiencies",
-                            body: "'We are relentlessly focused on re-engineering our cost base through workforce efficiencies and AI-assisted engineering to fund our highest-priority AI infrastructure.'",
-                            source: "GOOGL Earnings Call",
-                            conf: "Tone: Cost Discipline"
-                        },
-                        {
-                            num: "EXECUTIVE 03",
-                            badge: "Ruth Porat",
-                            title: "Long-Term Capital Allocation Strategy",
-                            body: "'We continue to deliver strong returns of capital to shareholders through our ongoing share repurchase program while investing aggressively in transformative technology.'",
-                            source: "GOOGL Financial Review",
-                            conf: "Capital Allocation: Disciplined"
-                        }
-                    ]
-                },
-                summary: "Synthesized <strong>Alphabet Inc. (GOOGL)</strong> audited filings. Top-line revenue surged to $350.02B with Google Cloud expanding to $43.2B. Industry-leading solvency ratio of 0.29 (D/A) with $110.9B cash & equivalents and $125.1B Operating Cash Flow.",
-                alphaNote: "<span class='text-emerald-400 font-bold'>Alpha Note:</span> Solvency ratio of 0.29 (D/A) represents the strongest liquidity and debt coverage profile across mega-cap peers."
-            }
-        };
-
-        let currentTicker = 'MSFT';
-        let currentFiscalYear = '2023';
+        // Latest metrics per company and fiscal year, as GET /api/metrics returns them. Keyed by company name.
+        let companies = new Map();   // name -> {name, years: {year: row}}
+        let metricsError = null;     // why the last /api/metrics request failed, if it did
+        let currentCompany = null;
+        let currentFiscalYear = null;
         let currentTab = 'growth';
         let currentTrajectoryMetric = 'revenue';
         let isAutonomousMode = true;
@@ -2035,323 +776,127 @@
         }
 
         // ---------------------------------------------------------------------
-        // 1. Ticker Switching
+        // 1. Metrics from the backend
         // ---------------------------------------------------------------------
-        function selectTicker(ticker) {
-            ticker = ticker.toUpperCase();
-            if (!COMPANY_DATABASE[ticker]) {
-                COMPANY_DATABASE[ticker] = createDynamicCompanyRecord(ticker);
-            }
-            currentTicker = ticker;
-            document.getElementById('tickerInput').value = ticker;
+        const METRIC_FIELDS = ['revenue', 'net_income', 'operating_income', 'cash_flow', 'total_assets', 'total_liabilities'];
+        const SOURCE_LABELS = { database: 'From your uploaded 10-K', sample: 'Sample data, not from your filings' };
 
-            // Update pills
-            document.querySelectorAll('.ticker-pill').forEach(pill => {
-                pill.classList.remove('active');
-                const dot = pill.querySelector('span');
-                if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-gray-500';
-            });
-            const activePill = document.getElementById(`pill-${ticker}`);
-            if (activePill) {
-                activePill.classList.add('active');
-                const dot = activePill.querySelector('span');
-                if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-[#00e5ff]';
-            }
+        // A metric as a number, or null when it wasn't extracted. Sample rows carry display strings like "$96.77B".
+        function toNumber(value) {
+            if (value === null || value === undefined || value === '') return null;
+            if (typeof value === 'number') return value;
+            const m = String(value).replace(/[$,\s]/g, '').toUpperCase().match(/^(-?\d+(?:\.\d+)?)([KMBT]?)$/);
+            return m ? parseFloat(m[1]) * { '': 1, K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[m[2]] : null;
+        }
 
+        function formatMoney(n) {
+            if (n === null) return 'n/a';
+            const abs = Math.abs(n);
+            const [div, unit] = abs >= 1e12 ? [1e12, 'T'] : abs >= 1e9 ? [1e9, 'B'] : abs >= 1e6 ? [1e6, 'M'] : abs >= 1e3 ? [1e3, 'K'] : [1, ''];
+            return `${n < 0 ? '-' : ''}$${(abs / div).toFixed(2)}${unit}`;
+        }
+
+        function ratio(a, b) {
+            return a === null || b === null || b === 0 ? null : a / b;
+        }
+
+        function formatPct(r, signed = false) {
+            return r === null ? 'n/a' : `${signed && r >= 0 ? '+' : ''}${(r * 100).toFixed(1)}%`;
+        }
+
+        function yearsOf(company) {
+            return Object.keys(company.years).sort();
+        }
+
+        function latestRow(company) {
+            return company.years[yearsOf(company).pop()];
+        }
+
+        function currentRow() {
+            const company = companies.get(currentCompany);
+            return company ? company.years[currentFiscalYear] : null;
+        }
+
+        function findCompany(text) {
+            const wanted = text.trim().toLowerCase();
+            return [...companies.values()].find(c => c.name.toLowerCase() === wanted) || null;
+        }
+
+        async function loadMetrics() {
+            try {
+                const res = await fetch('/api/metrics', { headers: authHeaders() });
+                const body = await res.json().catch(() => null);
+                if (!res.ok) throw new Error(describeHttpError(res, body));
+                companies = new Map();
+                body.forEach(row => {
+                    const name = row.company || 'Unknown company';
+                    if (!companies.has(name)) companies.set(name, { name, years: {} });
+                    const parsed = { ...row, year: String(row.year) };
+                    METRIC_FIELDS.forEach(f => { parsed[f] = toNumber(row[f]); });
+                    companies.get(name).years[parsed.year] = parsed;
+                });
+                metricsError = null;
+            } catch (err) {
+                companies = new Map();
+                metricsError = err.message;
+            }
+            if (!companies.has(currentCompany)) {
+                const first = companies.values().next().value;
+                currentCompany = first ? first.name : null;
+                currentFiscalYear = first ? latestRow(first).year : null;
+            } else if (!currentRow()) {
+                currentFiscalYear = latestRow(companies.get(currentCompany)).year;
+            }
+            benchmarkSelectedCompanies = new Set(companies.keys());
+            renderCompanyPills();
             renderCompanyData();
-            addExecutionTrace(`[CIK Resolver] ${ticker} resolved → CIK synced (${Math.floor(Math.random() * 8 + 4)}ms)`);
-            addExecutionTrace(`[EDGAR 10-K] Swapped live financial matrix to ${ticker} FY${currentFiscalYear} audited`);
+            if (currentMode === 'benchmark') renderBenchmarkMode();
         }
 
-        function createDynamicCompanyRecord(ticker) {
-            const baseRev = Math.random() * 100 + 50;
-            return {
-                name: `${ticker} CORP.`,
-                ticker: ticker,
-                cik: `0000${Math.floor(Math.random() * 900000 + 100000)}`,
-                yearly: {
-                    '2024': {
-                        revenue: `$${(baseRev * 1.15).toFixed(2)}B`,
-                        revenueYoY: "+15.0% YoY",
-                        revBaseline: "PEER AVG: $120.0B",
-                        revPercent: 75,
-                        netIncome: `$${(baseRev * 0.32).toFixed(2)}B`,
-                        netMargin: "27.8% Margin",
-                        netBaseline: "PEER AVG: $28.0B",
-                        netPercent: 70,
-                        opIncome: `$${(baseRev * 0.38).toFixed(2)}B`,
-                        opMargin: "33.0% Margin",
-                        opBaseline: "PEER AVG: $32.0B",
-                        opPercent: 72,
-                        cashFlow: `$${(baseRev * 0.40).toFixed(2)}B`,
-                        cashConv: "Cash Conv 120%",
-                        cashBaseline: "PEER AVG: $30.0B",
-                        cashPercent: 75,
-                        assets: `$${(baseRev * 1.8).toFixed(2)}B`,
-                        assetTag: "Corporate Assets",
-                        assetsBaseline: "PEER AVG: $160.0B",
-                        assetsPercent: 75,
-                        liabilities: `$${(baseRev * 0.8).toFixed(2)}B`,
-                        solvencyTag: "D/A: 0.44 Stable",
-                        liabBaseline: "PEER AVG: $80.0B",
-                        liabPercent: 45
-                    },
-                    '2023': {
-                        revenue: `$${baseRev.toFixed(2)}B`,
-                        revenueYoY: "+8.5% YoY",
-                        revBaseline: "PEER AVG: $110.0B",
-                        revPercent: 65,
-                        netIncome: `$${(baseRev * 0.28).toFixed(2)}B`,
-                        netMargin: "28.0% Margin",
-                        netBaseline: "PEER AVG: $25.0B",
-                        netPercent: 60,
-                        opIncome: `$${(baseRev * 0.33).toFixed(2)}B`,
-                        opMargin: "33.0% Margin",
-                        opBaseline: "PEER AVG: $30.0B",
-                        opPercent: 62,
-                        cashFlow: `$${(baseRev * 0.35).toFixed(2)}B`,
-                        cashConv: "Cash Conv 110%",
-                        cashBaseline: "PEER AVG: $28.0B",
-                        cashPercent: 68,
-                        assets: `$${(baseRev * 1.6).toFixed(2)}B`,
-                        assetTag: "Corporate Assets",
-                        assetsBaseline: "PEER AVG: $150.0B",
-                        assetsPercent: 70,
-                        liabilities: `$${(baseRev * 0.75).toFixed(2)}B`,
-                        solvencyTag: "D/A: 0.47 Stable",
-                        liabBaseline: "PEER AVG: $75.0B",
-                        liabPercent: 50
-                    },
-                    '2022': {
-                        revenue: `$${(baseRev * 0.92).toFixed(2)}B`,
-                        revenueYoY: "+12.0% YoY",
-                        revBaseline: "PEER AVG: $100.0B",
-                        revPercent: 60,
-                        netIncome: `$${(baseRev * 0.25).toFixed(2)}B`,
-                        netMargin: "27.1% Margin",
-                        netBaseline: "PEER AVG: $22.0B",
-                        netPercent: 55,
-                        opIncome: `$${(baseRev * 0.30).toFixed(2)}B`,
-                        opMargin: "32.6% Margin",
-                        opBaseline: "PEER AVG: $26.0B",
-                        opPercent: 58,
-                        cashFlow: `$${(baseRev * 0.32).toFixed(2)}B`,
-                        cashConv: "Cash Conv 105%",
-                        cashBaseline: "PEER AVG: $25.0B",
-                        cashPercent: 62,
-                        assets: `$${(baseRev * 1.5).toFixed(2)}B`,
-                        assetTag: "Corporate Assets",
-                        assetsBaseline: "PEER AVG: $140.0B",
-                        assetsPercent: 65,
-                        liabilities: `$${(baseRev * 0.70).toFixed(2)}B`,
-                        solvencyTag: "D/A: 0.47 Stable",
-                        liabBaseline: "PEER AVG: $70.0B",
-                        liabPercent: 48
-                    },
-                    '2021': {
-                        revenue: `$${(baseRev * 0.82).toFixed(2)}B`,
-                        revenueYoY: "+18.0% YoY",
-                        revBaseline: "PEER AVG: $90.0B",
-                        revPercent: 52,
-                        netIncome: `$${(baseRev * 0.22).toFixed(2)}B`,
-                        netMargin: "26.8% Margin",
-                        netBaseline: "PEER AVG: $19.0B",
-                        netPercent: 50,
-                        opIncome: `$${(baseRev * 0.26).toFixed(2)}B`,
-                        opMargin: "31.7% Margin",
-                        opBaseline: "PEER AVG: $22.0B",
-                        opPercent: 52,
-                        cashFlow: `$${(baseRev * 0.28).toFixed(2)}B`,
-                        cashConv: "Cash Conv 102%",
-                        cashBaseline: "PEER AVG: $21.0B",
-                        cashPercent: 55,
-                        assets: `$${(baseRev * 1.35).toFixed(2)}B`,
-                        assetTag: "Corporate Assets",
-                        assetsBaseline: "PEER AVG: $125.0B",
-                        assetsPercent: 60,
-                        liabilities: `$${(baseRev * 0.65).toFixed(2)}B`,
-                        solvencyTag: "D/A: 0.48 Stable",
-                        liabBaseline: "PEER AVG: $65.0B",
-                        liabPercent: 45
-                    }
-                },
-                get metrics() {
-                    return this.yearly['2023'];
-                },
-                trajectory: [
-                    { year: 'FY21', rev: Number((baseRev * 0.82).toFixed(2)), net: Number((baseRev * 0.22).toFixed(2)), margin: 31.7 },
-                    { year: 'FY22', rev: Number((baseRev * 0.92).toFixed(2)), net: Number((baseRev * 0.25).toFixed(2)), margin: 32.6 },
-                    { year: 'FY23', rev: Number(baseRev.toFixed(2)), net: Number((baseRev * 0.28).toFixed(2)), margin: 33.0 },
-                    { year: 'FY24', rev: Number((baseRev * 1.15).toFixed(2)), net: Number((baseRev * 0.32).toFixed(2)), margin: 33.0 }
-                ],
-                cagr: "+11.8%",
-                segments: [
-                    { name: "Core Operations & Products", val: `$${(baseRev * 0.65).toFixed(1)}B`, pct: 65, color: "#00e5ff" },
-                    { name: "Enterprise & Platform Services", val: `$${(baseRev * 0.25).toFixed(1)}B`, pct: 25, color: "#10b981" },
-                    { name: "Emerging Technologies", val: `$${(baseRev * 0.10).toFixed(1)}B`, pct: 10, color: "#818cf8" }
-                ],
-                secItems: {
-                    item1: {
-                        title: "Item 1: Business Operations Overview",
-                        highlight: "Core operating architecture and geographic revenue breakdown.",
-                        details: "Commercial operations, international distribution networks, and enterprise product engineering.",
-                        source: `${ticker} 10-K Item 1`
-                    },
-                    item1a: {
-                        title: "Item 1A: Risk Factors & Disclosures",
-                        highlight: "Macroeconomic exposure and global competitive dynamics.",
-                        details: "Currency fluctuations, interest rate risk, and enterprise procurement cycle volatility.",
-                        severity: "MEDIUM RISK",
-                        source: `${ticker} 10-K Item 1A`
-                    },
-                    item7: {
-                        title: "Item 7: Management's Discussion & Analysis (MD&A)",
-                        highlight: "Operating margin expansion driven by digital automation.",
-                        details: "Management guidance indicates sustained gross margins and disciplined capital expenditures.",
-                        source: `${ticker} 10-K Item 7`
-                    },
-                    item8: {
-                        title: "Item 8: Financial Statements & Auditor Report",
-                        highlight: "Unqualified independent audit opinion on financial controls.",
-                        details: "Consolidated balance sheet, cash flows statement, and debt schedule disclosures.",
-                        source: `${ticker} 10-K Item 8`
-                    }
-                },
-                secFilings: [
-                    { form: "10-K", year: "FY2024", date: "2024-10-15", acc: `0000${Math.floor(Math.random() * 900000 + 100000)}-24-000010`, url: "https://www.sec.gov/edgar/searchedgar/companysearch" },
-                    { form: "10-K", year: "FY2023", date: "2023-10-18", acc: `0000${Math.floor(Math.random() * 900000 + 100000)}-23-000010`, url: "https://www.sec.gov/edgar/searchedgar/companysearch" },
-                    { form: "10-K", year: "FY2022", date: "2022-10-20", acc: `0000${Math.floor(Math.random() * 900000 + 100000)}-22-000010`, url: "https://www.sec.gov/edgar/searchedgar/companysearch" },
-                    { form: "10-K", year: "FY2021", date: "2021-10-22", acc: `0000${Math.floor(Math.random() * 900000 + 100000)}-21-000010`, url: "https://www.sec.gov/edgar/searchedgar/companysearch" }
-                ],
-                catalysts: {
-                    growth: [
-                        {
-                            num: "CATALYST 01",
-                            badge: "Market Expansion",
-                            title: `${ticker} Enterprise Core Acceleration`,
-                            body: `Strategic product lines accelerating across North America and APAC with high customer retention metrics.`,
-                            source: `${ticker} 10-K p.18`,
-                            conf: "Confidence: 95.1%"
-                        },
-                        {
-                            num: "CATALYST 02",
-                            badge: "+18% YoY",
-                            title: "Operational Synergy & Scale",
-                            body: `Automation and digital platform efficiency driving sustained gross margin expansion.`,
-                            source: `${ticker} 10-K p.24`,
-                            conf: "Confidence: 94.3%"
-                        },
-                        {
-                            num: "CATALYST 03",
-                            badge: "R&D Pipeline",
-                            title: "Proprietary Tech Moat & IP Portfolio",
-                            body: `R&D investments yielding key patent filings and multi-year subscription contract locks.`,
-                            source: `${ticker} 10-K p.29`,
-                            conf: "Confidence: 93.7%"
-                        }
-                    ],
-                    risks: [
-                        {
-                            num: "RISK FACTOR 01",
-                            badge: "Market Risk",
-                            title: "Macroeconomic Volatility & FX Drag",
-                            body: "Fluctuations in global currency conversion and enterprise budget cycles may impact quarterly cadence.",
-                            source: `${ticker} 10-K Item 1A`,
-                            conf: "Confidence: 96.0%"
-                        },
-                        {
-                            num: "RISK FACTOR 02",
-                            badge: "Compliance",
-                            title: "Regulatory & Environmental Scrutiny",
-                            body: "Compliance requirements across EU and domestic regulatory bodies requiring ongoing CapEx adjustments.",
-                            source: `${ticker} 10-K p.14`,
-                            conf: "Confidence: 94.8%"
-                        },
-                        {
-                            num: "RISK FACTOR 03",
-                            badge: "Competition",
-                            title: "Competitive Pricing Pressures",
-                            body: "Emerging peer alternatives across key product segments requiring defensive sales expenditures.",
-                            source: `${ticker} 10-K p.19`,
-                            conf: "Confidence: 92.5%"
-                        }
-                    ],
-                    health: [
-                        {
-                            num: "METRIC 01",
-                            badge: "Liquidity",
-                            title: "Cash & Liquid Assets Coverage",
-                            body: "Conservative balance sheet positioning with healthy short-term working capital ratios.",
-                            source: `${ticker} Balance Sheet`,
-                            conf: "Grade: Strong"
-                        },
-                        {
-                            num: "METRIC 02",
-                            badge: "Debt / Equity",
-                            title: "Manageable Long-Term Debt Burden",
-                            body: "Low debt-to-equity ratio providing ample borrowing capacity for opportunistic acquisitions.",
-                            source: `${ticker} 10-K Notes`,
-                            conf: "Grade: Low Risk"
-                        },
-                        {
-                            num: "METRIC 03",
-                            badge: "Cash Flow",
-                            title: "Positive Operational Cash Conversion",
-                            body: "Strong operating cash flow generation shielding against market credit crunch cycles.",
-                            source: `${ticker} Cash Statement`,
-                            conf: "Grade: Pristine"
-                        }
-                    ],
-                    executive: [
-                        {
-                            num: "EXECUTIVE 01",
-                            badge: "Leadership",
-                            title: "Executive Strategic Roadmap",
-                            body: "'Our strategic priorities center on durable free cash flow generation and customer value creation.'",
-                            source: `${ticker} Shareholder Letter`,
-                            conf: "Tone: Balanced"
-                        },
-                        {
-                            num: "EXECUTIVE 02",
-                            badge: "Finance",
-                            title: "Capital Allocation Discipline",
-                            body: "'We maintain rigorous hurdle rates on all internal investments and CapEx projects.'",
-                            source: `${ticker} MD&A`,
-                            conf: "Tone: Disciplined"
-                        },
-                        {
-                            num: "EXECUTIVE 03",
-                            badge: "Operations",
-                            title: "Long-Term Competitiveness",
-                            body: "'Our multi-year investments in infrastructure ensure operational stability for the next decade.'",
-                            source: `${ticker} Review`,
-                            conf: "Tone: Forward-Looking"
-                        }
-                    ]
-                },
-                summary: `Synthesized <strong>${ticker}</strong> filings. Financial statements show balanced capital allocation and operational execution.`,
-                alphaNote: `<span class='text-emerald-400 font-bold'>Alpha Note:</span> Solvency ratios indicate stable long-term liquidity and cash flow generation.`
-            };
+        function renderCompanyPills() {
+            const container = document.getElementById('tickerPills');
+            container.innerHTML = '';
+            companies.forEach(company => {
+                const active = company.name === currentCompany;
+                const pill = document.createElement('button');
+                pill.className = `ticker-pill ${active ? 'active' : ''} px-2.5 py-1 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white flex items-center gap-1`;
+                pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${active ? 'bg-[#00e5ff]' : 'bg-gray-500'}"></span> ${escapeHtml(company.name)}`;
+                pill.onclick = () => selectCompany(company.name);
+                container.appendChild(pill);
+            });
         }
 
-        // ---------------------------------------------------------------------
-        // Fiscal Year Selector (Phase 4)
-        // ---------------------------------------------------------------------
+        function selectCompany(name) {
+            const company = companies.get(name);
+            if (!company) return;
+            currentCompany = name;
+            currentFiscalYear = latestRow(company).year;
+            document.getElementById('tickerInput').value = name;
+            renderCompanyPills();
+            renderCompanyData();
+            addExecutionTrace(`Showing ${name} FY${currentFiscalYear} (${SOURCE_LABELS[currentRow().source] || currentRow().source})`);
+        }
+
         function selectFiscalYear(year) {
+            const company = companies.get(currentCompany);
+            if (!company || !company.years[year]) return;
             currentFiscalYear = year;
-            ['2024', '2023', '2022', '2021'].forEach(y => {
-                const pill = document.getElementById(`yearPill-${y}`);
-                if (pill) {
-                    if (y === year) {
-                        pill.className = 'year-pill active px-2 py-0.5 rounded bg-[#161922] text-[#00e5ff] font-bold border border-cyan-800/80 transition-all';
-                    } else {
-                        pill.className = 'year-pill px-2 py-0.5 rounded text-gray-400 hover:text-white transition-all';
-                    }
-                }
-            });
-
             renderCompanyData();
-            addExecutionTrace(`[SEC 10-K Timeline] Switched view to ${currentTicker} FY${year} audited statements`);
+            addExecutionTrace(`Showing ${currentCompany} FY${year}`);
+        }
+
+        function renderYearPills(company) {
+            const container = document.getElementById('yearPills');
+            container.innerHTML = '';
+            (company ? yearsOf(company) : []).forEach(year => {
+                const pill = document.createElement('button');
+                pill.className = year === currentFiscalYear
+                    ? 'year-pill active px-2 py-0.5 rounded bg-[#161922] text-[#00e5ff] font-bold border border-cyan-800/80 transition-all'
+                    : 'year-pill px-2 py-0.5 rounded text-gray-400 hover:text-white transition-all';
+                pill.textContent = `FY${year}`;
+                pill.onclick = () => selectFiscalYear(year);
+                container.appendChild(pill);
+            });
         }
 
         // ---------------------------------------------------------------------
@@ -2384,328 +929,183 @@
             renderTrajectoryChart();
         }
 
+        // One line per series across the company's fiscal years; a missing value leaves a gap in the points.
         function renderTrajectoryChart() {
             const container = document.getElementById('trajectorySvgContainer');
-            if (!container) return;
-            const data = COMPANY_DATABASE[currentTicker];
-            if (!data || !data.trajectory) return;
-
-            const cagrBadge = document.getElementById('cagrBadge');
-            if (cagrBadge) {
-                cagrBadge.innerText = `3-YR CAGR: ${data.cagr || '+12.5%'}`;
+            const company = companies.get(currentCompany);
+            const rows = company ? yearsOf(company).map(y => company.years[y]) : [];
+            const withRevenue = rows.filter(r => r.revenue !== null);
+            const first = withRevenue[0];
+            const last = withRevenue[withRevenue.length - 1];
+            const span = first && last ? Number(last.year) - Number(first.year) : 0;
+            document.getElementById('cagrBadge').textContent = span > 0 && first.revenue > 0
+                ? `${span}-YR CAGR: ${formatPct(Math.pow(last.revenue / first.revenue, 1 / span) - 1, true)}`
+                : 'CAGR: n/a';
+            document.getElementById('chartAuditTag').textContent =
+                `Source: ${[...new Set(rows.map(r => SOURCE_LABELS[r.source] || r.source))].join(', ') || 'no data'}`;
+            if (!rows.length) {
+                container.innerHTML = '';
+                return;
             }
 
-            const traj = data.trajectory;
-            const w = 500;
-            const h = 135;
-            const padLeft = 45;
-            const padRight = 35;
-            const padTop = 22;
-            const padBottom = 26;
+            const w = 500, h = 135, padLeft = 45, padRight = 35, padTop = 22, padBottom = 26;
             const chartW = w - padLeft - padRight;
             const chartH = h - padTop - padBottom;
+            const getX = idx => padLeft + (rows.length > 1 ? idx / (rows.length - 1) : 0.5) * chartW;
+            const series = currentTrajectoryMetric === 'revenue'
+                ? [{ key: r => r.revenue === null ? null : r.revenue / 1e9, color: '#00e5ff', label: v => `$${v.toFixed(1)}B` },
+                   { key: r => r.net_income === null ? null : r.net_income / 1e9, color: '#10b981', label: v => `$${v.toFixed(1)}B` }]
+                : [{ key: r => { const m = ratio(r.operating_income, r.revenue); return m === null ? null : m * 100; },
+                     color: '#00e5ff', label: v => `${v.toFixed(1)}%` }];
+            const values = series.flatMap(s => rows.map(s.key)).filter(v => v !== null);
+            const maxVal = Math.max(...values, 1) * 1.15;
+            const getY = val => padTop + chartH - (Math.max(val, 0) / maxVal) * chartH;
+            const unit = currentTrajectoryMetric === 'revenue' ? (v => `$${v.toFixed(0)}B`) : (v => `${v.toFixed(0)}%`);
 
-            if (currentTrajectoryMetric === 'revenue') {
-                const maxVal = Math.max(...traj.map(d => d.rev)) * 1.15;
-                const minVal = 0;
-
-                const getX = (idx) => padLeft + (idx / (traj.length - 1)) * chartW;
-                const getY = (val) => padTop + chartH - ((val - minVal) / (maxVal - minVal)) * chartH;
-
-                const revPoints = traj.map((d, i) => `${getX(i)},${getY(d.rev)}`).join(' ');
-                const netPoints = traj.map((d, i) => `${getX(i)},${getY(d.net)}`).join(' ');
-
-                let svg = `<svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible">`;
-
-                // Gridlines
-                [0.25, 0.5, 0.75, 1.0].forEach(frac => {
-                    const y = padTop + chartH * (1 - frac);
-                    const val = (maxVal * frac).toFixed(0);
-                    svg += `<line x1="${padLeft}" y1="${y}" x2="${w - padRight}" y2="${y}" stroke="#1f2430" stroke-dasharray="3 3" stroke-width="0.8"/>`;
-                    svg += `<text x="${padLeft - 6}" y="${y + 3}" fill="#6b7280" font-size="8.5" font-family="monospace" text-anchor="end">$${val}B</text>`;
+            let svg = `<svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible">`;
+            [0.25, 0.5, 0.75, 1.0].forEach(frac => {
+                const y = padTop + chartH * (1 - frac);
+                svg += `<line x1="${padLeft}" y1="${y}" x2="${w - padRight}" y2="${y}" stroke="#1f2430" stroke-dasharray="3 3" stroke-width="0.8"/>`;
+                svg += `<text x="${padLeft - 6}" y="${y + 3}" fill="#6b7280" font-size="8.5" font-family="monospace" text-anchor="end">${unit(maxVal * frac)}</text>`;
+            });
+            series.forEach(s => {
+                const points = rows.map((r, i) => [getX(i), s.key(r)]).filter(([, v]) => v !== null);
+                svg += `<polyline fill="none" stroke="${s.color}" stroke-width="2" points="${points.map(([x, v]) => `${x},${getY(v)}`).join(' ')}" />`;
+                points.forEach(([x, v]) => {
+                    svg += `<circle cx="${x}" cy="${getY(v)}" r="4" fill="${s.color}" stroke="#0b0e15" stroke-width="1.5" class="chart-node"/>`;
+                    svg += `<text x="${x}" y="${getY(v) - 7}" fill="#ffffff" font-size="8.5" font-weight="bold" font-family="monospace" text-anchor="middle">${s.label(v)}</text>`;
                 });
-
-                // Lines
-                svg += `<polyline fill="none" stroke="#00e5ff" stroke-width="2" points="${revPoints}" />`;
-                svg += `<polyline fill="none" stroke="#10b981" stroke-width="2" points="${netPoints}" stroke-dasharray="2 0" />`;
-
-                // Points and labels
-                traj.forEach((d, i) => {
-                    const x = getX(i);
-                    const yRev = getY(d.rev);
-                    const yNet = getY(d.net);
-                    const isSelectedYear = d.year === `FY${currentFiscalYear.slice(-2)}` || d.year.includes(currentFiscalYear);
-
-                    // X Axis Year Label
-                    svg += `<text x="${x}" y="${h - 8}" fill="${isSelectedYear ? '#00e5ff' : '#9ca3af'}" font-size="9.5" font-weight="${isSelectedYear ? 'bold' : 'normal'}" font-family="monospace" text-anchor="middle">${d.year}</text>`;
-
-                    // Rev node
-                    if (isSelectedYear) {
-                        svg += `<circle cx="${x}" cy="${yRev}" r="7" fill="none" stroke="#00e5ff" stroke-width="1.5" class="animate-ping" opacity="0.75"/>`;
-                    }
-                    svg += `<circle cx="${x}" cy="${yRev}" r="4" fill="${isSelectedYear ? '#ffffff' : '#00e5ff'}" stroke="#0b0e15" stroke-width="1.5" class="chart-node"/>`;
-                    svg += `<text x="${x}" y="${yRev - 7}" fill="#ffffff" font-size="8.5" font-weight="bold" font-family="monospace" text-anchor="middle">$${d.rev}B</text>`;
-
-                    // Net node
-                    svg += `<circle cx="${x}" cy="${yNet}" r="3.5" fill="#10b981" stroke="#0b0e15" stroke-width="1.5" class="chart-node"/>`;
-                    svg += `<text x="${x}" y="${yNet + 12}" fill="#34d399" font-size="8" font-family="monospace" text-anchor="middle">$${d.net}B</text>`;
-                });
-
-                svg += `</svg>`;
-                container.innerHTML = svg;
-
-            } else {
-                // Margin mode
-                const maxMargin = Math.max(...traj.map(d => d.margin)) * 1.25;
-                const minMargin = 0;
-
-                const getX = (idx) => padLeft + (idx / (traj.length - 1)) * chartW;
-                const getY = (val) => padTop + chartH - ((val - minMargin) / (maxMargin - minMargin)) * chartH;
-
-                const pts = traj.map((d, i) => `${getX(i)},${getY(d.margin)}`).join(' ');
-                const areaPts = `${getX(0)},${padTop + chartH} ` + pts + ` ${getX(traj.length - 1)},${padTop + chartH}`;
-
-                let svg = `<svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible">`;
-                svg += `<defs>
-                    <linearGradient id="marginGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.25"/>
-                        <stop offset="100%" stop-color="#00e5ff" stop-opacity="0.0"/>
-                    </linearGradient>
-                </defs>`;
-
-                // Gridlines
-                [0.25, 0.5, 0.75, 1.0].forEach(frac => {
-                    const y = padTop + chartH * (1 - frac);
-                    const val = (maxMargin * frac).toFixed(0);
-                    svg += `<line x1="${padLeft}" y1="${y}" x2="${w - padRight}" y2="${y}" stroke="#1f2430" stroke-dasharray="3 3" stroke-width="0.8"/>`;
-                    svg += `<text x="${padLeft - 6}" y="${y + 3}" fill="#6b7280" font-size="8.5" font-family="monospace" text-anchor="end">${val}%</text>`;
-                });
-
-                svg += `<polygon fill="url(#marginGrad)" points="${areaPts}" />`;
-                svg += `<polyline fill="none" stroke="#00e5ff" stroke-width="2" points="${pts}" />`;
-
-                traj.forEach((d, i) => {
-                    const x = getX(i);
-                    const y = getY(d.margin);
-                    const isSelectedYear = d.year === `FY${currentFiscalYear.slice(-2)}` || d.year.includes(currentFiscalYear);
-
-                    svg += `<text x="${x}" y="${h - 8}" fill="${isSelectedYear ? '#00e5ff' : '#9ca3af'}" font-size="9.5" font-weight="${isSelectedYear ? 'bold' : 'normal'}" font-family="monospace" text-anchor="middle">${d.year}</text>`;
-
-                    if (isSelectedYear) {
-                        svg += `<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="#00e5ff" stroke-width="1.5" class="animate-ping" opacity="0.75"/>`;
-                    }
-                    svg += `<circle cx="${x}" cy="${y}" r="4" fill="${isSelectedYear ? '#ffffff' : '#00e5ff'}" stroke="#0b0e15" stroke-width="1.5" class="chart-node"/>`;
-                    svg += `<text x="${x}" y="${y - 7}" fill="#00e5ff" font-size="8.5" font-weight="bold" font-family="monospace" text-anchor="middle">${d.margin}%</text>`;
-                });
-
-                svg += `</svg>`;
-                container.innerHTML = svg;
-            }
+            });
+            rows.forEach((r, i) => {
+                const selected = r.year === currentFiscalYear;
+                svg += `<text x="${getX(i)}" y="${h - 8}" fill="${selected ? '#00e5ff' : '#9ca3af'}" font-size="9.5" font-weight="${selected ? 'bold' : 'normal'}" font-family="monospace" text-anchor="middle">FY${escapeHtml(r.year)}</text>`;
+            });
+            container.innerHTML = svg + `</svg>`;
         }
 
-        function renderSegmentBreakdown() {
-            const stack = document.getElementById('segmentStackedBar');
-            const list = document.getElementById('segmentItemsList');
-            const label = document.getElementById('segmentTotalLabel');
-            if (!stack || !list) return;
+        // Inspector cards for one tab: [title, body] pairs from the selected row.
+        function inspectorItems(row, tab) {
+            if (tab === 'growth') return (row.growth_drivers || []).map((d, i) => [`Growth driver ${i + 1}`, d]);
+            if (tab === 'risks') return (row.risk_factors || []).map((r, i) => [`Risk factor ${i + 1}`, r]);
+            return [
+                ['Operating margin', `${formatPct(ratio(row.operating_income, row.revenue))} of revenue (operating income / revenue)`],
+                ['Net margin', `${formatPct(ratio(row.net_income, row.revenue))} of revenue (net income / revenue)`],
+                ['Debt to assets', `${formatPct(ratio(row.total_liabilities, row.total_assets))} (total liabilities / total assets)`],
+            ];
+        }
 
-            const data = COMPANY_DATABASE[currentTicker];
-            if (!data || !data.segments) return;
-
-            const m = (data.yearly && data.yearly[currentFiscalYear]) ? data.yearly[currentFiscalYear] : data.metrics;
-            if (label && m) {
-                label.innerText = `Total (${currentFiscalYear}): ${m.revenue}`;
+        function renderCatalystCards() {
+            const deck = document.getElementById('catalystDeck');
+            const row = currentRow();
+            if (!row) {
+                deck.innerHTML = '';
+                return;
             }
-
-            stack.innerHTML = '';
-            list.innerHTML = '';
-
-            data.segments.forEach(seg => {
-                // Stack bar
-                const part = document.createElement('div');
-                part.className = 'segment-stack-part';
-                part.style.width = `${seg.pct}%`;
-                part.style.backgroundColor = seg.color;
-                part.title = `${seg.name}: ${seg.val} (${seg.pct}%)`;
-                stack.appendChild(part);
-
-                // List item
-                const item = document.createElement('div');
-                item.className = 'flex items-center justify-between bg-[#161922] p-1.5 rounded border border-[#1f2430]/70 hover:border-gray-600 transition-colors';
-                item.innerHTML = `
-                    <div class="flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full" style="background-color: ${seg.color}"></span>
-                        <span class="text-gray-200 font-sans text-xs truncate max-w-[190px]">${seg.name}</span>
+            const items = inspectorItems(row, currentTab);
+            const cards = items.length ? items : [['Nothing extracted', `The FY${row.year} filing gave no items for this tab.`]];
+            const source = `FY${row.year} · ${SOURCE_LABELS[row.source] || row.source}`;
+            deck.innerHTML = cards.map(([title, body], i) => `
+                <div class="card-hover bg-[#10131a] border border-[#1f2430] rounded-md p-4 flex flex-col justify-between">
+                    <div class="flex flex-col gap-2">
+                        <span class="text-xs font-mono font-bold text-[#00e5ff] tracking-wider">${String(i + 1).padStart(2, '0')}</span>
+                        <h4 class="text-sm font-semibold text-white font-sans mt-0.5">${escapeHtml(title)}</h4>
+                        <p class="text-xs text-gray-400 leading-relaxed font-sans">${escapeHtml(body)}</p>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <span class="text-white font-bold">${seg.val}</span>
-                        <span class="bg-[#0b0e15] text-[#00e5ff] px-1 py-0.2 rounded text-[10px] border border-cyan-900/50">${seg.pct}%</span>
-                    </div>
-                `;
-                list.appendChild(item);
-            });
+                    <div class="text-[10px] font-mono pt-3 border-t border-[#1f2430]/70 mt-3 text-gray-500">${escapeHtml(source)}</div>
+                </div>
+            `).join('');
         }
 
         function renderSecItems() {
             const container = document.getElementById('secItemsContainer');
-            if (!container) return;
-
-            const data = COMPANY_DATABASE[currentTicker];
-            if (!data || !data.secItems) return;
-
+            const row = currentRow();
             container.innerHTML = '';
-
+            if (!row) return;
+            const list = items => (items || []).map(t => `• ${escapeHtml(t)}`).join('<br>') || 'Nothing extracted.';
             const items = [
-                { key: 'item1', obj: data.secItems.item1, icon: '🏢' },
-                { key: 'item1a', obj: data.secItems.item1a, icon: '⚠' },
-                { key: 'item7', obj: data.secItems.item7, icon: '📊' },
-                { key: 'item8', obj: data.secItems.item8, icon: '🏛' }
+                { icon: '⚠', title: 'Item 1A: Risk Factors', details: list(row.risk_factors) },
+                { icon: '📊', title: "Item 7: Management's Discussion & Analysis", details: list(row.growth_drivers) },
+                { icon: '🏛', title: 'Item 8: Financial Statements', details: METRIC_FIELDS.map(f => `${f.replace(/_/g, ' ')}: ${formatMoney(row[f])}`).join('<br>') },
             ];
-
-            items.forEach(it => {
-                const s = it.obj;
-                if (!s) return;
+            const source = `FY${row.year} · ${SOURCE_LABELS[row.source] || row.source}`;
+            items.forEach(s => {
                 const card = document.createElement('div');
                 card.className = 'sec-item-card';
-
-                let badgeHtml = '';
-                if (s.severity) {
-                    let bClass = 'risk-badge-med';
-                    if (s.severity.includes('HIGH')) bClass = 'risk-badge-high';
-                    else if (s.severity.includes('LOW')) bClass = 'risk-badge-low';
-                    badgeHtml = `<span class="px-2 py-0.5 rounded text-[9.5px] font-mono font-bold ${bClass}">${s.severity}</span>`;
-                } else {
-                    badgeHtml = `<span class="bg-[#161922] text-cyan-300 border border-cyan-800/60 rounded px-2 py-0.5 text-[9.5px] font-mono">${s.source || 'SEC 10-K'}</span>`;
-                }
-
                 card.innerHTML = `
                     <div class="flex flex-col gap-1.5">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[11px] font-mono font-bold text-[#00e5ff] tracking-wider flex items-center gap-1.5">
-                                <span>${it.icon}</span> <span>${s.title}</span>
-                            </span>
-                            ${badgeHtml}
-                        </div>
-                        <h5 class="text-xs font-semibold text-white font-sans mt-0.5">${s.highlight}</h5>
+                        <span class="text-[11px] font-mono font-bold text-[#00e5ff] tracking-wider flex items-center gap-1.5">
+                            <span>${s.icon}</span> <span>${escapeHtml(s.title)}</span>
+                        </span>
                         <p class="text-[11px] text-gray-400 leading-relaxed font-sans mt-1">${s.details}</p>
                     </div>
-                    <div class="flex items-center justify-between text-[10px] font-mono pt-2.5 border-t border-[#1f2430]/70 mt-2.5">
-                        <span class="text-gray-500">${s.source || 'Audited 10-K'}</span>
-                        <button onclick="injectQuery('Please give me a thorough institutional evaluation of ${s.title} for ${currentTicker}')" class="text-[#00e5ff] hover:underline flex items-center gap-1">
-                            <span>Ask ALEX</span> <span>→</span>
-                        </button>
-                    </div>
                 `;
+                const footer = document.createElement('div');
+                footer.className = 'flex items-center justify-between text-[10px] font-mono pt-2.5 border-t border-[#1f2430]/70 mt-2.5';
+                footer.innerHTML = `<span class="text-gray-500">${escapeHtml(source)}</span>`;
+                // A handler instead of inline onclick JS, so quotes in titles or company names can't break it.
+                const ask = document.createElement('button');
+                ask.className = 'text-[#00e5ff] hover:underline flex items-center gap-1';
+                ask.textContent = 'Ask ALEX →';
+                ask.onclick = () => injectQuery(`Please give me a thorough evaluation of ${s.title} for ${currentCompany}`);
+                footer.appendChild(ask);
+                card.appendChild(footer);
                 container.appendChild(card);
             });
         }
 
-        function renderFilingHistoryTable() {
-            const tbody = document.getElementById('filingHistoryTableBody');
-            const countBadge = document.getElementById('filingCountBadge');
-            if (!tbody) return;
-
-            const data = COMPANY_DATABASE[currentTicker];
-            if (!data || !data.secFilings) return;
-
-            if (countBadge) {
-                countBadge.innerText = `${data.secFilings.length} OFFICIAL ARCHIVES`;
-            }
-
-            tbody.innerHTML = '';
-            data.secFilings.forEach(filing => {
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-[#161922]/80 transition-colors font-mono text-[11px]';
-                tr.innerHTML = `
-                    <td class="py-2 px-3 text-white font-bold">${filing.year}</td>
-                    <td class="py-2 px-3">
-                        <span class="px-1.5 py-0.2 rounded bg-cyan-950/80 text-[#00e5ff] border border-cyan-800/70 text-[10px]">${filing.form}</span>
-                    </td>
-                    <td class="py-2 px-3 text-gray-300">${filing.date}</td>
-                    <td class="py-2 px-3 text-gray-400 font-mono text-[10px]">${filing.acc}</td>
-                    <td class="py-2 px-3 text-right">
-                        <a href="${filing.url}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-[#0b0e15] border border-cyan-800/60 hover:border-[#00e5ff] text-[#00e5ff] text-[10px] inline-flex items-center gap-1 transition-all">
-                            <span>Open SEC Archive</span>
-                            <span>↗</span>
-                        </a>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
-
-        function toggleFilingHistoryAccordion() {
-            const content = document.getElementById('filingHistoryAccordionContent');
-            const arrow = document.getElementById('filingHistoryArrow');
-            if (content.classList.contains('hidden')) {
-                content.classList.remove('hidden');
-                arrow.innerText = '▾';
-            } else {
-                content.classList.add('hidden');
-                arrow.innerText = '▸';
-            }
-        }
+        // [metric field, value id, badge id, bar id, footer id, badge text]
+        const KPI_CARDS = [
+            ['revenue', 'kpiRevenue', 'kpiYoY', 'kpiRevenueBar', 'kpiRevBaseline',
+             (r, prev) => `${formatPct(prev && prev.revenue ? ratio(r.revenue === null ? null : r.revenue - prev.revenue, Math.abs(prev.revenue)) : null, true)} YoY`],
+            ['net_income', 'kpiNetIncome', 'kpiNetMargin', 'kpiNetIncomeBar', 'kpiNetBaseline',
+             r => `${formatPct(ratio(r.net_income, r.revenue))} Margin`],
+            ['operating_income', 'kpiOpIncome', 'kpiOpMargin', 'kpiOpIncomeBar', 'kpiOpBaseline',
+             r => `${formatPct(ratio(r.operating_income, r.revenue))} Margin`],
+            ['cash_flow', 'kpiCashFlow', 'kpiCashConv', 'kpiCashFlowBar', 'kpiCashBaseline',
+             r => `Cash Conv ${formatPct(ratio(r.cash_flow, r.net_income))}`],
+            ['total_assets', 'kpiAssets', 'kpiAssetTag', 'kpiAssetsBar', 'kpiAssetsBaseline',
+             r => `Equity ${formatMoney(r.total_assets === null || r.total_liabilities === null ? null : r.total_assets - r.total_liabilities)}`],
+            ['total_liabilities', 'kpiLiabilities', 'kpiSolvencyTag', 'kpiLiabilitiesBar', 'kpiLiabBaseline',
+             r => { const d = ratio(r.total_liabilities, r.total_assets); return `D/A: ${d === null ? 'n/a' : d.toFixed(2)}`; }],
+        ];
 
         function renderCompanyData() {
-            const data = COMPANY_DATABASE[currentTicker];
-            if (!data) return;
+            const company = companies.get(currentCompany);
+            const row = currentRow();
+            const badge = document.getElementById('activeCompanyBadge');
+            const sourceBadge = document.getElementById('dataSourceBadge');
+            renderYearPills(company);
 
-            // Active badge
-            const yearStr = currentFiscalYear ? `FY${currentFiscalYear}` : 'FY23';
-            document.getElementById('activeCompanyBadge').innerText = `ACTIVE: ${data.ticker} · ${yearStr} (${data.name})`;
+            if (!row) {
+                badge.textContent = metricsError
+                    ? `Could not load metrics (${metricsError})`
+                    : 'No financial data yet. Upload a 10-K to get started.';
+                sourceBadge.textContent = '';
+                KPI_CARDS.forEach(([, valueId, badgeId, barId, footId]) => {
+                    document.getElementById(valueId).textContent = 'n/a';
+                    document.getElementById(badgeId).textContent = '';
+                    document.getElementById(barId).style.width = '0%';
+                    document.getElementById(footId).textContent = '';
+                });
+            } else {
+                badge.textContent = `ACTIVE: ${company.name} · FY${row.year}`;
+                sourceBadge.textContent = SOURCE_LABELS[row.source] || row.source;
+                sourceBadge.className = row.source === 'sample'
+                    ? 'bg-amber-950/70 text-amber-300 border border-amber-700/60 rounded px-2 py-0.5 text-[10px] font-mono font-bold'
+                    : 'bg-emerald-950/70 text-emerald-400 border border-emerald-800/60 rounded px-2 py-0.5 text-[10px] font-mono';
+                const prev = company.years[String(Number(row.year) - 1)] || null;
+                const allRows = [...companies.values()].flatMap(c => Object.values(c.years));
+                KPI_CARDS.forEach(([field, valueId, badgeId, barId, footId, badgeText]) => {
+                    const max = Math.max(...allRows.map(r => r[field] || 0));
+                    document.getElementById(valueId).textContent = formatMoney(row[field]);
+                    document.getElementById(badgeId).textContent = badgeText(row, prev);
+                    document.getElementById(barId).style.width = `${row[field] > 0 && max > 0 ? Math.round(row[field] / max * 100) : 0}%`;
+                    document.getElementById(footId).textContent = prev ? `FY${prev.year}: ${formatMoney(prev[field])}` : 'No prior year loaded';
+                });
+            }
 
-            // Select active yearly metrics if present, else fallback
-            const m = (data.yearly && data.yearly[currentFiscalYear]) ? data.yearly[currentFiscalYear] : data.metrics;
-
-            // KPI Cards
-            document.getElementById('kpiRevenue').innerText = m.revenue;
-            document.getElementById('kpiYoY').innerText = m.revenueYoY;
-            document.getElementById('kpiRevenueBar').style.width = `${m.revPercent}%`;
-            document.getElementById('kpiRevBaseline').innerText = m.revBaseline;
-
-            document.getElementById('kpiNetIncome').innerText = m.netIncome;
-            document.getElementById('kpiNetMargin').innerText = m.netMargin;
-            document.getElementById('kpiNetIncomeBar').style.width = `${m.netPercent}%`;
-            document.getElementById('kpiNetBaseline').innerText = m.netBaseline;
-
-            document.getElementById('kpiOpIncome').innerText = m.opIncome;
-            document.getElementById('kpiOpMargin').innerText = m.opMargin;
-            document.getElementById('kpiOpIncomeBar').style.width = `${m.opPercent}%`;
-            document.getElementById('kpiOpBaseline').innerText = m.opBaseline;
-
-            document.getElementById('kpiCashFlow').innerText = m.cashFlow;
-            document.getElementById('kpiCashConv').innerText = m.cashConv;
-            document.getElementById('kpiCashFlowBar').style.width = `${m.cashPercent}%`;
-            document.getElementById('kpiCashBaseline').innerText = m.cashBaseline;
-
-            document.getElementById('kpiAssets').innerText = m.assets;
-            document.getElementById('kpiAssetTag').innerText = m.assetTag;
-            document.getElementById('kpiAssetsBar').style.width = `${m.assetsPercent}%`;
-            document.getElementById('kpiAssetsBaseline').innerText = m.assetsBaseline;
-
-            document.getElementById('kpiLiabilities').innerText = m.liabilities;
-            document.getElementById('kpiSolvencyTag').innerText = m.solvencyTag;
-            document.getElementById('kpiLiabilitiesBar').style.width = `${m.liabPercent}%`;
-            document.getElementById('kpiLiabBaseline').innerText = m.liabBaseline;
-
-            // Co-Pilot Card
-            document.getElementById('copilotSummaryText').innerHTML = data.summary;
-            document.getElementById('alphaNoteBox').innerHTML = data.alphaNote;
-
-            // Render Trajectory SVG Chart (Phase 3)
             renderTrajectoryChart();
-
-            // Render Business Segment Breakdown (Phase 3)
-            renderSegmentBreakdown();
-
-            // Render SEC Item Sections (Phase 4)
-            renderSecItems();
-
-            // Render Historical Filing Table (Phase 4)
-            renderFilingHistoryTable();
-
-            // Catalysts
-            renderCatalystCards();
+            if (currentTab === 'sec_items') renderSecItems(); else renderCatalystCards();
         }
 
         // ---------------------------------------------------------------------
@@ -2719,7 +1119,6 @@
                 growth: 'tabGrowth',
                 risks: 'tabRisks',
                 health: 'tabHealth',
-                executive: 'tabExecutive',
                 sec_items: 'tabSecItems'
             };
             const activeBtn = document.getElementById(tabMap[tabKey]);
@@ -2729,48 +1128,17 @@
             const secItemsContainer = document.getElementById('secItemsContainer');
 
             if (tabKey === 'sec_items') {
-                if (catalystDeck) {
-                    catalystDeck.classList.add('hidden');
-                    catalystDeck.classList.remove('grid');
-                }
-                if (secItemsContainer) {
-                    secItemsContainer.classList.remove('hidden');
-                    secItemsContainer.classList.add('grid');
-                }
+                catalystDeck.classList.add('hidden');
+                catalystDeck.classList.remove('grid');
+                secItemsContainer.classList.remove('hidden');
+                secItemsContainer.classList.add('grid');
                 renderSecItems();
             } else {
-                if (secItemsContainer) {
-                    secItemsContainer.classList.add('hidden');
-                    secItemsContainer.classList.remove('grid');
-                }
-                if (catalystDeck) {
-                    catalystDeck.classList.remove('hidden');
-                    catalystDeck.classList.add('grid');
-                }
+                secItemsContainer.classList.add('hidden');
+                secItemsContainer.classList.remove('grid');
+                catalystDeck.classList.remove('hidden');
+                catalystDeck.classList.add('grid');
                 renderCatalystCards();
-            }
-        }
-
-        function renderCatalystCards() {
-            const data = COMPANY_DATABASE[currentTicker];
-            if (!data || !data.catalysts[currentTab]) return;
-
-            const list = data.catalysts[currentTab];
-            for (let i = 0; i < 3; i++) {
-                const item = list[i] || list[0];
-                const idx = i + 1;
-                const elNum = document.getElementById(`cat${idx}Num`);
-                const elBadge = document.getElementById(`cat${idx}Badge`);
-                const elTitle = document.getElementById(`cat${idx}Title`);
-                const elBody = document.getElementById(`cat${idx}Body`);
-                const elSource = document.getElementById(`cat${idx}Source`);
-                const elConf = document.getElementById(`cat${idx}Conf`);
-                if (elNum) elNum.innerText = item.num;
-                if (elBadge) elBadge.innerText = item.badge;
-                if (elTitle) elTitle.innerText = item.title;
-                if (elBody) elBody.innerText = item.body;
-                if (elSource) elSource.innerText = item.source;
-                if (elConf) elConf.innerText = item.conf;
             }
         }
 
@@ -2886,7 +1254,8 @@
                 return;
             }
 
-            selectTicker(inputVal);
+            const known = findCompany(inputVal);
+            if (known) selectCompany(known.name);
             const btn = document.getElementById('btnFetchInternet');
             const originalHTML = btn.innerHTML;
             btn.innerHTML = `<span class="animate-spin text-xs">⟳</span><span>ASKING THE AGENT...</span>`;
@@ -2914,7 +1283,7 @@
                                   (['google', 'apple', 'tesla', 'microsoft', 'amazon', 'nvidia'].filter(c => qLower.includes(c)).length >= 2);
 
             // If comparative query, send company as null to let research agent run multi-company analysis
-            await askBackend(query, isComparative ? null : currentTicker);
+            await askBackend(query, isComparative ? null : currentCompany);
         }
 
         const DEGRADED_REASONS = {
@@ -3102,26 +1471,18 @@
         }
 
         function promptAddTicker() {
-            const sym = prompt("Enter Stock Ticker Symbol to Monitor (e.g. NVDA, AMZN, GOOGL, META):");
-            if (sym && TICKER_PATTERN.test(sym.trim().toUpperCase())) {
-                const clean = sym.trim().toUpperCase();
-                const container = document.getElementById('tickerPillsContainer');
-                const btn = document.createElement('button');
-                btn.id = `pill-${clean}`;
-                btn.className = 'ticker-pill px-2.5 py-1 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white flex items-center gap-1';
-                btn.onclick = () => selectTicker(clean);
-                btn.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-gray-500"></span> ${clean}`;
-                container.insertBefore(btn, container.lastElementChild);
-                selectTicker(clean);
-                benchmarkSelectedTickers.add(clean);
-            }
+            const sym = prompt("Enter a company to show (e.g. Tesla, Apple):");
+            if (!sym || !sym.trim()) return;
+            const company = findCompany(sym);
+            if (company) selectCompany(company.name);
+            else alert(`No data for ${sym.trim().toUpperCase()} yet. Upload its 10-K or ask the agent.`);
         }
 
         // ---------------------------------------------------------------------
         // 7. Multi-Benchmark Engine (Phase 2 Implementation)
         // ---------------------------------------------------------------------
         let currentMode = 'deepdive';
-        let benchmarkSelectedTickers = new Set(['GOOGL', 'MSFT', 'AAPL', 'TSLA']);
+        let benchmarkSelectedCompanies = new Set();
 
         function setMode(mode) {
             currentMode = mode;
@@ -3136,7 +1497,7 @@
                 singleView.classList.remove('hidden');
                 benchView.classList.add('hidden');
                 renderCompanyData();
-                addExecutionTrace(`Switched workspace to Single Company Deep-Dive Dossier (${currentTicker})`);
+                addExecutionTrace(`Switched workspace to Single Company Deep-Dive Dossier (${currentCompany || 'no company'})`);
             } else {
                 benchBtn.className = 'px-2.5 py-1 rounded bg-[#161922] text-[#00e5ff] font-medium flex items-center gap-1 shadow-sm';
                 deepBtn.className = 'px-2.5 py-1 rounded text-gray-400 hover:text-gray-200';
@@ -3144,320 +1505,212 @@
                 benchView.classList.remove('hidden');
                 benchView.classList.add('flex');
                 renderBenchmarkMode();
-                addExecutionTrace(`Activated Multi-Benchmark Matrix across ${benchmarkSelectedTickers.size} peer companies`);
+                addExecutionTrace(`Activated Multi-Benchmark Matrix across ${benchmarkSelectedCompanies.size} peer companies`);
             }
         }
 
+        // The latest fiscal year of each selected company.
+        function benchmarkRows() {
+            return [...benchmarkSelectedCompanies].map(name => companies.get(name)).filter(Boolean).map(latestRow);
+        }
+
         function renderBenchmarkMode() {
-            // Update badge count
-            const countBadge = document.getElementById('benchmarkCountBadge');
-            if (countBadge) {
-                countBadge.innerText = `COMPARING ${benchmarkSelectedTickers.size} PEERS`;
-            }
-
-            // Render Peer Selection Chips
+            document.getElementById('benchmarkCountBadge').textContent = `COMPARING ${benchmarkSelectedCompanies.size} PEERS`;
+            const sources = [...new Set(benchmarkRows().map(r => SOURCE_LABELS[r.source] || r.source))];
+            document.getElementById('benchmarkSourceLabel').textContent = sources.join(' + ') || 'No data';
             renderBenchmarkPeerChips();
-
-            // Render Multi-Company Table
             renderBenchmarkTable();
-
-            // Render Comparative Bar Charts
             renderBenchmarkBarCharts();
-
-            // Render Peer Benchmark AI Synthesis Card
             renderBenchmarkSynthesis();
         }
 
         function renderBenchmarkPeerChips() {
             const container = document.getElementById('benchmarkPeerChips');
-            if (!container) return;
             container.innerHTML = '';
-
-            const allKnownTickers = Object.keys(COMPANY_DATABASE);
-            allKnownTickers.forEach(ticker => {
-                const isActive = benchmarkSelectedTickers.has(ticker);
+            companies.forEach((company, name) => {
+                const isActive = benchmarkSelectedCompanies.has(name);
                 const chip = document.createElement('button');
                 chip.className = `peer-chip ${isActive ? 'active' : ''}`;
-                chip.onclick = () => toggleBenchmarkPeer(ticker);
-                chip.innerHTML = `<span>${isActive ? '✓' : '+'}</span> <span>${ticker}</span>`;
+                chip.onclick = () => toggleBenchmarkPeer(name);
+                chip.innerHTML = `<span>${isActive ? '✓' : '+'}</span> <span>${escapeHtml(name)}</span>`;
                 container.appendChild(chip);
             });
         }
 
-        function toggleBenchmarkPeer(ticker) {
-            if (benchmarkSelectedTickers.has(ticker)) {
-                if (benchmarkSelectedTickers.size > 1) {
-                    benchmarkSelectedTickers.delete(ticker);
+        function toggleBenchmarkPeer(name) {
+            if (benchmarkSelectedCompanies.has(name)) {
+                if (benchmarkSelectedCompanies.size > 1) {
+                    benchmarkSelectedCompanies.delete(name);
                 } else {
                     alert("At least one company must remain selected for comparative analysis.");
                     return;
                 }
             } else {
-                benchmarkSelectedTickers.add(ticker);
+                benchmarkSelectedCompanies.add(name);
             }
             renderBenchmarkMode();
         }
 
         function toggleAllBenchmarkPeers(selectAll) {
             if (selectAll) {
-                Object.keys(COMPANY_DATABASE).forEach(t => benchmarkSelectedTickers.add(t));
+                companies.forEach((company, name) => benchmarkSelectedCompanies.add(name));
             }
             renderBenchmarkMode();
         }
 
         function resetBenchmarkPeers() {
-            benchmarkSelectedTickers = new Set(['GOOGL', 'MSFT', 'AAPL', 'TSLA']);
+            benchmarkSelectedCompanies = new Set(companies.keys());
             renderBenchmarkMode();
         }
 
         function promptAddBenchmarkTicker() {
-            const sym = prompt("Enter Stock Ticker to Include in Benchmark (e.g. NVDA, AMZN, META, WMT):");
-            if (sym && TICKER_PATTERN.test(sym.trim().toUpperCase())) {
-                const clean = sym.trim().toUpperCase();
-                if (!COMPANY_DATABASE[clean]) {
-                    COMPANY_DATABASE[clean] = createDynamicCompanyRecord(clean);
-                }
-                benchmarkSelectedTickers.add(clean);
-                renderBenchmarkMode();
+            const sym = prompt("Enter a company to include in the benchmark (e.g. Tesla, Apple):");
+            if (!sym || !sym.trim()) return;
+            const company = findCompany(sym);
+            if (!company) {
+                alert(`No data for ${sym.trim().toUpperCase()} yet. Upload its 10-K or ask the agent.`);
+                return;
             }
+            benchmarkSelectedCompanies.add(company.name);
+            renderBenchmarkMode();
+        }
+
+        function yoyText(row) {
+            const prev = companies.get(row.company).years[String(Number(row.year) - 1)];
+            return prev && prev.revenue && row.revenue !== null ? `${formatPct((row.revenue - prev.revenue) / Math.abs(prev.revenue), true)} YoY` : 'YoY n/a';
         }
 
         function renderBenchmarkTable() {
             const tbody = document.getElementById('benchmarkTableBody');
-            if (!tbody) return;
             tbody.innerHTML = '';
 
-            Array.from(benchmarkSelectedTickers).forEach(ticker => {
-                const data = COMPANY_DATABASE[ticker];
-                if (!data) return;
-
-                const m = data.metrics;
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-[#161922]/80 transition-colors font-mono text-[11px]';
-
-                // Margin badge color
-                const opMarginNum = parseFloat((m.opMargin || '0').replace('%', ''));
+            benchmarkRows().forEach(r => {
+                const opMargin = ratio(r.operating_income, r.revenue);
+                const debtToAssets = ratio(r.total_liabilities, r.total_assets);
                 let marginBadgeClass = 'bg-cyan-950/70 text-[#00e5ff] border-cyan-800/60';
-                if (opMarginNum >= 30) {
+                if (opMargin !== null && opMargin >= 0.3) {
                     marginBadgeClass = 'bg-emerald-950/70 text-emerald-400 border-emerald-800/60';
-                } else if (opMarginNum < 15) {
+                } else if (opMargin !== null && opMargin < 0.15) {
                     marginBadgeClass = 'bg-amber-950/70 text-amber-400 border-amber-800/60';
                 }
 
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-[#161922]/80 transition-colors font-mono text-[11px]';
                 tr.innerHTML = `
                     <td class="py-2.5 px-3">
                         <div class="flex items-center gap-1.5">
-                            <span class="w-2 h-2 rounded-full ${ticker === currentTicker ? 'bg-[#00e5ff] shadow-[0_0_6px_#00e5ff]' : 'bg-gray-500'}"></span>
-                            <span class="font-bold text-white">${data.ticker}</span>
-                            <span class="text-gray-400 text-[10px] font-sans truncate max-w-[120px]">(${data.name.replace(' CORP.', '').replace(' INC.', '')})</span>
+                            <span class="w-2 h-2 rounded-full ${r.company === currentCompany ? 'bg-[#00e5ff] shadow-[0_0_6px_#00e5ff]' : 'bg-gray-500'}"></span>
+                            <span class="font-bold text-white">${escapeHtml(r.company)}</span>
+                            <span class="text-gray-400 text-[10px]">FY${escapeHtml(r.year)}</span>
+                            ${r.source === 'sample' ? '<span class="text-amber-300 text-[9px] border border-amber-700/60 rounded px-1">Sample</span>' : ''}
                         </div>
                     </td>
                     <td class="py-2.5 px-3">
-                        <div class="flex items-center gap-1">
-                            <span class="text-white font-semibold">${m.revenue}</span>
-                            <span class="text-[9px] px-1 py-0.2 rounded border bg-[#0b0e15] ${m.revenueYoY.includes('+') ? 'text-emerald-400 border-emerald-900/60' : 'text-rose-400 border-rose-900/60'}">${m.revenueYoY}</span>
-                        </div>
+                        <span class="text-white font-semibold">${formatMoney(r.revenue)}</span>
+                        <span class="text-[9px] text-gray-400">${yoyText(r)}</span>
                     </td>
                     <td class="py-2.5 px-3">
-                        <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${marginBadgeClass}">${m.opMargin}</span>
+                        <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${marginBadgeClass}">${formatPct(opMargin)}</span>
                     </td>
-                    <td class="py-2.5 px-3 text-emerald-400 font-semibold">
-                        ${m.netIncome}
-                    </td>
-                    <td class="py-2.5 px-3 text-gray-200">
-                        ${m.cashFlow}
-                    </td>
-                    <td class="py-2.5 px-3 text-gray-300 text-[10px]">
-                        ${m.assets} / ${m.liabilities}
-                    </td>
-                    <td class="py-2.5 px-3">
-                        <span class="text-[10px] text-gray-300 font-mono">${m.solvencyTag || 'Stable'}</span>
-                    </td>
-                    <td class="py-2.5 px-3">
-                        <button onclick="switchToDeepDive('${ticker}')" class="px-2 py-0.5 rounded bg-[#161922] border border-[#1f2430] hover:border-[#00e5ff] text-[#00e5ff] hover:bg-[#1a2130] text-[10px] transition-all flex items-center gap-1">
-                            <span>Inspect</span>
-                            <span>→</span>
-                        </button>
-                    </td>
+                    <td class="py-2.5 px-3 text-emerald-400 font-semibold">${formatMoney(r.net_income)}</td>
+                    <td class="py-2.5 px-3 text-gray-200">${formatMoney(r.cash_flow)}</td>
+                    <td class="py-2.5 px-3 text-gray-300 text-[10px]">${formatMoney(r.total_assets)} / ${formatMoney(r.total_liabilities)}</td>
+                    <td class="py-2.5 px-3 text-[10px] text-gray-300">${debtToAssets === null ? 'n/a' : debtToAssets.toFixed(2)}</td>
                 `;
+                const action = document.createElement('td');
+                action.className = 'py-2.5 px-3';
+                const inspect = document.createElement('button');
+                inspect.className = 'px-2 py-0.5 rounded bg-[#161922] border border-[#1f2430] hover:border-[#00e5ff] text-[#00e5ff] hover:bg-[#1a2130] text-[10px] transition-all';
+                inspect.textContent = 'Inspect →';
+                inspect.onclick = () => switchToDeepDive(r.company);
+                action.appendChild(inspect);
+                tr.appendChild(action);
                 tbody.appendChild(tr);
             });
         }
 
-        function switchToDeepDive(ticker) {
-            selectTicker(ticker);
+        function switchToDeepDive(name) {
+            selectCompany(name);
             setMode('deepdive');
         }
 
         function renderBenchmarkBarCharts() {
-            const revBox = document.getElementById('chartRevBars');
-            const marginBox = document.getElementById('chartMarginBars');
-            const cashBox = document.getElementById('chartCashBars');
-
-            if (!revBox || !marginBox || !cashBox) return;
-
-            revBox.innerHTML = '';
-            marginBox.innerHTML = '';
-            cashBox.innerHTML = '';
-
-            const selectedArray = Array.from(benchmarkSelectedTickers).map(t => COMPANY_DATABASE[t]).filter(Boolean);
-
-            // Find maximums for scaling
-            const parseVal = (str) => parseFloat(str.replace(/[^0-9.]/g, '')) || 1;
-            const maxRev = Math.max(...selectedArray.map(d => parseVal(d.metrics.revenue)), 1);
-            const maxMargin = Math.max(...selectedArray.map(d => parseVal(d.metrics.opMargin)), 1);
-            const maxCash = Math.max(...selectedArray.map(d => parseVal(d.metrics.cashFlow)), 1);
-
-            selectedArray.forEach(d => {
-                const t = d.ticker;
-                const m = d.metrics;
-                const revNum = parseVal(m.revenue);
-                const marginNum = parseVal(m.opMargin);
-                const cashNum = parseVal(m.cashFlow);
-
-                const revPct = Math.round((revNum / maxRev) * 100);
-                const marginPct = Math.round((marginNum / maxMargin) * 100);
-                const cashPct = Math.round((cashNum / maxCash) * 100);
-
-                // Revenue Bar
-                revBox.innerHTML += `
-                    <div class="flex flex-col gap-0.5">
-                        <div class="flex justify-between text-[10px]">
-                            <span class="text-white font-bold">${t}</span>
-                            <span class="text-gray-300 font-mono">${m.revenue}</span>
+            const rows = benchmarkRows();
+            const charts = [
+                ['chartRevBars', r => r.revenue, formatMoney, 'bg-[#00e5ff]', 'text-gray-300'],
+                ['chartMarginBars', r => ratio(r.operating_income, r.revenue), v => formatPct(v), 'bg-emerald-400', 'text-emerald-400'],
+                ['chartCashBars', r => r.cash_flow, formatMoney, 'bg-cyan-400', 'text-cyan-300'],
+            ];
+            charts.forEach(([id, value, format, barClass, textClass]) => {
+                const max = Math.max(...rows.map(r => value(r) || 0), 0);
+                document.getElementById(id).innerHTML = rows.map(r => {
+                    const v = value(r);
+                    const pct = v > 0 && max > 0 ? Math.round(v / max * 100) : 0;
+                    return `
+                        <div class="flex flex-col gap-0.5">
+                            <div class="flex justify-between text-[10px]">
+                                <span class="text-white font-bold">${escapeHtml(r.company)}</span>
+                                <span class="${textClass} font-mono">${v === null ? 'n/a' : format(v)}</span>
+                            </div>
+                            <div class="progress-track bg-[#0b0e15] h-2 rounded">
+                                <div class="progress-fill ${barClass} h-full" style="width: ${pct}%"></div>
+                            </div>
                         </div>
-                        <div class="progress-track bg-[#0b0e15] h-2 rounded">
-                            <div class="progress-fill bg-[#00e5ff] h-full" style="width: ${revPct}%"></div>
-                        </div>
-                    </div>
-                `;
-
-                // Margin Bar
-                marginBox.innerHTML += `
-                    <div class="flex flex-col gap-0.5">
-                        <div class="flex justify-between text-[10px]">
-                            <span class="text-white font-bold">${t}</span>
-                            <span class="text-emerald-400 font-mono">${m.opMargin}</span>
-                        </div>
-                        <div class="progress-track bg-[#0b0e15] h-2 rounded">
-                            <div class="progress-fill bg-emerald-400 h-full" style="width: ${marginPct}%"></div>
-                        </div>
-                    </div>
-                `;
-
-                // Cash Flow Bar
-                cashBox.innerHTML += `
-                    <div class="flex flex-col gap-0.5">
-                        <div class="flex justify-between text-[10px]">
-                            <span class="text-white font-bold">${t}</span>
-                            <span class="text-cyan-300 font-mono">${m.cashFlow}</span>
-                        </div>
-                        <div class="progress-track bg-[#0b0e15] h-2 rounded">
-                            <div class="progress-fill bg-cyan-400 h-full" style="width: ${cashPct}%"></div>
-                        </div>
-                    </div>
-                `;
+                    `;
+                }).join('');
             });
         }
 
         function renderBenchmarkSynthesis() {
             const synthBox = document.getElementById('benchmarkSynthesisText');
-            if (!synthBox) return;
-
-            const selectedArray = Array.from(benchmarkSelectedTickers).map(t => COMPANY_DATABASE[t]).filter(Boolean);
-            if (selectedArray.length === 0) return;
-
-            const parseVal = (str) => parseFloat(str.replace(/[^0-9.]/g, '')) || 0;
-            
-            // Sort by operating margin
-            const sortedByMargin = [...selectedArray].sort((a, b) => parseVal(b.metrics.opMargin) - parseVal(a.metrics.opMargin));
-            const marginLeader = sortedByMargin[0];
-
-            // Sort by cash flow
-            const sortedByCash = [...selectedArray].sort((a, b) => parseVal(b.metrics.cashFlow) - parseVal(a.metrics.cashFlow));
-            const cashLeader = sortedByCash[0];
-
-            // Sort by revenue
-            const sortedByRev = [...selectedArray].sort((a, b) => parseVal(b.metrics.revenue) - parseVal(a.metrics.revenue));
-            const revLeader = sortedByRev[0];
-
+            const rows = benchmarkRows();
+            const leader = value => rows.filter(r => value(r) !== null).sort((a, b) => value(b) - value(a))[0];
+            const leaders = [
+                ['HIGHEST OPERATING MARGIN', leader(r => ratio(r.operating_income, r.revenue)), r => formatPct(ratio(r.operating_income, r.revenue))],
+                ['HIGHEST OPERATING CASH FLOW', leader(r => r.cash_flow), r => formatMoney(r.cash_flow)],
+                ['HIGHEST REVENUE', leader(r => r.revenue), r => formatMoney(r.revenue)],
+            ];
             synthBox.innerHTML = `
-                <div class="text-[11.5px] text-gray-300 leading-relaxed font-sans space-y-1.5">
-                    <p>
-                        Institutional analysis across the selected <strong class="text-white">${selectedArray.length} monitored entities</strong> (${selectedArray.map(d => d.ticker).join(', ')}):
-                    </p>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 pt-1 font-mono text-[10.5px]">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2 font-mono text-[10.5px]">
+                    ${leaders.map(([label, r, format]) => `
                         <div class="bg-[#10131a] p-2 rounded border border-[#1f2430]">
-                            <span class="text-gray-400 block text-[9.5px]">OPERATING EFFICIENCY LEADER</span>
-                            <strong class="text-[#00e5ff] text-xs">${marginLeader.ticker}</strong> (${marginLeader.metrics.opMargin} Operating Margin)
+                            <span class="text-gray-400 block text-[9.5px]">${label}</span>
+                            ${r ? `<strong class="text-[#00e5ff] text-xs">${escapeHtml(r.company)}</strong> (${format(r)}, FY${escapeHtml(r.year)})` : 'n/a'}
                         </div>
-                        <div class="bg-[#10131a] p-2 rounded border border-[#1f2430]">
-                            <span class="text-gray-400 block text-[9.5px]">CASH FLOW GENERATION FORTRESS</span>
-                            <strong class="text-emerald-400 text-xs">${cashLeader.ticker}</strong> (${cashLeader.metrics.cashFlow} Operating Cash Flow)
-                        </div>
-                        <div class="bg-[#10131a] p-2 rounded border border-[#1f2430]">
-                            <span class="text-gray-400 block text-[9.5px]">TOP-LINE REVENUE SCALE</span>
-                            <strong class="text-cyan-300 text-xs">${revLeader.ticker}</strong> (${revLeader.metrics.revenue} Top-Line Scale)
-                        </div>
-                    </div>
-                    <p class="text-[11px] text-gray-400 pt-1">
-                        💡 <em>Key Takeaway:</em> <strong>${marginLeader.ticker}</strong> exhibits unmatched operational leverage, while <strong>${cashLeader.ticker}</strong> delivers superior cash flow shielding. Ask ALEX in the sidebar to run an automated deep-dive comparing debt coverage or CapEx guidance across these specific peers.
-                    </p>
+                    `).join('')}
                 </div>
             `;
         }
 
-        function exportBenchmarkCSV() {
-            const selectedArray = Array.from(benchmarkSelectedTickers).map(t => COMPANY_DATABASE[t]).filter(Boolean);
-            const headers = ["Ticker", "Company", "Revenue", "Revenue_YoY", "Operating_Margin", "Net_Income", "Cash_Flow", "Total_Assets", "Total_Liabilities", "Solvency_Profile"];
-            
-            const rows = selectedArray.map(d => [
-                d.ticker,
-                `"${d.name}"`,
-                d.metrics.revenue,
-                d.metrics.revenueYoY,
-                d.metrics.opMargin,
-                d.metrics.netIncome,
-                d.metrics.cashFlow,
-                d.metrics.assets,
-                d.metrics.liabilities,
-                `"${d.metrics.solvencyTag || 'Stable'}"`
-            ]);
+        function csvCell(value) {
+            return `"${String(value === null || value === undefined ? '' : value).replace(/"/g, '""')}"`;
+        }
 
-            const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
-            const encodedUri = encodeURI(csvContent);
+        function downloadCsv(rows, fileName) {
             const link = document.createElement("a");
-            link.setAttribute("href", encodedUri);
-            link.setAttribute("download", `Multi_Company_Benchmark_Matrix_${new Date().toISOString().slice(0, 10)}.csv`);
+            link.setAttribute("href", "data:text/csv;charset=utf-8," + encodeURIComponent(rows.map(r => r.map(csvCell).join(",")).join("\n")));
+            link.setAttribute("download", fileName);
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
+        }
+
+        function exportBenchmarkCSV() {
+            const header = ["Company", "Fiscal_Year", "Source", ...METRIC_FIELDS];
+            downloadCsv([header, ...benchmarkRows().map(r => [r.company, r.year, r.source, ...METRIC_FIELDS.map(f => r[f])])],
+                        `Multi_Company_Benchmark_Matrix_${new Date().toISOString().slice(0, 10)}.csv`);
         }
 
         // ---------------------------------------------------------------------
         // 7. CSV Export
         // ---------------------------------------------------------------------
         function exportCSV() {
-            const data = COMPANY_DATABASE[currentTicker];
-            if (!data) return;
-            const m = data.metrics;
-            const rows = [
-                ["Company", "Ticker", "Metric", "Value", "Baseline"],
-                [data.name, data.ticker, "Revenue", m.revenue, m.revBaseline],
-                [data.name, data.ticker, "Net Income", m.netIncome, m.netBaseline],
-                [data.name, data.ticker, "Operating Income", m.opIncome, m.opBaseline],
-                [data.name, data.ticker, "Cash Flow", m.cashFlow, m.cashBaseline],
-                [data.name, data.ticker, "Total Assets", m.assets, m.assetsBaseline],
-                [data.name, data.ticker, "Liabilities", m.liabilities, m.liabBaseline],
-            ];
-            let csvContent = "data:text/csv;charset=utf-8," + rows.map(e => e.join(",")).join("\n");
-            const encodedUri = encodeURI(csvContent);
-            const link = document.createElement("a");
-            link.setAttribute("href", encodedUri);
-            link.setAttribute("download", `${data.ticker}_FY23_KPI_Matrix.csv`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+            const company = companies.get(currentCompany);
+            if (!company) return;
+            const row = latestRow(company);
+            downloadCsv([["Company", "Fiscal_Year", "Source", "Metric", "Value"],
+                         ...METRIC_FIELDS.map(f => [row.company, row.year, row.source, f, row[f]])],
+                        `${row.company}_FY${row.year}_metrics.csv`);
         }
 
         // ---------------------------------------------------------------------
@@ -3583,9 +1836,7 @@
         }
 
         // Initialize default view on load
-        window.addEventListener('DOMContentLoaded', () => {
-            renderCompanyData();
-        });
+        window.addEventListener('DOMContentLoaded', loadMetrics);
     </script>
 </body>
 </html>
