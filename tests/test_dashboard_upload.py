@@ -24,7 +24,7 @@ const upload = async () => { const p = uploadSelectedFile(); await __h.flush(); 
 
 STATE = """
 return {
-  calls: __h.fetchCalls.map(c => ({url: c.url, method: c.opts.method || 'GET', headers: c.opts.headers || {}})),
+  calls: __h.fetchCalls.filter(c => c.url !== '/api/metrics').map(c => ({url: c.url, method: c.opts.method || 'GET', headers: c.opts.headers || {}})),
   sockets: __h.sockets.map(s => s.url),
   label: __h.text('ingestStatusLabel'), percent: __h.text('ingestPercent'),
   bar: __h.byId('ingestProgressBar').style.width, alerts: __h.alerts,

@@ -331,20 +331,6 @@ html, body {
   box-shadow: 0 0 8px rgba(0, 229, 255, 0.18);
 }
 
-/* Business Segment Breakdown Bar */
-.segment-stack-container {
-  display: flex;
-  height: 8px;
-  border-radius: 4px;
-  overflow: hidden;
-  background: #10131a;
-  border: 1px solid #1f2430;
-}
-.segment-stack-part {
-  height: 100%;
-  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
 /* SEC 10-K Item Card */
 .sec-item-card {
   background: #10131a;
@@ -360,23 +346,6 @@ html, body {
   border-color: rgba(0, 229, 255, 0.5);
   box-shadow: 0 0 12px rgba(0, 229, 255, 0.08);
   transform: translateY(-1px);
-}
-
-/* Risk Severity Badges */
-.risk-badge-high {
-  background: rgba(244, 63, 94, 0.15);
-  color: #fb7185;
-  border: 1px solid rgba(244, 63, 94, 0.4);
-}
-.risk-badge-med {
-  background: rgba(245, 158, 11, 0.15);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.4);
-}
-.risk-badge-low {
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.4);
 }
 
 /* SVG Trajectory Chart Node */
