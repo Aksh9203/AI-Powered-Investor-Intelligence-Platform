@@ -99,6 +99,13 @@ class TextChunker:
                 }
             })
 
+        # Prefix each chunk with the tail of the one before it (back to front, so every tail is
+        # taken from unprefixed text): a figure cut at a boundary stays retrievable from either side.
+        if self.chunk_overlap:
+            for prev, chunk in reversed(list(zip(chunks, chunks[1:]))):
+                chunk["content"] = prev["content"][-self.chunk_overlap:] + " " + chunk["content"]
+                chunk["metadata"]["char_count"] = len(chunk["content"])
+
         return chunks
 
 
