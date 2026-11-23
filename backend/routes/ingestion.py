@@ -85,15 +85,12 @@ async def process_document_pipeline(
         )
 
         # 4. Save structured metrics using user's database module
-        try:
-            import re
-            from backend.database.save_metrics import save_metrics
-            detected_yr = str(kpis.get("year") or year)
-            int_year = int(re.sub(r'\D', '', detected_yr) or "2024")
-            save_metrics(company=company, year=int_year, metrics=kpis)
-            logger.info(f"Successfully saved metrics for {company} ({int_year})")
-        except Exception as db_exc:
-            logger.warning(f"save_metrics warning: {db_exc}")
+        import re
+        from backend.database.save_metrics import save_metrics
+        detected_yr = str(kpis.get("year") or year)
+        int_year = int(re.sub(r'\D', '', detected_yr) or "2024")
+        save_metrics(company=company, year=int_year, metrics=kpis)
+        logger.info(f"Successfully saved metrics for {company} ({int_year})")
 
         await ws_manager.broadcast_status(
             task_id=task_id,
@@ -104,12 +101,14 @@ async def process_document_pipeline(
         )
 
     except Exception as exc:
-        logger.error(f"Error in document ingestion pipeline: {exc}")
+        logger.exception(f"Ingestion task {task_id} failed")
+        # Driver errors can span many lines (SQL, parameters); clients get the first one.
+        reason = (str(exc).strip().splitlines() or [type(exc).__name__])[0][:200]
         await ws_manager.broadcast_status(
             task_id=task_id,
             status="failed",
             progress=0,
-            message=f"Pipeline error: {str(exc)}"
+            message=f"Ingestion failed: {reason}"
         )
 
 
