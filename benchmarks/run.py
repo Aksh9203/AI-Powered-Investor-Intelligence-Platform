@@ -32,6 +32,8 @@ CONTAINER_ENV = {
     "AWS_SHARED_CREDENTIALS_FILE": "/nonexistent",
     "AWS_CONFIG_FILE": "/nonexistent",
     "GEMINI_API_KEY": "",
+    # The load generator is one client IP; without this the global API limit returns 429s and the HTTP cells time the limiter.
+    "RATE_LIMIT_PER_MINUTE": "100000000/minute",
 }
 REPO = Path(__file__).resolve().parents[1]
 
