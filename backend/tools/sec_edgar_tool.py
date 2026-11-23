@@ -1,10 +1,10 @@
 import logging
-import os
 import re
 from typing import Dict, Any, List, Optional
 import httpx
 
 from backend.tools.ticker_tool import ticker_tool
+from backend.config.settings import get_settings
 
 logger = logging.getLogger("backend.tools.sec_edgar")
 
@@ -16,10 +16,7 @@ class SecEdgarTool:
     """
 
     def __init__(self):
-        self.user_agent = os.getenv(
-            "SEC_EDGAR_USER_AGENT",
-            "InvestorIntelligencePlatform research@investor-intelligence.com"
-        )
+        self.user_agent = get_settings().SEC_EDGAR_USER_AGENT
         self.base_headers = {
             "User-Agent": self.user_agent,
             "Accept-Encoding": "gzip, deflate",

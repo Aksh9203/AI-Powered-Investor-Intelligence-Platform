@@ -6,7 +6,7 @@ from sqlalchemy.engine import URL
 
 from backend.config.settings import get_settings
 
-# Also exports .env to os.environ for the tools that read os.getenv (sec_edgar_tool, ticker_tool).
+# Also exports .env to os.environ for readers outside Settings (gemini_client's GEMINI_API_KEY fallback, boto3's own AWS_* lookup).
 load_dotenv()
 
 

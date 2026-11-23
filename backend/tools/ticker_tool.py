@@ -1,8 +1,9 @@
 import logging
-import os
 import re
 from typing import Dict, Any, Optional
 import httpx
+
+from backend.config.settings import get_settings
 
 logger = logging.getLogger("backend.tools.ticker")
 
@@ -55,10 +56,7 @@ class TickerTool:
     """
 
     def __init__(self):
-        self.user_agent = os.getenv(
-            "SEC_EDGAR_USER_AGENT",
-            "InvestorIntelligencePlatform research@investor-intelligence.com"
-        )
+        self.user_agent = get_settings().SEC_EDGAR_USER_AGENT
         self._online_cache: Optional[Dict[str, Any]] = None
 
     def resolve(self, query: str) -> Dict[str, Any]:
