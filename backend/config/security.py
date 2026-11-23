@@ -1,6 +1,7 @@
+import hmac
 import logging
 from typing import Optional
-from fastapi import Request, HTTPException, Security, status
+from fastapi import Request, HTTPException, Security, WebSocket, status
 from fastapi.security import APIKeyHeader
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -36,15 +37,8 @@ async def verify_api_key(
     - If API_KEY is not configured in environment, allows request (dev/standalone mode).
     - If API_KEY is configured, enforces valid X-API-Key header.
     """
-    expected_key = settings.API_KEY
-    if not expected_key or not expected_key.strip():
-        # Open access when API_KEY is not configured
-        return True
-
     # Check header or fallback query param (?api_key=...)
-    provided_key = api_key or request.query_params.get("api_key")
-
-    if not provided_key or provided_key != expected_key.strip():
+    if not api_key_matches(api_key or request.query_params.get("api_key")):
         logger.warning(f"Unauthorized API request from IP {get_remote_address(request)}: Invalid or missing API key.")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -52,3 +46,24 @@ async def verify_api_key(
         )
 
     return True
+
+
+def api_key_matches(provided_key: Optional[str]) -> bool:
+    """True when API_KEY is not configured (open access) or provided_key equals it."""
+    expected_key = (settings.API_KEY or "").strip()
+    if not expected_key:
+        return True
+    return hmac.compare_digest((provided_key or "").encode(), expected_key.encode())
+
+
+async def accept_authorized_websocket(websocket: WebSocket) -> bool:
+    """
+    Accepts the socket. Browsers can't set headers on a WebSocket, so the key may come as ?api_key=.
+    Without a valid key it closes with 4401 before sending anything and returns False.
+    """
+    await websocket.accept()
+    if api_key_matches(websocket.headers.get("x-api-key") or websocket.query_params.get("api_key")):
+        return True
+    logger.warning(f"Unauthorized WebSocket from {websocket.client.host if websocket.client else 'unknown'}.")
+    await websocket.close(code=4401)
+    return False
