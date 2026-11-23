@@ -1,0 +1,2018 @@
+{
+ "machine": {
+  "date_utc": "2026-11-23T07:26:23+00:00",
+  "git_sha": "dd6029075a0b4408e0d0fd1b2dd800e4c1237f78",
+  "git_dirty": false,
+  "host_os": "Windows-11-10.0.26200-SP0",
+  "host_logical_cores": 22,
+  "host_ram_bytes": 16556224512,
+  "host_loadavg": null,
+  "host_python": "3.12.6",
+  "docker_version": "28.4.0",
+  "docker_os": "Docker Desktop",
+  "docker_cpus": 22,
+  "docker_mem_bytes": 8016003072,
+  "other_running_containers": 0,
+  "cpu_model": "Intel(R) Core(TM) Ultra 9 185H",
+  "vm_cores": 22,
+  "vm_mem_kb": 7828128,
+  "vm_kernel": "6.6.87.2-microsoft-standard-WSL2",
+  "vm_loadavg_start": [
+   "2.46",
+   "2.27",
+   "1.88"
+  ],
+  "vm_uptime_s": 4529.4,
+  "container_python": "3.12.15",
+  "postgres": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit",
+  "vm_loadavg_end": [
+   "2.63",
+   "3.07",
+   "2.67"
+  ]
+ },
+ "config": {
+  "runs": 5,
+  "http_seconds_per_cell": 5,
+  "vector_sizes": [
+   1000,
+   10000,
+   100000
+  ],
+  "vector_queries_per_run": 20,
+  "k": 4,
+  "uploads_per_run": 9,
+  "oha": "ghcr.io/hatoo/oha:1.14.0",
+  "postgres_image": "pgvector/pgvector:pg16",
+  "container_limits": "none: containers share the Docker VM's CPUs and memory"
+ },
+ "http": [
+  {
+   "workers": 1,
+   "endpoint": "/health",
+   "concurrency": 1,
+   "runs": [
+    {
+     "ok": 2553,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.003778182,
+     "rps": 510.2144633796639,
+     "p95_ms": 2.958002,
+     "pg_sessions_per_1k_requests": 0.39169604386995693,
+     "app_cores": 0.6951165446366303,
+     "pg_cores": 0.16029847263920932,
+     "loadgen_cores": 0.11512160992111707
+    },
+    {
+     "ok": 2410,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.004275358,
+     "rps": 481.58820760078567,
+     "p95_ms": 2.998722,
+     "pg_sessions_per_1k_requests": 0.4149377593360996,
+     "app_cores": 0.7053286934655526,
+     "pg_cores": 0.17702003519527382,
+     "loadgen_cores": 0.10489650597679975
+    },
+    {
+     "ok": 2757,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.002825456,
+     "rps": 551.088584690371,
+     "p95_ms": 2.239592,
+     "pg_sessions_per_1k_requests": 0.36271309394269136,
+     "app_cores": 0.7166936027519885,
+     "pg_cores": 0.15503079346288573,
+     "loadgen_cores": 0.10928704285380936
+    },
+    {
+     "ok": 2726,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.004035157,
+     "rps": 544.7603612829694,
+     "p95_ms": 2.3726030000000002,
+     "pg_sessions_per_1k_requests": 0.36683785766691124,
+     "app_cores": 0.7069946331314313,
+     "pg_cores": 0.16286576221590776,
+     "loadgen_cores": 0.1262049486436082
+    },
+    {
+     "ok": 2694,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.002991323,
+     "rps": 538.4778477657976,
+     "p95_ms": 2.522683,
+     "pg_sessions_per_1k_requests": 0.3711952487008166,
+     "app_cores": 0.7134703559428899,
+     "pg_cores": 0.16785657735189444,
+     "loadgen_cores": 0.10549508602455766
+    }
+   ],
+   "rps": {
+    "median": 538.4778477657976,
+    "min": 481.58820760078567,
+    "max": 551.088584690371,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 2.522683,
+    "min": 2.239592,
+    "max": 2.998722,
+    "runs": 5
+   },
+   "app_cores": {
+    "median": 0.7069946331314313,
+    "min": 0.6951165446366303,
+    "max": 0.7166936027519885,
+    "runs": 5
+   },
+   "pg_cores": {
+    "median": 0.16286576221590776,
+    "min": 0.15503079346288573,
+    "max": 0.17702003519527382,
+    "runs": 5
+   },
+   "loadgen_cores": {
+    "median": 0.10928704285380936,
+    "min": 0.10489650597679975,
+    "max": 0.1262049486436082,
+    "runs": 5
+   },
+   "pg_sessions_per_1k_requests": {
+    "median": 0.3711952487008166,
+    "min": 0.36271309394269136,
+    "max": 0.4149377593360996,
+    "runs": 5
+   },
+   "non_2xx": 0,
+   "errors": 0
+  },
+  {
+   "workers": 1,
+   "endpoint": "/health",
+   "concurrency": 10,
+   "runs": [
+    {
+     "ok": 3257,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.010315118,
+     "rps": 650.0589131208413,
+     "p95_ms": 30.301408,
+     "pg_sessions_per_1k_requests": 143.3834817316549,
+     "app_cores": 1.8121293344168459,
+     "pg_cores": 0.8987035533600145,
+     "loadgen_cores": 0.1300830356275409
+    },
+    {
+     "ok": 3403,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.029232239,
+     "rps": 676.644035964552,
+     "p95_ms": 29.285413,
+     "pg_sessions_per_1k_requests": 125.18366147516898,
+     "app_cores": 1.7407750495413143,
+     "pg_cores": 0.8289167813075433,
+     "loadgen_cores": 0.12092561470593834
+    },
+    {
+     "ok": 3463,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.008649603,
+     "rps": 691.4039261053096,
+     "p95_ms": 28.906821,
+     "pg_sessions_per_1k_requests": 140.05197805371066,
+     "app_cores": 1.782286785374872,
+     "pg_cores": 0.8746249682501528,
+     "loadgen_cores": 0.1226951471374466
+    },
+    {
+     "ok": 3516,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.015240686,
+     "rps": 701.063063596306,
+     "p95_ms": 28.474795,
+     "pg_sessions_per_1k_requests": 122.86689419795222,
+     "app_cores": 1.7041511135962257,
+     "pg_cores": 0.8187704752561125,
+     "loadgen_cores": 0.1428663238436653
+    },
+    {
+     "ok": 3077,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.006487718,
+     "rps": 614.602526425293,
+     "p95_ms": 32.155570000000004,
+     "pg_sessions_per_1k_requests": 153.0711732206695,
+     "app_cores": 1.8045593056221696,
+     "pg_cores": 0.9174567598529741,
+     "loadgen_cores": 0.1242709530202438
+    }
+   ],
+   "rps": {
+    "median": 676.644035964552,
+    "min": 614.602526425293,
+    "max": 701.063063596306,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 29.285413,
+    "min": 28.474795,
+    "max": 32.155570000000004,
+    "runs": 5
+   },
+   "app_cores": {
+    "median": 1.782286785374872,
+    "min": 1.7041511135962257,
+    "max": 1.8121293344168459,
+    "runs": 5
+   },
+   "pg_cores": {
+    "median": 0.8746249682501528,
+    "min": 0.8187704752561125,
+    "max": 0.9174567598529741,
+    "runs": 5
+   },
+   "loadgen_cores": {
+    "median": 0.1242709530202438,
+    "min": 0.12092561470593834,
+    "max": 0.1428663238436653,
+    "runs": 5
+   },
+   "pg_sessions_per_1k_requests": {
+    "median": 140.05197805371066,
+    "min": 122.86689419795222,
+    "max": 153.0711732206695,
+    "runs": 5
+   },
+   "non_2xx": 0,
+   "errors": 0
+  },
+  {
+   "workers": 1,
+   "endpoint": "/health",
+   "concurrency": 50,
+   "runs": [
+    {
+     "ok": 3029,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.058307581,
+     "rps": 598.81688716944,
+     "p95_ms": 125.060325,
+     "pg_sessions_per_1k_requests": 227.79795311984154,
+     "app_cores": 2.608223163327639,
+     "pg_cores": 1.2827292322775814,
+     "loadgen_cores": 0.13423798160288267
+    },
+    {
+     "ok": 2918,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.050040826,
+     "rps": 577.8171108987387,
+     "p95_ms": 118.299738,
+     "pg_sessions_per_1k_requests": 252.57025359835504,
+     "app_cores": 2.6979966042753736,
+     "pg_cores": 1.3059314225829182,
+     "loadgen_cores": 0.12022813694377861
+    },
+    {
+     "ok": 2925,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.064329945,
+     "rps": 577.5690035535392,
+     "p95_ms": 136.73485499999998,
+     "pg_sessions_per_1k_requests": 256.0683760683761,
+     "app_cores": 2.58872370923297,
+     "pg_cores": 1.2906358928002257,
+     "loadgen_cores": 0.11431739367052642
+    },
+    {
+     "ok": 2925,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.055746479,
+     "rps": 578.5495796020512,
+     "p95_ms": 123.246677,
+     "pg_sessions_per_1k_requests": 210.5982905982906,
+     "app_cores": 2.574910362707687,
+     "pg_cores": 1.1911809710029582,
+     "loadgen_cores": 0.11786014240924965
+    },
+    {
+     "ok": 2827,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.041295822,
+     "rps": 560.768520598036,
+     "p95_ms": 122.338453,
+     "pg_sessions_per_1k_requests": 232.75557127697206,
+     "app_cores": 2.444512767177978,
+     "pg_cores": 1.2103848326796398,
+     "loadgen_cores": 0.11810495178673923
+    }
+   ],
+   "rps": {
+    "median": 577.8171108987387,
+    "min": 560.768520598036,
+    "max": 598.81688716944,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 123.246677,
+    "min": 118.299738,
+    "max": 136.73485499999998,
+    "runs": 5
+   },
+   "app_cores": {
+    "median": 2.58872370923297,
+    "min": 2.444512767177978,
+    "max": 2.6979966042753736,
+    "runs": 5
+   },
+   "pg_cores": {
+    "median": 1.2827292322775814,
+    "min": 1.1911809710029582,
+    "max": 1.3059314225829182,
+    "runs": 5
+   },
+   "loadgen_cores": {
+    "median": 0.11810495178673923,
+    "min": 0.11431739367052642,
+    "max": 0.13423798160288267,
+    "runs": 5
+   },
+   "pg_sessions_per_1k_requests": {
+    "median": 232.75557127697206,
+    "min": 210.5982905982906,
+    "max": 256.0683760683761,
+    "runs": 5
+   },
+   "non_2xx": 0,
+   "errors": 0
+  },
+  {
+   "workers": 1,
+   "endpoint": "/api/metrics",
+   "concurrency": 1,
+   "runs": [
+    {
+     "ok": 1715,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.0020836,
+     "rps": 342.85712457904543,
+     "p95_ms": 4.370388999999999,
+     "pg_sessions_per_1k_requests": 0.5830903790087464,
+     "app_cores": 0.6754587228410176,
+     "pg_cores": 0.21523810597647752,
+     "loadgen_cores": 0.08816166127251462
+    },
+    {
+     "ok": 1900,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.01798314,
+     "rps": 378.6381793223801,
+     "p95_ms": 3.736899,
+     "pg_sessions_per_1k_requests": 0.5263157894736842,
+     "app_cores": 0.6935852319344378,
+     "pg_cores": 0.2162366771124725,
+     "loadgen_cores": 0.08125077120127581
+    },
+    {
+     "ok": 1913,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.004116622,
+     "rps": 382.28525522161584,
+     "p95_ms": 3.338818,
+     "pg_sessions_per_1k_requests": 0.5227391531625719,
+     "app_cores": 0.6860541548745708,
+     "pg_cores": 0.22082638824639286,
+     "loadgen_cores": 0.08402382113787597
+    },
+    {
+     "ok": 2014,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.002854246,
+     "rps": 402.57019312730944,
+     "p95_ms": 3.2906250000000004,
+     "pg_sessions_per_1k_requests": 0.49652432969215493,
+     "app_cores": 0.6850945143445618,
+     "pg_cores": 0.20541813722070432,
+     "loadgen_cores": 0.09001461522890847
+    },
+    {
+     "ok": 1882,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.003386707,
+     "rps": 376.1452212692222,
+     "p95_ms": 3.7398599999999997,
+     "pg_sessions_per_1k_requests": 0.5313496280552603,
+     "app_cores": 0.6783219444644869,
+     "pg_cores": 0.21328773138941762,
+     "loadgen_cores": 0.08679361109395135
+    }
+   ],
+   "rps": {
+    "median": 378.6381793223801,
+    "min": 342.85712457904543,
+    "max": 402.57019312730944,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 3.736899,
+    "min": 3.2906250000000004,
+    "max": 4.370388999999999,
+    "runs": 5
+   },
+   "app_cores": {
+    "median": 0.6850945143445618,
+    "min": 0.6754587228410176,
+    "max": 0.6935852319344378,
+    "runs": 5
+   },
+   "pg_cores": {
+    "median": 0.21523810597647752,
+    "min": 0.20541813722070432,
+    "max": 0.22082638824639286,
+    "runs": 5
+   },
+   "loadgen_cores": {
+    "median": 0.08679361109395135,
+    "min": 0.08125077120127581,
+    "max": 0.09001461522890847,
+    "runs": 5
+   },
+   "pg_sessions_per_1k_requests": {
+    "median": 0.5263157894736842,
+    "min": 0.49652432969215493,
+    "max": 0.5830903790087464,
+    "runs": 5
+   },
+   "non_2xx": 0,
+   "errors": 0
+  },
+  {
+   "workers": 1,
+   "endpoint": "/api/metrics",
+   "concurrency": 10,
+   "runs": [
+    {
+     "ok": 2538,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.012075022,
+     "rps": 506.37709708248656,
+     "p95_ms": 36.129796,
+     "pg_sessions_per_1k_requests": 143.0260047281324,
+     "app_cores": 1.6099286153103394,
+     "pg_cores": 0.9097986322998814,
+     "loadgen_cores": 0.10629669301865445
+    },
+    {
+     "ok": 2451,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.011902323,
+     "rps": 489.0358674294539,
+     "p95_ms": 37.286563,
+     "pg_sessions_per_1k_requests": 150.14279885760914,
+     "app_cores": 1.6152814796187318,
+     "pg_cores": 0.9150365877950484,
+     "loadgen_cores": 0.09947340707581445
+    },
+    {
+     "ok": 2637,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.015327332,
+     "rps": 525.7882138967834,
+     "p95_ms": 34.198752,
+     "pg_sessions_per_1k_requests": 149.41221084565794,
+     "app_cores": 1.6398006462163253,
+     "pg_cores": 0.9035731269394282,
+     "loadgen_cores": 0.0967807219486984
+    },
+    {
+     "ok": 2621,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.026256283,
+     "rps": 521.4616709587309,
+     "p95_ms": 36.414086999999995,
+     "pg_sessions_per_1k_requests": 146.12743227775658,
+     "app_cores": 1.6403252313029737,
+     "pg_cores": 0.9306747878777023,
+     "loadgen_cores": 0.11007954406768854
+    },
+    {
+     "ok": 2382,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.010767921,
+     "rps": 475.37623724641065,
+     "p95_ms": 39.959587,
+     "pg_sessions_per_1k_requests": 150.29387069689338,
+     "app_cores": 1.6415398058105353,
+     "pg_cores": 0.936810898849849,
+     "loadgen_cores": 0.10567462080629046
+    }
+   ],
+   "rps": {
+    "median": 506.37709708248656,
+    "min": 475.37623724641065,
+    "max": 525.7882138967834,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 36.414086999999995,
+    "min": 34.198752,
+    "max": 39.959587,
+    "runs": 5
+   },
+   "app_cores": {
+    "median": 1.6398006462163253,
+    "min": 1.6099286153103394,
+    "max": 1.6415398058105353,
+    "runs": 5
+   },
+   "pg_cores": {
+    "median": 0.9150365877950484,
+    "min": 0.9035731269394282,
+    "max": 0.936810898849849,
+    "runs": 5
+   },
+   "loadgen_cores": {
+    "median": 0.10567462080629046,
+    "min": 0.0967807219486984,
+    "max": 0.11007954406768854,
+    "runs": 5
+   },
+   "pg_sessions_per_1k_requests": {
+    "median": 149.41221084565794,
+    "min": 143.0260047281324,
+    "max": 150.29387069689338,
+    "runs": 5
+   },
+   "non_2xx": 0,
+   "errors": 0
+  },
+  {
+   "workers": 1,
+   "endpoint": "/api/metrics",
+   "concurrency": 50,
+   "runs": [
+    {
+     "ok": 2293,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.075735432,
+     "rps": 451.75719473945975,
+     "p95_ms": 171.458011,
+     "pg_sessions_per_1k_requests": 230.70213693850852,
+     "app_cores": 2.2410980935461815,
+     "pg_cores": 1.2578870757816916,
+     "loadgen_cores": 0.10376821389850546
+    },
+    {
+     "ok": 2418,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.069818024,
+     "rps": 476.9401955954702,
+     "p95_ms": 163.160895,
+     "pg_sessions_per_1k_requests": 243.17617866004963,
+     "app_cores": 2.2929282559984845,
+     "pg_cores": 1.3036122734017876,
+     "loadgen_cores": 0.09904911727064407
+    },
+    {
+     "ok": 2435,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.038946493,
+     "rps": 483.2359310388891,
+     "p95_ms": 160.651285,
+     "pg_sessions_per_1k_requests": 239.42505133470226,
+     "app_cores": 2.222078368078436,
+     "pg_cores": 1.2932278620248474,
+     "loadgen_cores": 0.10046147556899629
+    },
+    {
+     "ok": 2085,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.072075054,
+     "rps": 411.0743586800244,
+     "p95_ms": 195.82037699999998,
+     "pg_sessions_per_1k_requests": 278.6570743405276,
+     "app_cores": 2.2928306218238377,
+     "pg_cores": 1.3130748123980773,
+     "loadgen_cores": 0.09988535157823875
+    },
+    {
+     "ok": 2038,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.105397056,
+     "rps": 399.18540666781,
+     "p95_ms": 164.66541600000002,
+     "pg_sessions_per_1k_requests": 245.3385672227674,
+     "app_cores": 2.085717503105013,
+     "pg_cores": 1.180653323117357,
+     "loadgen_cores": 0.09964572675148353
+    }
+   ],
+   "rps": {
+    "median": 451.75719473945975,
+    "min": 399.18540666781,
+    "max": 483.2359310388891,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 164.66541600000002,
+    "min": 160.651285,
+    "max": 195.82037699999998,
+    "runs": 5
+   },
+   "app_cores": {
+    "median": 2.2410980935461815,
+    "min": 2.085717503105013,
+    "max": 2.2929282559984845,
+    "runs": 5
+   },
+   "pg_cores": {
+    "median": 1.2932278620248474,
+    "min": 1.180653323117357,
+    "max": 1.3130748123980773,
+    "runs": 5
+   },
+   "loadgen_cores": {
+    "median": 0.09988535157823875,
+    "min": 0.09904911727064407,
+    "max": 0.10376821389850546,
+    "runs": 5
+   },
+   "pg_sessions_per_1k_requests": {
+    "median": 243.17617866004963,
+    "min": 230.70213693850852,
+    "max": 278.6570743405276,
+    "runs": 5
+   },
+   "non_2xx": 0,
+   "errors": 0
+  },
+  {
+   "workers": 2,
+   "endpoint": "/health",
+   "concurrency": 1,
+   "runs": [
+    {
+     "ok": 2607,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.002602289,
+     "rps": 521.1287744645255,
+     "p95_ms": 2.8490960000000003,
+     "pg_sessions_per_1k_requests": 0.3835826620636747,
+     "app_cores": 0.7322157126210833,
+     "pg_cores": 0.1658782673619005,
+     "loadgen_cores": 0.10179521988380863
+    },
+    {
+     "ok": 2877,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.002144901,
+     "rps": 575.1532706349324,
+     "p95_ms": 2.1941230000000003,
+     "pg_sessions_per_1k_requests": 0.3475842891901286,
+     "app_cores": 0.7284802963767643,
+     "pg_cores": 0.15833267841594822,
+     "loadgen_cores": 0.10816559909966543
+    },
+    {
+     "ok": 2723,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.003857267,
+     "rps": 544.1801903419481,
+     "p95_ms": 2.48021,
+     "pg_sessions_per_1k_requests": 0.3672420124862284,
+     "app_cores": 0.7222498179223144,
+     "pg_cores": 0.16343491757715495,
+     "loadgen_cores": 0.10597304673278934
+    },
+    {
+     "ok": 2385,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.002848148,
+     "rps": 476.72844136863455,
+     "p95_ms": 3.191447,
+     "pg_sessions_per_1k_requests": 0.4192872117400419,
+     "app_cores": 0.7199490956846049,
+     "pg_cores": 0.17760043353608534,
+     "loadgen_cores": 0.10150018249164734
+    },
+    {
+     "ok": 2748,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.003862405,
+     "rps": 549.1757721503536,
+     "p95_ms": 2.459364,
+     "pg_sessions_per_1k_requests": 0.363901018922853,
+     "app_cores": 0.7240434901606775,
+     "pg_cores": 0.16364678596713214,
+     "loadgen_cores": 0.11244134120030812
+    }
+   ],
+   "rps": {
+    "median": 544.1801903419481,
+    "min": 476.72844136863455,
+    "max": 575.1532706349324,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 2.48021,
+    "min": 2.1941230000000003,
+    "max": 3.191447,
+    "runs": 5
+   },
+   "app_cores": {
+    "median": 0.7240434901606775,
+    "min": 0.7199490956846049,
+    "max": 0.7322157126210833,
+    "runs": 5
+   },
+   "pg_cores": {
+    "median": 0.16364678596713214,
+    "min": 0.15833267841594822,
+    "max": 0.17760043353608534,
+    "runs": 5
+   },
+   "loadgen_cores": {
+    "median": 0.10597304673278934,
+    "min": 0.10150018249164734,
+    "max": 0.11244134120030812,
+    "runs": 5
+   },
+   "pg_sessions_per_1k_requests": {
+    "median": 0.3672420124862284,
+    "min": 0.3475842891901286,
+    "max": 0.4192872117400419,
+    "runs": 5
+   },
+   "non_2xx": 0,
+   "errors": 0
+  },
+  {
+   "workers": 2,
+   "endpoint": "/health",
+   "concurrency": 10,
+   "runs": [
+    {
+     "ok": 7848,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.005313508,
+     "rps": 1567.9337542906212,
+     "p95_ms": 9.517136,
+     "pg_sessions_per_1k_requests": 0.382262996941896,
+     "app_cores": 2.3951952222050505,
+     "pg_cores": 0.4781792381585226,
+     "loadgen_cores": 0.2030608069555509
+    },
+    {
+     "ok": 7138,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.005446139,
+     "rps": 1426.0467102790656,
+     "p95_ms": 10.249612,
+     "pg_sessions_per_1k_requests": 0.4202857943401513,
+     "app_cores": 2.3822092314796555,
+     "pg_cores": 0.48026288431509634,
+     "loadgen_cores": 0.20358864558746148
+    },
+    {
+     "ok": 7504,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.006216955,
+     "rps": 1498.936236174367,
+     "p95_ms": 15.105261,
+     "pg_sessions_per_1k_requests": 45.04264392324094,
+     "app_cores": 2.664787227544356,
+     "pg_cores": 0.8980094231653222,
+     "loadgen_cores": 0.21260724606370932
+    },
+    {
+     "ok": 6093,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.008413324,
+     "rps": 1216.552949175087,
+     "p95_ms": 18.842724,
+     "pg_sessions_per_1k_requests": 47.59560150992943,
+     "app_cores": 2.6392053021381185,
+     "pg_cores": 0.8989298024637205,
+     "loadgen_cores": 0.203251995022447
+    },
+    {
+     "ok": 6618,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.005180634,
+     "rps": 1322.2300020591024,
+     "p95_ms": 12.377735000000001,
+     "pg_sessions_per_1k_requests": 0.3022061045633122,
+     "app_cores": 2.390425016576934,
+     "pg_cores": 0.47143173694298235,
+     "loadgen_cores": 0.20565411625861427
+    }
+   ],
+   "rps": {
+    "median": 1426.0467102790656,
+    "min": 1216.552949175087,
+    "max": 1567.9337542906212,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 12.377735000000001,
+    "min": 9.517136,
+    "max": 18.842724,
+    "runs": 5
+   },
+   "app_cores": {
+    "median": 2.3951952222050505,
+    "min": 2.3822092314796555,
+    "max": 2.664787227544356,
+    "runs": 5
+   },
+   "pg_cores": {
+    "median": 0.48026288431509634,
+    "min": 0.47143173694298235,
+    "max": 0.8989298024637205,
+    "runs": 5
+   },
+   "loadgen_cores": {
+    "median": 0.20358864558746148,
+    "min": 0.2030608069555509,
+    "max": 0.21260724606370932,
+    "runs": 5
+   },
+   "pg_sessions_per_1k_requests": {
+    "median": 0.4202857943401513,
+    "min": 0.3022061045633122,
+    "max": 47.59560150992943,
+    "runs": 5
+   },
+   "non_2xx": 0,
+   "errors": 0
+  },
+  {
+   "workers": 2,
+   "endpoint": "/health",
+   "concurrency": 50,
+   "runs": [
+    {
+     "ok": 5706,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.033345558,
+     "rps": 1133.6396307880914,
+     "p95_ms": 66.834018,
+     "pg_sessions_per_1k_requests": 242.90220820189273,
+     "app_cores": 4.660080205047588,
+     "pg_cores": 2.479986294634611,
+     "loadgen_cores": 0.18974536697208
+    },
+    {
+     "ok": 5425,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.029149974,
+     "rps": 1078.7111197809747,
+     "p95_ms": 65.802315,
+     "pg_sessions_per_1k_requests": 250.50691244239633,
+     "app_cores": 4.553957849418471,
+     "pg_cores": 2.412782689466879,
+     "loadgen_cores": 0.18862432118831823
+    },
+    {
+     "ok": 5238,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.039381953,
+     "rps": 1039.4131758323579,
+     "p95_ms": 68.588413,
+     "pg_sessions_per_1k_requests": 256.5864833906071,
+     "app_cores": 4.661679590691663,
+     "pg_cores": 2.456487147720672,
+     "loadgen_cores": 0.18063147594083578
+    },
+    {
+     "ok": 5283,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.035529498,
+     "rps": 1049.1448818040467,
+     "p95_ms": 68.616733,
+     "pg_sessions_per_1k_requests": 237.9329926178308,
+     "app_cores": 4.505602838591493,
+     "pg_cores": 2.3639410720814724,
+     "loadgen_cores": 0.1825792104614132
+    },
+    {
+     "ok": 5102,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.035289026,
+     "rps": 1013.2486881399526,
+     "p95_ms": 70.63006700000001,
+     "pg_sessions_per_1k_requests": 227.36181889455116,
+     "app_cores": 4.250208456653546,
+     "pg_cores": 2.2336417913500703,
+     "loadgen_cores": 0.18161102476503646
+    }
+   ],
+   "rps": {
+    "median": 1049.1448818040467,
+    "min": 1013.2486881399526,
+    "max": 1133.6396307880914,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 68.588413,
+    "min": 65.802315,
+    "max": 70.63006700000001,
+    "runs": 5
+   },
+   "app_cores": {
+    "median": 4.553957849418471,
+    "min": 4.250208456653546,
+    "max": 4.661679590691663,
+    "runs": 5
+   },
+   "pg_cores": {
+    "median": 2.412782689466879,
+    "min": 2.2336417913500703,
+    "max": 2.479986294634611,
+    "runs": 5
+   },
+   "loadgen_cores": {
+    "median": 0.1825792104614132,
+    "min": 0.18063147594083578,
+    "max": 0.18974536697208,
+    "runs": 5
+   },
+   "pg_sessions_per_1k_requests": {
+    "median": 242.90220820189273,
+    "min": 227.36181889455116,
+    "max": 256.5864833906071,
+    "runs": 5
+   },
+   "non_2xx": 0,
+   "errors": 0
+  },
+  {
+   "workers": 2,
+   "endpoint": "/api/metrics",
+   "concurrency": 1,
+   "runs": [
+    {
+     "ok": 1868,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.004079671,
+     "rps": 373.29541550378724,
+     "p95_ms": 3.9238679999999997,
+     "pg_sessions_per_1k_requests": 0.5353319057815846,
+     "app_cores": 0.6827035588178986,
+     "pg_cores": 0.21384551612987227,
+     "loadgen_cores": 0.08445429085575397
+    },
+    {
+     "ok": 2014,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.003931221,
+     "rps": 402.4835496434974,
+     "p95_ms": 3.1384339999999997,
+     "pg_sessions_per_1k_requests": 0.49652432969215493,
+     "app_cores": 0.6953516837716743,
+     "pg_cores": 0.23458875595124887,
+     "loadgen_cores": 0.0899053124695217
+    },
+    {
+     "ok": 1787,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.002096968,
+     "rps": 357.250171564447,
+     "p95_ms": 4.786302,
+     "pg_sessions_per_1k_requests": 0.5595970900951315,
+     "app_cores": 0.6981681927282466,
+     "pg_cores": 0.2212741990170907,
+     "loadgen_cores": 0.08293441783593931
+    },
+    {
+     "ok": 1957,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.004915038,
+     "rps": 391.0156286653032,
+     "p95_ms": 3.616944,
+     "pg_sessions_per_1k_requests": 0.510986203372509,
+     "app_cores": 0.6953464691362063,
+     "pg_cores": 0.21161957634813902,
+     "loadgen_cores": 0.0880188767751857
+    },
+    {
+     "ok": 1810,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.002482229,
+     "rps": 361.8203757940826,
+     "p95_ms": 4.267031,
+     "pg_sessions_per_1k_requests": 0.5524861878453039,
+     "app_cores": 0.691156278368461,
+     "pg_cores": 0.20757455048622375,
+     "loadgen_cores": 0.09897706325265201
+    }
+   ],
+   "rps": {
+    "median": 373.29541550378724,
+    "min": 357.250171564447,
+    "max": 402.4835496434974,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 3.9238679999999997,
+    "min": 3.1384339999999997,
+    "max": 4.786302,
+    "runs": 5
+   },
+   "app_cores": {
+    "median": 0.6953464691362063,
+    "min": 0.6827035588178986,
+    "max": 0.6981681927282466,
+    "runs": 5
+   },
+   "pg_cores": {
+    "median": 0.21384551612987227,
+    "min": 0.20757455048622375,
+    "max": 0.23458875595124887,
+    "runs": 5
+   },
+   "loadgen_cores": {
+    "median": 0.0880188767751857,
+    "min": 0.08293441783593931,
+    "max": 0.09897706325265201,
+    "runs": 5
+   },
+   "pg_sessions_per_1k_requests": {
+    "median": 0.5353319057815846,
+    "min": 0.49652432969215493,
+    "max": 0.5595970900951315,
+    "runs": 5
+   },
+   "non_2xx": 0,
+   "errors": 0
+  },
+  {
+   "workers": 2,
+   "endpoint": "/api/metrics",
+   "concurrency": 10,
+   "runs": [
+    {
+     "ok": 5237,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.006538799,
+     "rps": 1046.0320413468146,
+     "p95_ms": 15.652228000000001,
+     "pg_sessions_per_1k_requests": 28.642352491884665,
+     "app_cores": 2.410282329662618,
+     "pg_cores": 0.8650940647588901,
+     "loadgen_cores": 0.1723372243060092
+    },
+    {
+     "ok": 5533,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.00517173,
+     "rps": 1105.4565754130479,
+     "p95_ms": 13.050341,
+     "pg_sessions_per_1k_requests": 0.1807337791433219,
+     "app_cores": 2.285892196550067,
+     "pg_cores": 0.6122894808246653,
+     "loadgen_cores": 0.16954543136125355
+    },
+    {
+     "ok": 5441,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.009885226,
+     "rps": 1086.0528244764225,
+     "p95_ms": 20.677843000000003,
+     "pg_sessions_per_1k_requests": 49.255651534644365,
+     "app_cores": 2.4867098622031376,
+     "pg_cores": 1.0199063989495063,
+     "loadgen_cores": 0.17064183338239147
+    },
+    {
+     "ok": 5562,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.009113443,
+     "rps": 1110.37613008598,
+     "p95_ms": 12.646658,
+     "pg_sessions_per_1k_requests": 0.17979144192736426,
+     "app_cores": 2.2840381097753473,
+     "pg_cores": 0.6106024618536502,
+     "loadgen_cores": 0.17072721744705
+    },
+    {
+     "ok": 5646,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.009006777,
+     "rps": 1127.1695670137442,
+     "p95_ms": 12.84398,
+     "pg_sessions_per_1k_requests": 0.17711654268508678,
+     "app_cores": 2.2735062073165166,
+     "pg_cores": 0.5993327886447825,
+     "loadgen_cores": 0.16469392770398336
+    }
+   ],
+   "rps": {
+    "median": 1105.4565754130479,
+    "min": 1046.0320413468146,
+    "max": 1127.1695670137442,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 13.050341,
+    "min": 12.646658,
+    "max": 20.677843000000003,
+    "runs": 5
+   },
+   "app_cores": {
+    "median": 2.285892196550067,
+    "min": 2.2735062073165166,
+    "max": 2.4867098622031376,
+    "runs": 5
+   },
+   "pg_cores": {
+    "median": 0.6122894808246653,
+    "min": 0.5993327886447825,
+    "max": 1.0199063989495063,
+    "runs": 5
+   },
+   "loadgen_cores": {
+    "median": 0.17064183338239147,
+    "min": 0.16469392770398336,
+    "max": 0.1723372243060092,
+    "runs": 5
+   },
+   "pg_sessions_per_1k_requests": {
+    "median": 0.1807337791433219,
+    "min": 0.17711654268508678,
+    "max": 49.255651534644365,
+    "runs": 5
+   },
+   "non_2xx": 0,
+   "errors": 0
+  },
+  {
+   "workers": 2,
+   "endpoint": "/api/metrics",
+   "concurrency": 50,
+   "runs": [
+    {
+     "ok": 3753,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.068629357,
+     "rps": 740.4368588949875,
+     "p95_ms": 91.79225000000001,
+     "pg_sessions_per_1k_requests": 264.58832933653076,
+     "app_cores": 4.011828557145771,
+     "pg_cores": 2.519111598161388,
+     "loadgen_cores": 0.16058996282217217
+    },
+    {
+     "ok": 4320,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.062390578,
+     "rps": 853.351777868294,
+     "p95_ms": 84.96656499999999,
+     "pg_sessions_per_1k_requests": 242.36111111111111,
+     "app_cores": 3.943015200515412,
+     "pg_cores": 2.3655531542829156,
+     "loadgen_cores": 0.15970853839559251
+    },
+    {
+     "ok": 4221,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.036420404,
+     "rps": 838.0952465063518,
+     "p95_ms": 85.906778,
+     "pg_sessions_per_1k_requests": 259.65411040037907,
+     "app_cores": 4.212336798403614,
+     "pg_cores": 2.5179931345540614,
+     "loadgen_cores": 0.1539772175063237
+    },
+    {
+     "ok": 4185,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.037596693,
+     "rps": 830.753284758836,
+     "p95_ms": 83.220672,
+     "pg_sessions_per_1k_requests": 252.80764635603344,
+     "app_cores": 4.02159705006778,
+     "pg_cores": 2.447437687326591,
+     "loadgen_cores": 0.160536868924771
+    },
+    {
+     "ok": 4111,
+     "non_2xx": 0,
+     "errors": 0,
+     "seconds": 5.046006983,
+     "rps": 814.7035891646526,
+     "p95_ms": 85.433164,
+     "pg_sessions_per_1k_requests": 243.0065677450742,
+     "app_cores": 4.00724336453024,
+     "pg_cores": 2.433489101653905,
+     "loadgen_cores": 0.16339434384013016
+    }
+   ],
+   "rps": {
+    "median": 830.753284758836,
+    "min": 740.4368588949875,
+    "max": 853.351777868294,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 85.433164,
+    "min": 83.220672,
+    "max": 91.79225000000001,
+    "runs": 5
+   },
+   "app_cores": {
+    "median": 4.011828557145771,
+    "min": 3.943015200515412,
+    "max": 4.212336798403614,
+    "runs": 5
+   },
+   "pg_cores": {
+    "median": 2.447437687326591,
+    "min": 2.3655531542829156,
+    "max": 2.519111598161388,
+    "runs": 5
+   },
+   "loadgen_cores": {
+    "median": 0.160536868924771,
+    "min": 0.1539772175063237,
+    "max": 0.16339434384013016,
+    "runs": 5
+   },
+   "pg_sessions_per_1k_requests": {
+    "median": 252.80764635603344,
+    "min": 242.36111111111111,
+    "max": 264.58832933653076,
+    "runs": 5
+   },
+   "non_2xx": 0,
+   "errors": 0
+  }
+ ],
+ "http_checks": [
+  {
+   "workers": 1,
+   "metrics_rows": 8,
+   "sources": [
+    "database"
+   ]
+  },
+  {
+   "workers": 2,
+   "metrics_rows": 8,
+   "sources": [
+    "database"
+   ]
+  },
+  {
+   "workers": 1,
+   "metrics_rows": 8,
+   "sources": [
+    "database"
+   ]
+  },
+  {
+   "workers": 2,
+   "metrics_rows": 8,
+   "sources": [
+    "database"
+   ]
+  },
+  {
+   "workers": 1,
+   "metrics_rows": 8,
+   "sources": [
+    "database"
+   ]
+  },
+  {
+   "workers": 2,
+   "metrics_rows": 8,
+   "sources": [
+    "database"
+   ]
+  },
+  {
+   "workers": 1,
+   "metrics_rows": 8,
+   "sources": [
+    "database"
+   ]
+  },
+  {
+   "workers": 2,
+   "metrics_rows": 8,
+   "sources": [
+    "database"
+   ]
+  },
+  {
+   "workers": 1,
+   "metrics_rows": 8,
+   "sources": [
+    "database"
+   ]
+  },
+  {
+   "workers": 2,
+   "metrics_rows": 8,
+   "sources": [
+    "database"
+   ]
+  }
+ ],
+ "upload": {
+  "runs": [
+   {
+    "p50_ms": 10.299419000148191,
+    "p95_ms": 13.001270799759368,
+    "uploads": 9,
+    "non_2xx": 0,
+    "samples": [
+     {
+      "status_code": 200,
+      "accept_ms": 36.02732899980765,
+      "status_after_response": "parsing",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 14.349247999234649,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 10.905115999776172,
+      "status_after_response": "parsing",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 10.796707999361388,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 10.299419000148191,
+      "status_after_response": "parsing",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 9.226076000231842,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 10.979305000546447,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 8.575660000133212,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 8.350955999958387,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 7.5700970000980305,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     }
+    ]
+   },
+   {
+    "p50_ms": 9.416701000191097,
+    "p95_ms": 14.940462199774629,
+    "uploads": 9,
+    "non_2xx": 0,
+    "samples": [
+     {
+      "status_code": 200,
+      "accept_ms": 30.811020000328426,
+      "status_after_response": "parsing",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 7.699537000007695,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 8.212559999265068,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 17.424382999706722,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 11.214580999876489,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 9.416701000191097,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 9.098145999814733,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 9.833647000050405,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 10.549261000051047,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 7.942608000121254,
+      "status_after_response": "parsing",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     }
+    ]
+   },
+   {
+    "p50_ms": 7.8890180002417765,
+    "p95_ms": 10.215100600362348,
+    "uploads": 9,
+    "non_2xx": 0,
+    "samples": [
+     {
+      "status_code": 200,
+      "accept_ms": 34.7629779998897,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 6.476270999883127,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 7.651197999621218,
+      "status_after_response": "parsing",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 8.81919099992956,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 7.134675000088464,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 7.488915999601886,
+      "status_after_response": "parsing",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 9.551793999889924,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 7.8890180002417765,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 10.657305000677297,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 9.404788999745506,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     }
+    ]
+   },
+   {
+    "p50_ms": 10.77058400005626,
+    "p95_ms": 13.910679600121512,
+    "uploads": 9,
+    "non_2xx": 0,
+    "samples": [
+     {
+      "status_code": 200,
+      "accept_ms": 24.6589660000609,
+      "status_after_response": "parsing",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 10.77058400005626,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 9.26599200010969,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 11.26576299975568,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 12.117606000174419,
+      "status_after_response": "parsing",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 9.421618000487797,
+      "status_after_response": "parsing",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 15.10606200008624,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 9.131552999861015,
+      "status_after_response": "parsing",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 11.221845999898505,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 9.666033000030438,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     }
+    ]
+   },
+   {
+    "p50_ms": 10.405240000181948,
+    "p95_ms": 11.764871399827825,
+    "uploads": 9,
+    "non_2xx": 0,
+    "samples": [
+     {
+      "status_code": 200,
+      "accept_ms": 21.88689400009025,
+      "status_after_response": "parsing",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 9.158004000710207,
+      "status_after_response": "extracting_kpis",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 9.915440999975544,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 10.182324000197696,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 10.583950000182085,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 10.191055000177585,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 11.789528999543109,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 11.201624000023003,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 10.405240000181948,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     },
+     {
+      "status_code": 200,
+      "accept_ms": 11.7278850002549,
+      "status_after_response": "queued",
+      "final_status": "failed",
+      "final_message": "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file."
+     }
+    ]
+   }
+  ],
+  "p50_ms": {
+   "median": 10.299419000148191,
+   "min": 7.8890180002417765,
+   "max": 10.77058400005626,
+   "runs": 5
+  },
+  "p95_ms": {
+   "median": 13.001270799759368,
+   "min": 10.215100600362348,
+   "max": 14.940462199774629,
+   "runs": 5
+  },
+  "status_after_response": {
+   "parsing": 12,
+   "queued": 37,
+   "extracting_kpis": 1
+  },
+  "final_status": {
+   "failed": 50
+  },
+  "final_message": {
+   "Ingestion failed: GEMINI_API_KEY not set. Please add GEMINI_API_KEY=... to your .env file.": 50
+  }
+ },
+ "vector_search": [
+  {
+   "rows": 1000,
+   "table_bytes": 9576448,
+   "seed_s": 0.5965799109999352,
+   "pg_cores": 0.7426421093292717,
+   "runs": [
+    {
+     "p50_ms": 9.614773499833973,
+     "p95_ms": 13.00374654956613,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    },
+    {
+     "p50_ms": 11.054240000248683,
+     "p95_ms": 18.882874650216763,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    },
+    {
+     "p50_ms": 9.17677100005676,
+     "p95_ms": 10.216299650483052,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    },
+    {
+     "p50_ms": 9.797000499929709,
+     "p95_ms": 11.27975890021844,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    },
+    {
+     "p50_ms": 9.720985000058135,
+     "p95_ms": 11.238733849768323,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    }
+   ],
+   "timed_s": 1.0236949810005171,
+   "explain": [
+    "Limit  (cost=170.50..170.51 rows=4 width=12) (actual time=7.515..7.516 rows=4 loops=1)",
+    "  Buffers: shared hit=3143",
+    "  ->  Sort  (cost=170.50..173.00 rows=1000 width=12) (actual time=7.512..7.513 rows=4 loops=1)",
+    "        Sort Key: ((embedding <=> '[0.69177574,-0.22688109,0.65446025,0.23019622,0.183238,-0.32043144,0.8200007,-0.29314",
+    "        Sort Method: top-N heapsort  Memory: 25kB",
+    "        Buffers: shared hit=3143",
+    "        ->  Seq Scan on document_embeddings  (cost=0.00..155.50 rows=1000 width=12) (actual time=0.102..7.293 rows=1000 ",
+    "              Buffers: shared hit=3143",
+    "Planning Time: 0.061 ms",
+    "Execution Time: 8.141 ms"
+   ],
+   "p50_ms": {
+    "median": 9.720985000058135,
+    "min": 9.17677100005676,
+    "max": 11.054240000248683,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 11.27975890021844,
+    "min": 10.216299650483052,
+    "max": 18.882874650216763,
+    "runs": 5
+   },
+   "errors": 0,
+   "wrong_results": 0
+  },
+  {
+   "rows": 10000,
+   "table_bytes": 94871552,
+   "seed_s": 5.529989978000231,
+   "pg_cores": 0.9367163043545769,
+   "runs": [
+    {
+     "p50_ms": 65.32023699992351,
+     "p95_ms": 70.03129454992632,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    },
+    {
+     "p50_ms": 59.45395499975348,
+     "p95_ms": 66.21744509993732,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    },
+    {
+     "p50_ms": 72.97386649997861,
+     "p95_ms": 94.95707825067257,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    },
+    {
+     "p50_ms": 64.06860149991189,
+     "p95_ms": 71.77530259946252,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    },
+    {
+     "p50_ms": 66.37889649982753,
+     "p95_ms": 78.47987604973241,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    }
+   ],
+   "timed_s": 6.567889308000304,
+   "explain": [
+    "Limit  (cost=1704.00..1704.01 rows=4 width=12) (actual time=61.135..61.138 rows=4 loops=1)",
+    "  Buffers: shared hit=31429",
+    "  ->  Sort  (cost=1704.00..1729.00 rows=10000 width=12) (actual time=61.132..61.134 rows=4 loops=1)",
+    "        Sort Key: ((embedding <=> '[0.41003644,0.9357091,0.0023519343,-0.3719507,-0.9807663,0.79236937,-0.73922145,-0.18",
+    "        Sort Method: top-N heapsort  Memory: 25kB",
+    "        Buffers: shared hit=31429",
+    "        ->  Seq Scan on document_embeddings  (cost=0.00..1554.00 rows=10000 width=12) (actual time=0.027..59.093 rows=10",
+    "              Buffers: shared hit=31429",
+    "Planning Time: 0.107 ms",
+    "Execution Time: 61.187 ms"
+   ],
+   "p50_ms": {
+    "median": 65.32023699992351,
+    "min": 59.45395499975348,
+    "max": 72.97386649997861,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 71.77530259946252,
+    "min": 66.21744509993732,
+    "max": 94.95707825067257,
+    "runs": 5
+   },
+   "errors": 0,
+   "wrong_results": 0
+  },
+  {
+   "rows": 100000,
+   "table_bytes": 947855360,
+   "seed_s": 25.63835975999973,
+   "pg_cores": 2.8991075848740975,
+   "runs": [
+    {
+     "p50_ms": 194.2053104999104,
+     "p95_ms": 225.15376594965346,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    },
+    {
+     "p50_ms": 187.17539150020457,
+     "p95_ms": 195.73197819963752,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    },
+    {
+     "p50_ms": 187.91980099967986,
+     "p95_ms": 195.87400879972847,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    },
+    {
+     "p50_ms": 189.92944599995099,
+     "p95_ms": 198.74673044978408,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    },
+    {
+     "p50_ms": 188.76256499970623,
+     "p95_ms": 246.8330274998607,
+     "queries": 20,
+     "errors": 0,
+     "wrong_results": 0
+    }
+   ],
+   "timed_s": 19.297918535999997,
+   "explain": [
+    "Limit  (cost=16431.86..16432.33 rows=4 width=12) (actual time=185.281..189.565 rows=4 loops=1)",
+    "  Buffers: shared hit=299042 read=115398",
+    "  ->  Gather Merge  (cost=16431.86..26154.84 rows=83334 width=12) (actual time=185.279..189.562 rows=4 loops=1)",
+    "        Workers Planned: 2",
+    "        Workers Launched: 2",
+    "        Buffers: shared hit=299042 read=115398",
+    "        ->  Sort  (cost=15431.84..15536.01 rows=41667 width=12) (actual time=181.576..181.577 rows=3 loops=3)",
+    "              Sort Key: ((embedding <=> '[-0.40605688,-0.9648654,0.029188754,0.3324047,-0.05189412,-0.20786598,-0.127284",
+    "              Sort Method: top-N heapsort  Memory: 25kB",
+    "              Buffers: shared hit=299042 read=115398",
+    "              Worker 0:  Sort Method: top-N heapsort  Memory: 25kB",
+    "              Worker 1:  Sort Method: top-N heapsort  Memory: 25kB",
+    "              ->  Parallel Seq Scan on document_embeddings  (cost=0.00..14806.83 rows=41667 width=12) (actual time=0.084",
+    "                    Buffers: shared hit=298974 read=115392",
+    "Planning Time: 0.067 ms",
+    "Execution Time: 189.618 ms"
+   ],
+   "p50_ms": {
+    "median": 188.76256499970623,
+    "min": 187.17539150020457,
+    "max": 194.2053104999104,
+    "runs": 5
+   },
+   "p95_ms": {
+    "median": 198.74673044978408,
+    "min": 195.73197819963752,
+    "max": 246.8330274998607,
+    "runs": 5
+   },
+   "errors": 0,
+   "wrong_results": 0
+  }
+ ]
+}
