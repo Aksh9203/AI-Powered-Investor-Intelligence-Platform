@@ -3,8 +3,7 @@ name: CI/CD Pipeline - Test, Build & Deploy
 on:
   push:
     branches: [ main ]
-  pull_request:
-    branches: [ main ]
+  pull_request:  # every base branch, so stacked PRs get CI too
 
 permissions:
   id-token: write   # Required for AWS OIDC authentication
@@ -28,36 +27,36 @@ jobs:
           python-version: "3.12"
 
       - name: Install uv Package Manager
-        run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+        run: pip install uv
 
       - name: Install Application Dependencies
         run: |
-          uv pip install --system -r requirements.txt
+          uv pip install --system -r requirements.txt pytest
 
       - name: Verify Code Compilation
         run: |
           python -m compileall backend
 
-      - name: Run Agent & Tools Unit Tests
-        run: |
-          python tests/test_agent_and_tools.py
+      - name: Run Tests (offline; live tests excluded)
+        run: python -m pytest -q
 
-      - name: Run API Integration Tests
-        run: |
-          python tests/test_api.py
+  docker-build:
+    name: Build Docker Image
+    runs-on: ubuntu-latest
 
-      - name: Run Security & Rate Limiting Tests
-        run: |
-          python tests/test_security_and_limits.py
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker Image (no push)
+        run: docker build -t investor-intelligence:${{ github.sha }} .
 
   # =========================================================================
   # 2. Build & Push Container Image to Amazon ECR
   # =========================================================================
   build-and-push:
     name: Build & Push to Amazon ECR
-    needs: test
+    needs: [test, docker-build]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
 

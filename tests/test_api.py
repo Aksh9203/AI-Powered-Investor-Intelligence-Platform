@@ -1,7 +1,3 @@
-import os
-import sys
-sys.path.insert(0, os.path.abspath("."))
-
 from fastapi.testclient import TestClient
 from backend.app import app
 
@@ -27,13 +23,15 @@ def test_metrics_api():
     assert len(metrics) > 0
     print(f"[PASS] GET /api/metrics passed ({len(metrics)} companies loaded)")
 
-def test_chat_research():
+def test_chat_research(fake_market_data):
     payload = {"query": "Give me a research report on Apple"}
     res = client.post("/chat", json=payload)
     assert res.status_code == 200
     data = res.json()
     assert "response" in data
     assert len(data["response"]) > 0
+    assert data["agentic"] is True
+    assert "$123.45" in data["response"]
     print("[PASS] POST /chat (Research Agent Mode) passed")
 
 def test_chat_rag():
@@ -51,12 +49,3 @@ def test_api_chat_prefix():
     data = res.json()
     assert "answer" in data
     print("[PASS] POST /api/chat (Dashboard Frontend Route) passed")
-
-if __name__ == "__main__":
-    test_health()
-    test_dashboard_render()
-    test_metrics_api()
-    test_chat_research()
-    test_chat_rag()
-    test_api_chat_prefix()
-    print("All client and chat routing tests passed successfully!")

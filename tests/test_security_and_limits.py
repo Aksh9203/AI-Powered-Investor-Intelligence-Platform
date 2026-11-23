@@ -1,7 +1,3 @@
-import os
-import sys
-sys.path.insert(0, os.path.abspath("."))
-
 from fastapi.testclient import TestClient
 from backend.app import app
 from backend.config.settings import get_settings
@@ -68,10 +64,3 @@ def test_rate_limiting():
             break
 
     assert blocked, "Rate limit should have triggered 429 after 20 requests/minute"
-
-
-if __name__ == "__main__":
-    test_public_routes_remain_accessible()
-    test_api_key_enforcement()
-    test_rate_limiting()
-    print("All security and rate-limiting tests passed successfully!")
