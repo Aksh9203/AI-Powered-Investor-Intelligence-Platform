@@ -34,7 +34,10 @@ def get_metrics():
             for col in ['risk_factors', 'growth_drivers']:
                 if isinstance(row_dict.get(col), list):
                     row_dict[col] = "\n".join(row_dict[col])
-                    
+
+            if row_dict.get('created_at') is not None:
+                row_dict['created_at'] = row_dict['created_at'].isoformat()
+
             rows.append(row_dict)
 
     return rows
