@@ -1,8 +1,13 @@
+import sys
+from pathlib import Path
+
 from sqlalchemy import text
-try:
-    from backend.database.postgres_sql import get_engine, create_database
-except ImportError:
-    from database.postgres_sql import get_engine, create_database
+
+if __package__ in (None, ""):
+    # Run as `python backend/database/create_table.py` (README step 3): import from the repo root.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from backend.database.postgres_sql import get_engine, create_database
 
 def create_tables() -> None:
     engine = get_engine()

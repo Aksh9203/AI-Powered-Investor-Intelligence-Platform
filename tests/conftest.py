@@ -18,7 +18,7 @@ os.environ.update({
     "AWS_CONFIG_FILE": os.path.join(os.path.dirname(__file__), "no-such-aws-config"),
     "AWS_EC2_METADATA_DISABLED": "true",
     # psycopg2 connects from C, so the socket guard below can't see it.
-    "POSTGRES_HOST": "127.0.0.1",
+    "DATABASE_URL": "postgresql://postgres:postgres@127.0.0.1:5432/investor_intelligence",
 })
 
 
@@ -48,6 +48,23 @@ def block_network(request, monkeypatch):
         return real_connect(sock, address)
 
     monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+
+
+@pytest.fixture
+def real_postgres_url():
+    """Admin URL of a real Postgres for DB tests, from TEST_DATABASE_URL. Skips when unset or unreachable."""
+    if not os.environ.get("TEST_DATABASE_URL"):
+        pytest.skip("TEST_DATABASE_URL is not set")
+    from sqlalchemy import create_engine, make_url
+    url = make_url(os.environ["TEST_DATABASE_URL"]).set(drivername="postgresql+psycopg2")
+    engine = create_engine(url)
+    try:
+        engine.connect().close()
+    except Exception as exc:
+        pytest.skip(f"Postgres at TEST_DATABASE_URL is unreachable: {exc}")
+    finally:
+        engine.dispose()
+    return url
 
 
 @pytest.fixture(autouse=True)
