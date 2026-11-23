@@ -28,6 +28,12 @@ class FakeConverse:
         return response
 
 
-def fake_gemini(text):
-    response = SimpleNamespace(text=text)
+def fake_gemini(text, finish_reason=None):
+    response = SimpleNamespace(text=text, candidates=[SimpleNamespace(finish_reason=finish_reason)])
     return SimpleNamespace(models=SimpleNamespace(generate_content=lambda **kwargs: response))
+
+
+def failing_gemini(exc):
+    def generate_content(**kwargs):
+        raise exc
+    return SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))

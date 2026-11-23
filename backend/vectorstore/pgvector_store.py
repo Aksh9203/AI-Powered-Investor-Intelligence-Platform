@@ -102,12 +102,11 @@ class PgVectorStore:
     ) -> List[Dict[str, Any]]:
         """
         Performs cosine similarity search using pgvector (<=> operator)
-        on document_embeddings.
+        on document_embeddings. Raises RuntimeError when no search can run at all.
         """
         engine = self._get_engine()
         if not engine:
-            logger.warning("Database engine unavailable for similarity search.")
-            return []
+            raise RuntimeError("Database engine unavailable for similarity search.")
 
         try:
             query_embedding = get_llm_client().get_embedding(query)
@@ -173,9 +172,11 @@ class PgVectorStore:
                 fallback_query = text("""
                 SELECT id, document_name, chunk_text, chunk_metadata
                 FROM document_embeddings
-                WHERE (:company IS NULL 
-                       OR chunk_metadata->>'company' ILIKE :company_filter 
+                WHERE (:company IS NULL
+                       OR chunk_metadata->>'company' ILIKE :company_filter
                        OR document_name ILIKE :company_filter)
+                  AND (:year IS NULL
+                       OR chunk_metadata->>'year' = :year_filter)
                 LIMIT :limit
                 """)
                 with engine.connect() as conn:
@@ -184,6 +185,8 @@ class PgVectorStore:
                         {
                             "company": company,
                             "company_filter": f"%{company}%" if company else None,
+                            "year": year,
+                            "year_filter": str(year) if year else None,
                             "limit": k
                         }
                     )
@@ -208,7 +211,7 @@ class PgVectorStore:
                     return rows
             except Exception as fb_exc:
                 logger.error(f"Fallback search also failed: {fb_exc}")
-                return []
+                raise RuntimeError("Vector and text search both failed.") from fb_exc
 
 
 vector_store = PgVectorStore()
