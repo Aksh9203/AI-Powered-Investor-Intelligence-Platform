@@ -75,12 +75,12 @@ def test_rag_llm_failure_is_flagged_not_answered(chunks, gemini):
 
 def test_rag_llm_failure_summarizes_stored_metrics_for_the_requested_company_only(monkeypatch, chunks, gemini):
     monkeypatch.setattr(backend_app, "fetch_metrics", lambda: [
-        {"company": "Apple", "year": "2024", "revenue": "$391.04B"},
-        {"company": "Tesla", "year": "2023", "revenue": "$96.77B"}])
+        {"company": "Apple", "year": "2024", "revenue": "$391.04B", "source": "database"},
+        {"company": "Tesla", "year": "2023", "revenue": "$96.77B", "source": "database"}])
     chunks([CHUNK])
     gemini(failing_gemini(RuntimeError("503 UNAVAILABLE")))
     data = rag(company="TSLA")
-    assert data["answer"].startswith("### Audited Financial Summary: Tesla"), data["answer"]
+    assert data["answer"].startswith("### Financial Summary: Tesla"), data["answer"]
     assert (data["provider"], data["degraded_reason"]) == ("template_fallback", "llm_unavailable")
 
 

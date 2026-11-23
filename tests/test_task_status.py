@@ -8,6 +8,7 @@ from datetime import datetime
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from starlette.websockets import WebSocketDisconnect
 
 from backend.app import app
@@ -173,3 +174,15 @@ def test_pg_upload_then_query_and_subscribe(pg, fake_aws, fake_llm, monkeypatch)
     assert client.get(f"/api/tasks/{task_id}").json()["status"] == "completed"
     with client.websocket_connect(f"/ws/ingestion/{task_id}") as ws:
         assert ws.receive_json()["data"]["company"] == "Tesla"
+
+
+def test_pg_upload_task_and_metrics_use_the_configured_database(pg, fake_aws, fake_llm):
+    fake_llm()
+    client = TestClient(app)
+    task_id = upload(client).json()["task_id"]
+    assert client.get(f"/api/tasks/{task_id}").json()["status"] == "completed"
+    with pg.connect() as c:
+        stored_status = c.execute(text("SELECT status FROM ingestion_tasks WHERE task_id = :t"), {"t": task_id}).scalar()
+    assert stored_status == "completed"
+    tesla = [row for row in client.get("/api/metrics").json() if row["company"] == "Tesla"]
+    assert [(row["source"], row["year"], row["risk_factors"]) for row in tesla] == [("database", "2023", ["y"])]

@@ -31,6 +31,11 @@ COMPANY_MENTIONS = _whole_words([
     "google", "alphabet", "googl", "apple", "aapl", "tesla", "tsla",
     "microsoft", "msft", "amazon", "amzn", "nvidia", "nvda", "meta"
 ])
+# Where a fetch_metrics row came from, as the LLM and the reader should see it.
+SOURCE_LABELS = {
+    "database": "Extracted from an uploaded 10-K",
+    "sample": "Sample data, not from your filings",
+}
 
 
 class ChatRequest(BaseModel):
@@ -103,7 +108,7 @@ async def chat(request: Request, body: ChatRequest):
         context_texts = [c.get("content", "") for c in chunks if c.get("content")]
         context = "\n\n---\n\n".join(context_texts)
 
-        # Fallback to structured audited metrics if vector store has no indexed chunks
+        # Fallback to structured metrics (stored or sample) if vector store has no indexed chunks
         if not context:
             context_reason = context_reason or "no_context"
             from backend.app import fetch_metrics
@@ -124,15 +129,15 @@ async def chat(request: Request, body: ChatRequest):
             context_parts = []
             for m in matched_metrics:
                 context_parts.append(
-                    f"Audited SEC 10-K Disclosures for {m.get('company')} ({m.get('ticker', '')}) - FY{m.get('year', '2023')}:\n"
+                    f"{SOURCE_LABELS[m['source']]}: {m.get('company')} ({m.get('ticker', '')}) - FY{m.get('year', '2023')}:\n"
                     f"- Revenue: {m.get('revenue')}\n"
                     f"- Operating Income: {m.get('operating_income')}\n"
                     f"- GAAP Net Income: {m.get('net_income')}\n"
                     f"- Operating Cash Flow: {m.get('cash_flow')}\n"
                     f"- Total Assets: {m.get('total_assets')}\n"
                     f"- Total Liabilities: {m.get('total_liabilities')}\n"
-                    f"- Key Growth Drivers: {', '.join(m.get('growth_drivers', []))}\n"
-                    f"- Item 1A Risk Factors: {', '.join(m.get('risk_factors', []))}"
+                    f"- Key Growth Drivers: {', '.join(m.get('growth_drivers') or [])}\n"
+                    f"- Item 1A Risk Factors: {', '.join(m.get('risk_factors') or [])}"
                 )
             context = "\n\n---\n\n".join(context_parts)
 
@@ -180,10 +185,11 @@ Analyst Answer:"""
                 provider = "template_fallback"
                 c_name = matched.get("company")
                 yr = matched.get("year", "2023")
-                growth_list = "\n".join(f"* {d}" for d in matched.get("growth_drivers", []))
-                risk_list = "\n".join(f"* {r}" for r in matched.get("risk_factors", []))
+                growth_list = "\n".join(f"* {d}" for d in matched.get("growth_drivers") or [])
+                risk_list = "\n".join(f"* {r}" for r in matched.get("risk_factors") or [])
                 answer = (
-                    f"### Audited Financial Summary: {c_name} (FY{yr})\n\n"
+                    f"### Financial Summary: {c_name} (FY{yr})\n\n"
+                    f"_{SOURCE_LABELS[matched['source']]}._\n\n"
                     f"* **Revenue:** `{matched.get('revenue')}`\n"
                     f"* **GAAP Net Income:** `{matched.get('net_income')}`\n"
                     f"* **Operating Income:** `{matched.get('operating_income')}`\n"
