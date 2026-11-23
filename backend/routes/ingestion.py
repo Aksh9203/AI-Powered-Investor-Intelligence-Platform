@@ -172,6 +172,7 @@ async def run_aws_step(task_id: str, step: str, func, *args):
 
 
 @router.get("/tasks/{task_id}", dependencies=[Depends(verify_api_key)])
+@limiter.exempt  # the dashboard polls this every 1.5s (40/minute) when its WebSocket drops
 def get_task_status(task_id: str):
     """
     Current state of an ingestion task, as stored in the database.

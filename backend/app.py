@@ -13,6 +13,7 @@ from backend.config.settings import get_settings
 from backend.config.security import limiter, verify_api_key
 from backend.tools.ticker_tool import POPULAR_INDEX, normalize_company_name
 from slowapi import _rate_limit_exceeded_handler
+from slowapi.middleware import SlowAPIASGIMiddleware
 from slowapi.errors import RateLimitExceeded
 from backend.routes import (
     ingestion_router,
@@ -194,12 +195,16 @@ app = FastAPI(
 # Rate limiting state and handler (Tier 3)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+# Applies RATE_LIMIT_PER_MINUTE to every route without its own @limiter.limit or @limiter.exempt.
+app.add_middleware(SlowAPIASGIMiddleware)
 
 # CORS configuration (Tier 3 security)
+cors_origins = settings.get_cors_origins()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.get_cors_origins(),
-    allow_credentials=True,
+    allow_origins=cors_origins,
+    # With credentials Starlette echoes the caller's Origin instead of "*", so a wildcard never gets them.
+    allow_credentials=cors_origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -216,6 +221,7 @@ app.include_router(websocket_router, tags=["WebSockets"])
 
 
 @app.get("/", response_class=HTMLResponse)
+@limiter.exempt
 def render_dashboard(request: Request):
     """
     Renders the investor intelligence platform dashboard UI.
@@ -245,6 +251,7 @@ def get_metrics():
 
 
 @app.get("/health")
+@limiter.exempt
 def health_check():
     """
     Service health check endpoint.
