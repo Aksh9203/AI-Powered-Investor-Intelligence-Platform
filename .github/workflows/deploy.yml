@@ -6,7 +6,6 @@ on:
   pull_request:  # every base branch, so stacked PRs get CI too
 
 permissions:
-  id-token: write   # Required for AWS OIDC authentication
   contents: read
 
 jobs:
@@ -59,6 +58,9 @@ jobs:
     needs: [test, docker-build]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # AWS OIDC, only for the main-branch ECR push
+      contents: read
 
     env:
       AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
