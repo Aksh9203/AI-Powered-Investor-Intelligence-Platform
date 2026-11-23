@@ -10,10 +10,9 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import text
 
 from backend.config.settings import get_settings
-from backend.config.security import limiter, verify_api_key
+from backend.config.security import apply_default_rate_limit, limiter, verify_api_key
 from backend.tools.ticker_tool import POPULAR_INDEX, normalize_company_name
 from slowapi import _rate_limit_exceeded_handler
-from slowapi.middleware import SlowAPIASGIMiddleware
 from slowapi.errors import RateLimitExceeded
 from backend.routes import (
     ingestion_router,
@@ -189,14 +188,13 @@ app = FastAPI(
     title=settings.APP_NAME,
     description="Event-Driven Financial Document Intelligence Platform powered by AWS",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    dependencies=[Depends(apply_default_rate_limit)]
 )
 
 # Rate limiting state and handler (Tier 3)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-# Applies RATE_LIMIT_PER_MINUTE to every route without its own @limiter.limit or @limiter.exempt.
-app.add_middleware(SlowAPIASGIMiddleware)
 
 # CORS configuration (Tier 3 security)
 cors_origins = settings.get_cors_origins()

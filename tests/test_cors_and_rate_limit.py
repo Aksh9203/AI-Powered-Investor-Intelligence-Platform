@@ -56,9 +56,13 @@ metrics = [client.get("/api/metrics").status_code for _ in range(5)]
 health = [client.get("/health").status_code for _ in range(10)]
 page = [client.get("/").status_code for _ in range(10)]
 polls = [client.get("/api/tasks/no-such-task").status_code for _ in range(10)]
-print(json.dumps({"metrics": metrics, "health": health, "page": page, "polls": polls}))
+events = [client.post("/api/tasks/no-such-task/events", json={"status": "parsing", "progress": 1}).status_code
+          for _ in range(5)]
+print(json.dumps({"metrics": metrics, "health": health, "page": page, "polls": polls, "events": events}))
 """, RATE_LIMIT_PER_MINUTE="3/minute")
     assert res["metrics"] == [200, 200, 200, 429, 429]
+    # A route inside an included router, not declared on the app itself.
+    assert 429 not in res["events"][:3] and res["events"][3:] == [429, 429]
     assert set(res["health"]) == {200}
     assert set(res["page"]) == {200}
     assert 429 not in res["polls"]
