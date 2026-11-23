@@ -1,0 +1,69 @@
+"""The research agent never reports an empty or abandoned LLM run as a successful answer."""
+import pytest
+
+from backend.agents.research_agent import research_agent
+from backend.config.settings import get_settings
+from backend.llm.bedrock_client import bedrock_client
+from backend.llm.gemini_client import gemini_client
+from llm_fakes import FakeConverse, converse_response, fake_gemini, tool_use
+
+
+@pytest.fixture
+def bedrock(monkeypatch):
+    monkeypatch.setattr(get_settings(), "LLM_PROVIDER", "bedrock")
+
+    def install(fake):
+        monkeypatch.setattr(bedrock_client, "_client", fake)
+        return fake
+    return install
+
+
+@pytest.fixture
+def tool_calls(monkeypatch):
+    calls = []
+    real = research_agent.execute_tool
+
+    def spy(name, tool_input):
+        calls.append(name)
+        return real(name, tool_input)
+    monkeypatch.setattr(research_agent, "execute_tool", spy)
+    return calls
+
+
+def assert_not_empty_success(out):
+    assert not (out["success"] and out["answer"] == ""), out
+
+
+@pytest.mark.parametrize("stop", ["max_tokens", "guardrail_intervened", "content_filtered"])
+def test_bedrock_terminal_stop_reasons_end_the_loop(bedrock, fake_market_data, stop):
+    fake = bedrock(FakeConverse(converse_response(stop)))
+    out = research_agent.run("Give me a report on Apple")
+    assert fake.calls == 1, f"looped {fake.calls} times on stopReason={stop}"
+    assert_not_empty_success(out)
+
+
+@pytest.mark.parametrize("text", [None, ""])
+def test_gemini_empty_text_is_not_success(monkeypatch, text):
+    monkeypatch.setattr(gemini_client, "_client", fake_gemini(text))
+    assert_not_empty_success(research_agent.run("Give me a report on Apple"))
+
+
+def test_bedrock_running_out_of_turns_is_not_empty_success(bedrock, fake_market_data):
+    bedrock(FakeConverse(converse_response("tool_use", tool_use("lookup_company_ticker", {"company_name": "Apple"}))))
+    assert_not_empty_success(research_agent.run("Give me a report on Apple"))
+
+
+def test_bad_tool_argument_goes_back_to_the_model(bedrock, fake_market_data):
+    fake = bedrock(FakeConverse(
+        converse_response("tool_use", tool_use("fetch_sec_10k_filings", {"ticker_or_company": "AAPL", "limit_years": "five"})),
+        converse_response("end_turn", {"text": "Apple report"})))
+    out = research_agent.run("Give me a report on Apple")
+    assert fake.calls == 2 and out.get("mode") != "deterministic_fallback", (fake.calls, out.get("mode"))
+    assert out["answer"] == "Apple report"
+
+
+def test_fallback_reuses_tool_results_from_the_failed_llm_run(bedrock, fake_market_data, tool_calls):
+    bedrock(FakeConverse(converse_response("tool_use", tool_use("lookup_company_ticker", {"company_name": "Apple"})),
+                         RuntimeError("ThrottlingException")))
+    research_agent.run("Give me a report on Apple")
+    assert tool_calls.count("lookup_company_ticker") == 1, tool_calls
