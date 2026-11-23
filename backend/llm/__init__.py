@@ -5,11 +5,10 @@ from backend.config.settings import get_settings
 
 def get_llm_client():
     """
-    Returns the active LLM client based on LLM_PROVIDER setting.
-    Defaults to Gemini ('gemini') or falls back to Bedrock ('bedrock').
+    Returns the active LLM client based on LLM_PROVIDER setting ('gemini' or 'bedrock').
     """
     settings = get_settings()
-    if settings.LLM_PROVIDER.lower() == "gemini":
+    if settings.LLM_PROVIDER == "gemini":
         return gemini_client
     return bedrock_client
 

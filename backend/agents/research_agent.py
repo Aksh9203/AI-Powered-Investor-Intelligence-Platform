@@ -159,7 +159,7 @@ When asked about a public company:
         - Amazon Bedrock (Claude 3 Haiku with Tool Calling)
         - Deterministic fallback if offline or credentials are unset
         """
-        if settings.LLM_PROVIDER.lower() == "gemini":
+        if settings.LLM_PROVIDER == "gemini":
             return self._run_gemini_agent(user_prompt)
 
         return self._run_bedrock_agent(user_prompt)
