@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from backend.ingestion.s3_upload import s3_uploader
 from backend.ingestion.step_functions_trigger import step_functions_trigger
-from backend.ingestion.document_parser import document_parser
+from backend.ingestion.document_parser import document_parser, resolve_company_and_year
 from backend.rag.chunker import chunker
 from backend.rag.kpi_extractor import kpi_extractor
 from backend.vectorstore.pgvector_store import vector_store
@@ -44,38 +44,38 @@ async def process_document_pipeline(
 
         # 1. Parse PDF
         full_text, meta = document_parser.parse_pdf_bytes(file_bytes, filename)
-        company = meta.get("company", "Unknown Corp")
-        year = meta.get("year", "2024")
-
-        await ws_manager.broadcast_status(
-            task_id=task_id,
-            status="chunking_embedding",
-            progress=55,
-            message=f"Generating Titan embeddings & indexing in pgvector for {company} ({year})..."
-        )
-
-        # 2. Chunk text and save to pgvector
-        chunks = chunker.chunk_text(
-            text=full_text,
-            company=company,
-            year=year,
-            document_id=s3_info.get("document_id", task_id)
-        )
-        vector_store.add_chunks(chunks, document_name=filename)
 
         await ws_manager.broadcast_status(
             task_id=task_id,
             status="extracting_kpis",
-            progress=80,
-            message="Extracting structured KPIs via Claude 3 Haiku..."
+            progress=55,
+            message="Extracting structured KPIs..."
         )
 
-        # 3. Extract KPIs via Claude 3 Haiku
+        # 2. Extract KPIs first: the LLM's company and year label the chunks and the metrics row
         kpis = kpi_extractor.extract_kpis(
             document_text=full_text,
-            company_hint=company,
-            year_hint=year
+            company_hint=meta["company"],
+            year_hint=meta["year"]
         )
+        company, year = resolve_company_and_year(kpis.get("company"), kpis.get("year"), meta)
+        kpis = dict(kpis, company=company, year=str(year))
+
+        await ws_manager.broadcast_status(
+            task_id=task_id,
+            status="chunking_embedding",
+            progress=80,
+            message=f"Generating embeddings & indexing in pgvector for {company} ({year})..."
+        )
+
+        # 3. Chunk text and save to pgvector
+        chunks = chunker.chunk_text(
+            text=full_text,
+            company=company,
+            year=str(year),
+            document_id=s3_info.get("document_id", task_id)
+        )
+        vector_store.add_chunks(chunks, document_name=filename)
 
         await ws_manager.broadcast_status(
             task_id=task_id,
@@ -85,12 +85,9 @@ async def process_document_pipeline(
         )
 
         # 4. Save structured metrics using user's database module
-        import re
         from backend.database.save_metrics import save_metrics
-        detected_yr = str(kpis.get("year") or year)
-        int_year = int(re.sub(r'\D', '', detected_yr) or "2024")
-        save_metrics(company=company, year=int_year, metrics=kpis)
-        logger.info(f"Successfully saved metrics for {company} ({int_year})")
+        save_metrics(company=company, year=year, metrics=kpis)
+        logger.info(f"Successfully saved metrics for {company} ({year})")
 
         await ws_manager.broadcast_status(
             task_id=task_id,
