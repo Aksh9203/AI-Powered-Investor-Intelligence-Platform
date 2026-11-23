@@ -12,6 +12,16 @@ TaskStatus = Literal[
 ]
 STATUSES = get_args(TaskStatus)
 TERMINAL_STATUSES = frozenset({"completed", "failed"})
+TaskMode = Literal["local", "aws"]
+
+
+class TaskNotFound(LookupError):
+    pass
+
+
+class TaskAlreadyFinished(Exception):
+    """The task reached a terminal status; its state is final."""
+
 
 CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS ingestion_tasks (
@@ -45,7 +55,7 @@ def _get_engine():
     return _engine
 
 
-def create_task(task_id: str, filename: str, mode: str = "local") -> None:
+def create_task(task_id: str, filename: str, mode: TaskMode = "local") -> None:
     with _get_engine().begin() as conn:
         conn.execute(
             text("INSERT INTO ingestion_tasks (task_id, filename, status, progress, mode) "
@@ -61,16 +71,30 @@ def update_task(
     message: Optional[str],
     data: Optional[Dict[str, Any]] = None
 ) -> None:
-    """Replaces the task's status snapshot."""
+    """
+    Replaces the task's status snapshot. Raises TaskNotFound for an unknown task and
+    TaskAlreadyFinished once the task is terminal, so a finished task never changes.
+    """
     if status not in STATUSES:
         raise ValueError(f"Unknown task status: {status!r}")
     with _get_engine().begin() as conn:
-        conn.execute(
+        updated = conn.execute(
             text("UPDATE ingestion_tasks SET status = :status, progress = :progress, message = :message, "
-                 "data = CAST(:data AS JSONB), updated_at = now() WHERE task_id = :task_id"),
+                 "data = CAST(:data AS JSONB), updated_at = now() "
+                 "WHERE task_id = :task_id AND status <> ALL(:terminal)"),
             {"task_id": task_id, "status": status, "progress": progress, "message": message,
-             "data": None if data is None else json.dumps(data)}
-        )
+             "data": None if data is None else json.dumps(data), "terminal": list(TERMINAL_STATUSES)}
+        ).rowcount
+        if not updated:
+            exists = conn.execute(text("SELECT 1 FROM ingestion_tasks WHERE task_id = :task_id"),
+                                  {"task_id": task_id}).first()
+            raise TaskAlreadyFinished(task_id) if exists else TaskNotFound(task_id)
+
+
+def set_execution_arn(task_id: str, execution_arn: str) -> None:
+    with _get_engine().begin() as conn:
+        conn.execute(text("UPDATE ingestion_tasks SET execution_arn = :arn WHERE task_id = :task_id"),
+                     {"task_id": task_id, "arn": execution_arn})
 
 
 def get_task(task_id: str) -> Optional[Dict[str, Any]]:

@@ -190,9 +190,17 @@ class FakeTaskStore:
                               "updated_at": datetime.now(timezone.utc).isoformat()}
 
     def update_task(self, task_id, status, progress, message, data=None):
+        import backend.database.tasks as tasks
+        if task_id not in self.rows:
+            raise tasks.TaskNotFound(task_id)
+        if self.rows[task_id]["status"] in tasks.TERMINAL_STATUSES:
+            raise tasks.TaskAlreadyFinished(task_id)
         self.rows[task_id].update(status=status, progress=progress, message=message, data=data,
                                   updated_at=datetime.now(timezone.utc).isoformat())
         self.history.append((status, message))
+
+    def set_execution_arn(self, task_id, execution_arn):
+        self.rows[task_id]["execution_arn"] = execution_arn
 
     def get_task(self, task_id):
         row = self.rows.get(task_id)
@@ -202,7 +210,7 @@ class FakeTaskStore:
 def install_task_store(monkeypatch):
     import backend.database.tasks as tasks
     store = FakeTaskStore()
-    for name in ("create_task", "update_task", "get_task"):
+    for name in ("create_task", "update_task", "set_execution_arn", "get_task"):
         monkeypatch.setattr(tasks, name, getattr(store, name))
     return store
 
