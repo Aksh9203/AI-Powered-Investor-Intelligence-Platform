@@ -149,7 +149,10 @@ When asked about a public company:
             try:
                 from backend.database.metrics import get_metrics
                 all_metrics = get_metrics()
-                matching = [m for m in all_metrics if company.lower() in str(m.get("company", "")).lower()]
+                target = ticker_tool.resolve(company)
+                resolved_by_name = {name: ticker_tool.resolve(name) for name in {str(m.get("company") or "") for m in all_metrics}}
+                matching = [m for m in all_metrics
+                            if ticker_tool.same_company(target, resolved_by_name[str(m.get("company") or "")])]
                 return {"success": True, "metrics": matching}
             except Exception as exc:
                 return {"success": False, "error": str(exc), "metrics": []}
@@ -429,33 +432,35 @@ When asked about a public company:
         # Single company detection
         company_query = detected_entities[0] if detected_entities else None
 
-        if not company_query:
-            words = user_prompt.split()
-            company_query = words[-1] if words else "Apple"
-
         # 1. Resolve ticker
-        ticker_res = self._call_tool("lookup_company_ticker", {"company_name": company_query}, calls)
+        ticker_res = self._call_tool("lookup_company_ticker", {"company_name": company_query}, calls) if company_query else {}
+        if not ticker_res.get("success"):
+            return {
+                "success": False,
+                "answer": "Could not identify a public company in this request. Name the company or its ticker and try again.",
+                "tools_used": calls,
+                "turns": 1,
+                "mode": "deterministic_fallback",
+                "degraded_reason": reason
+            }
 
-        market_res = {"success": False}
-        filings_res = {"filings": []}
-        if ticker_res.get("success"):
-            # 2. Fetch live market stats from Yahoo Finance
-            market_res = self._call_tool("fetch_live_market_data", {"ticker": ticker_res["ticker"]}, calls)
+        # 2. Fetch live market stats from Yahoo Finance
+        market_res = self._call_tool("fetch_live_market_data", {"ticker": ticker_res["ticker"]}, calls)
 
-            # 3. Fetch SEC 10-Ks
-            filings_res = self._call_tool("fetch_sec_10k_filings", {"ticker_or_company": ticker_res["ticker"], "limit_years": 5}, calls)
+        # 3. Fetch SEC 10-Ks
+        filings_res = self._call_tool("fetch_sec_10k_filings", {"ticker_or_company": ticker_res["ticker"], "limit_years": 5}, calls)
 
         # 4. Query local metrics
         metrics_res = self._call_tool("query_processed_metrics", {"company": company_query}, calls)
 
         # Format synthetic answer
-        company_name = ticker_res.get("company", company_query.title())
-        ticker = ticker_res.get("ticker", "UNKNOWN")
+        company_name = ticker_res["company"]
+        ticker = ticker_res["ticker"]
         filings = filings_res.get("filings", [])
 
         lines = [
             f"### Executive Intelligence Report: {company_name} ({ticker})",
-            f"**SEC Central Index Key (CIK):** `{ticker_res.get('cik', 'N/A')}`",
+            f"**SEC Central Index Key (CIK):** `{ticker_res['cik']}`",
             ""
         ]
 
