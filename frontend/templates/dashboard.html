@@ -2012,6 +2012,28 @@
         let currentTrajectoryMetric = 'revenue';
         let isAutonomousMode = true;
 
+        // The owner's API key: ?api_key= in the page URL (then remembered), else localStorage 'api_key'.
+        const API_KEY = (() => {
+            const fromUrl = new URLSearchParams(location.search).get('api_key');
+            try {
+                if (fromUrl) localStorage.setItem('api_key', fromUrl);
+                return fromUrl || localStorage.getItem('api_key') || '';
+            } catch (e) {
+                return fromUrl || '';
+            }
+        })();
+
+        function authHeaders(headers = {}) {
+            return API_KEY ? { ...headers, 'X-API-Key': API_KEY } : headers;
+        }
+
+        // The backend's reason for a failed request: FastAPI sends {"detail"}, the rate limiter {"error"}.
+        function describeHttpError(res, body) {
+            const reason = body && (body.detail || body.error);
+            const text = typeof reason === 'string' ? reason : reason ? JSON.stringify(reason) : res.statusText || 'request failed';
+            return `HTTP ${res.status}: ${text}`;
+        }
+
         // ---------------------------------------------------------------------
         // 1. Ticker Switching
         // ---------------------------------------------------------------------
@@ -3412,6 +3434,8 @@
         // 8. Document Upload Modal Logic
         // ---------------------------------------------------------------------
         let selectedUploadFile = null;
+        let uploadInFlight = false;
+        const TASK_POLL_MS = 1500;
 
         function openUploadModal() {
             document.getElementById('uploadModal').classList.remove('hidden');
@@ -3421,10 +3445,11 @@
         function closeUploadModal() {
             document.getElementById('uploadModal').classList.add('hidden');
             document.getElementById('uploadModal').classList.remove('flex');
-            // reset file info
             selectedUploadFile = null;
+            // Without this, picking the same file again fires no change event.
+            document.getElementById('modalFileInput').value = '';
             document.getElementById('fileInfoArea').classList.add('hidden');
-            document.getElementById('ingestProgressContainer').classList.add('hidden');
+            if (!uploadInFlight) document.getElementById('ingestProgressContainer').classList.add('hidden');
             document.getElementById('btnSubmitIngest').disabled = true;
         }
 
@@ -3435,61 +3460,96 @@
             document.getElementById('selectedFileName').innerText = file.name;
             document.getElementById('selectedFileSize').innerText = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
             document.getElementById('fileInfoArea').classList.remove('hidden');
-            document.getElementById('btnSubmitIngest').disabled = false;
+            document.getElementById('btnSubmitIngest').disabled = uploadInFlight;
+        }
+
+        function showIngestState(status, progress, message) {
+            const label = document.getElementById('ingestStatusLabel');
+            label.textContent = message;
+            label.className = status === 'failed' ? 'text-rose-400' : status === 'completed' ? 'text-emerald-400' : 'text-[#00e5ff]';
+            document.getElementById('ingestPercent').textContent = status === 'failed' ? 'failed' : `${progress}%`;
+            document.getElementById('ingestProgressBar').style.width = `${progress}%`;
+        }
+
+        function finishUpload(fileName, status, progress, message) {
+            uploadInFlight = false;
+            document.getElementById('ingestProgressContainer').classList.remove('hidden');
+            showIngestState(status, progress, message);
+            document.getElementById('btnSubmitIngest').disabled = !selectedUploadFile;
+            addExecutionTrace(`[Upload] ${fileName}: ${message}`);
+            // The modal was closed mid-upload, so the outcome would otherwise go unseen.
+            if (document.getElementById('uploadModal').classList.contains('hidden')) alert(`${fileName}: ${message}`);
+        }
+
+        function describeFinishedTask(task) {
+            if (task.status === 'failed') return task.message || 'Ingestion failed';
+            const d = task.data || {};
+            return `Completed: ${d.company || 'company unknown'} FY${d.year || '?'} indexed. ${task.message || ''}`.trim();
         }
 
         async function uploadSelectedFile() {
-            if (!selectedUploadFile) return;
-
-            const progressContainer = document.getElementById('ingestProgressContainer');
-            const progressBar = document.getElementById('ingestProgressBar');
-            const percentLabel = document.getElementById('ingestPercent');
-            const statusLabel = document.getElementById('ingestStatusLabel');
-            const submitBtn = document.getElementById('btnSubmitIngest');
-
-            progressContainer.classList.remove('hidden');
-            submitBtn.disabled = true;
-
-            // Simulation of multi-step ingestion with real backend trigger
-            progressBar.style.width = '30%';
-            percentLabel.innerText = '30%';
-            statusLabel.innerText = 'Staging file into S3 raw bucket...';
+            const file = selectedUploadFile;
+            if (!file || uploadInFlight) return;
+            uploadInFlight = true;
+            document.getElementById('btnSubmitIngest').disabled = true;
+            document.getElementById('ingestProgressContainer').classList.remove('hidden');
+            showIngestState('queued', 0, `Uploading ${file.name}...`);
 
             const formData = new FormData();
-            formData.append('file', selectedUploadFile);
-
+            formData.append('file', file);
+            let res, body;
             try {
-                const response = await fetch('/api/ingest', {
-                    method: 'POST',
-                    body: formData
-                });
-
-                progressBar.style.width = '70%';
-                percentLabel.innerText = '70%';
-                statusLabel.innerText = 'PyMuPDF parsing & Titan embedding generation...';
-
-                await new Promise(r => setTimeout(r, 800));
-
-                progressBar.style.width = '100%';
-                percentLabel.innerText = '100%';
-                statusLabel.innerText = 'Indexed into PostgreSQL pgvector!';
-
-                addExecutionTrace(`[S3 Upload] Ingested ${selectedUploadFile.name} (${(selectedUploadFile.size / 1024).toFixed(0)}KB)`);
-                addExecutionTrace(`[PyMuPDF Chunker] Staged chunks into pgvector`);
-
-                setTimeout(() => {
-                    alert(`Document "${selectedUploadFile.name}" successfully parsed and indexed!`);
-                    closeUploadModal();
-                }, 600);
-
+                res = await fetch('/api/upload', { method: 'POST', headers: authHeaders(), body: formData });
+                body = await res.json().catch(() => ({}));
             } catch (err) {
-                // Fallback simulation
-                progressBar.style.width = '100%';
-                statusLabel.innerText = 'Ingested into local document store!';
-                setTimeout(() => {
-                    closeUploadModal();
-                }, 500);
+                return finishUpload(file.name, 'failed', 0, `Upload failed: ${err.message}`);
             }
+            if (!res.ok) return finishUpload(file.name, 'failed', 0, `Upload failed (${describeHttpError(res, body)})`);
+            watchTask(body, file.name);
+        }
+
+        // Follows the task over its WebSocket; if the socket closes before a terminal state, polls GET /api/tasks/{id}.
+        function watchTask(upload, fileName) {
+            let finished = false;
+            const show = task => {
+                if (finished) return;
+                if (task.status === 'completed' || task.status === 'failed') {
+                    finished = true;
+                    finishUpload(fileName, task.status, task.progress, describeFinishedTask(task));
+                } else {
+                    showIngestState(task.status, task.progress, task.message || task.status);
+                }
+            };
+            const poll = async () => {
+                try {
+                    const res = await fetch(`/api/tasks/${encodeURIComponent(upload.task_id)}`, { headers: authHeaders() });
+                    const body = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        finished = true;
+                        return finishUpload(fileName, 'failed', 0, `Lost track of the upload (${describeHttpError(res, body)})`);
+                    }
+                    show(body);
+                } catch (err) {
+                    // Network blip: try again on the next tick.
+                }
+                if (!finished) setTimeout(poll, TASK_POLL_MS);
+            };
+
+            const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+            const query = API_KEY ? `?api_key=${encodeURIComponent(API_KEY)}` : '';
+            const socket = new WebSocket(`${scheme}://${location.host}${upload.websocket_url}${query}`);
+            socket.onmessage = event => {
+                const task = JSON.parse(event.data);
+                if (task.error) {
+                    finished = true;
+                    finishUpload(fileName, 'failed', 0, `Upload failed: ${task.error}`);
+                } else {
+                    show(task);
+                }
+            };
+            socket.onclose = () => {
+                if (!finished) setTimeout(poll, 0);
+            };
         }
 
         // Initialize default view on load
