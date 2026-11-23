@@ -1,5 +1,6 @@
 import logging
-from typing import Optional
+import re
+from typing import Literal, Optional
 from fastapi import APIRouter, HTTPException, Request, Depends
 from pydantic import BaseModel
 
@@ -13,12 +14,31 @@ logger = logging.getLogger("backend.routes.chat")
 router = APIRouter()
 
 
+def _whole_words(phrases):
+    return re.compile(r"\b(?:" + "|".join(re.escape(p) for p in phrases) + r")\b")
+
+
+# Auto mode: public investigation, filings, or comparisons go to the agent. Whole words only, so "sector" is not "sec".
+AGENT_TRIGGERS = _whole_words([
+    "report on", "give me a report", "fetch", "download",
+    "sec", "edgar", "filing", "filings", "cik", "investigate",
+    "10-k", "10k",
+    "compare", "comparison", "better", "versus", "vs", "benchmark",
+    "peers", "difference", "ranking", "which company", "which companies"
+])
+COMPANY_MENTIONS = _whole_words([
+    "google", "alphabet", "googl", "apple", "aapl", "tesla", "tsla",
+    "microsoft", "msft", "amazon", "amzn", "nvidia", "nvda", "meta"
+])
+
+
 class ChatRequest(BaseModel):
     question: Optional[str] = None
     query: Optional[str] = None
     message: Optional[str] = None
     company: Optional[str] = None
     year: Optional[int] = None
+    mode: Literal["auto", "agent", "rag"] = "auto"
 
     def get_prompt(self) -> str:
         return (self.message or self.question or self.query or "").strip()
@@ -40,27 +60,10 @@ async def chat(request: Request, body: ChatRequest):
             raise HTTPException(status_code=400, detail="Query or question is required.")
 
         q_lower = user_query.lower()
-        agent_triggers = [
-            "report on", "give me a report", "fetch", "download", 
-            "sec", "edgar", "filing", "filings", "cik", "investigate",
-            "10-k", "10k"
-        ]
-
-        # Detect comparison terms or multi-company queries
-        comparison_triggers = [
-            "compare", "comparison", "better", "versus", "vs", "benchmark", 
-            "peers", "difference", "ranking", "which company", "which companies"
-        ]
-        is_comparison = any(t in q_lower for t in comparison_triggers)
-
-        mentioned_tickers = [
-            c for c in ["google", "alphabet", "googl", "apple", "aapl", "tesla", "tsla", 
-                        "microsoft", "msft", "amazon", "amzn", "nvidia", "nvda", "meta"]
-            if c in q_lower
-        ]
+        wants_agent = bool(AGENT_TRIGGERS.search(q_lower)) or len(set(COMPANY_MENTIONS.findall(q_lower))) >= 2
 
         # 1. Route to Autonomous Research Agent for public investigation, filings, or multi-company comparisons
-        if (any(trigger in q_lower for trigger in agent_triggers) or is_comparison or len(mentioned_tickers) >= 2):
+        if body.mode == "agent" or (body.mode == "auto" and wants_agent):
             logger.info("Routing query to Autonomous Research Agent (Agentic / Multi-Entity Mode)...")
             agent_result = research_agent.run(user_query)
             ans = agent_result.get("answer", "Agent finished analysis.")
