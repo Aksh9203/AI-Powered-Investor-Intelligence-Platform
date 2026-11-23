@@ -1,5 +1,8 @@
 # AI-Powered Investor Intelligence Platform
 
+[![CI](https://github.com/Aksh9203/AI-Powered-Investor-Intelligence-Platform/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/Aksh9203/AI-Powered-Investor-Intelligence-Platform/actions/workflows/deploy.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 <!-- <img width="1906" height="945" alt="RAGproject" src="https://github.com/user-attachments/assets/5024af81-e07e-47ed-a4ab-a40c439522f2" /> -->
 
 An enterprise-grade, event-driven financial document intelligence and autonomous research platform. Built with a cost-optimized, hybrid AI foundation supporting both **Google Gemini 2.5 Flash** (zero-cost default with 1M token context) and **Amazon Bedrock (Claude 3 Haiku / Titan)**, the platform transforms complex 10-K annual reports, 10-Q quarterly filings, proprietary corporate documents, and real-time market data into structured investment insights, financial visualizations, and a grounded conversational AI interface.
@@ -238,15 +241,15 @@ Automated continuous integration and deployment pipeline defined in [`.github/wo
 
 ```
 GitHub Push / PR to main
-          â†“
+          ↓
 Run Automated Tests (pytest tests/)
   - Unit tests for Ticker & SEC Tools
   - Yahoo Finance live market data tests
   - API Integration & Security header tests
-          â†“
+          ↓
 Build Docker Image Verification
   - Builds non-root container with multi-stage dependencies
-          â†“
+          ↓
 AWS ECR Push & Deployment Trigger
   - Authenticates via GitHub OIDC or AWS Secrets
   - Pushes hardened image to Amazon ECR (non-blocking if credentials omitted)
@@ -272,67 +275,68 @@ AWS ECR Push & Deployment Trigger
 
 ```
 .
-â”œâ”€â”€ .dockerignore                  # Docker build exclusion rules
-â”œâ”€â”€ .env.example                   # Environment configuration template
-â”œâ”€â”€ .gitignore                     # Git tracking exclusions
-â”œâ”€â”€ CICD_Deployment_Guide.md       # Production CI/CD & GitHub Actions documentation
-â”œâ”€â”€ deployment-Document.md         # AWS infrastructure provisioning specifications
-â”œâ”€â”€ dockerfile                     # Hardened non-root production container definition
-â”œâ”€â”€ instructions.md                # System engineering directives & specifications
-â”œâ”€â”€ project_journey.md             # Architecture decisions and migration logs
-â”œâ”€â”€ README.md                      # High-level architecture and platform guide
-â”œâ”€â”€ requirements.txt               # Locked Python dependencies
-â”œâ”€â”€ .github/                       # CI/CD Workflows
-â”‚   â””â”€â”€ workflows/
-â”‚       â””â”€â”€ deploy.yml             # Automated testing, container build & ECR deployment
-â”œâ”€â”€ backend/                       # Python application core
-â”‚   â”œâ”€â”€ agents/                    # Autonomous LLM research agents
-â”‚   â”‚   â”œâ”€â”€ __init__.py
-â”‚   â”‚   â””â”€â”€ research_agent.py      # Gemini & Bedrock 4-tool calling loop
-â”‚   â”œâ”€â”€ config/                    # System configuration & environment settings
-â”‚   â”‚   â”œâ”€â”€ __init__.py
-â”‚   â”‚   â”œâ”€â”€ logging.py             # Centralized structured logging & Sentry setup
-â”‚   â”‚   â””â”€â”€ settings.py            # Pydantic BaseSettings management
-â”‚   â”œâ”€â”€ database/                  # PostgreSQL & pgvector data layer
-â”‚   â”‚   â”œâ”€â”€ __init__.py
-â”‚   â”‚   â”œâ”€â”€ create_table.py        # Table initialization & pgvector extension setup
-â”‚   â”‚   â”œâ”€â”€ metrics.py             # Structured financial metrics query service
-â”‚   â”‚   â”œâ”€â”€ postgres_sql.py        # SQLAlchemy engine & session factory
-â”‚   â”‚   â””â”€â”€ save_metrics.py        # KPI persistence & metric parsing
-â”‚   â”œâ”€â”€ ingestion/                 # Document intake & cloud triggers
-â”‚   â”‚   â”œâ”€â”€ __init__.py
-â”‚   â”‚   â”œâ”€â”€ document_parser.py     # PDF text & structure extraction
-â”‚   â”‚   â”œâ”€â”€ s3_upload.py           # S3 raw document staging
-â”‚   â”‚   â””â”€â”€ step_functions_trigger.py # Step Functions execution trigger
-â”‚   â”œâ”€â”€ llm/                       # Cloud LLM client adapters
-â”‚   â”‚   â”œâ”€â”€ __init__.py
-â”‚   â”‚   â”œâ”€â”€ bedrock_client.py      # Bedrock Converse & Titan Embedding client
-â”‚   â”‚   â”œâ”€â”€ client_factory.py      # Dynamic LLM provider factory (Gemini / Bedrock)
-â”‚   â”‚   â””â”€â”€ gemini_client.py       # Google Gemini 2.5 Flash & text-embedding-004 client
-â”‚   â”œâ”€â”€ rag/                       # Document intelligence & NLP processing
-â”‚   â”‚   â”œâ”€â”€ __init__.py
-â”‚   â”‚   â”œâ”€â”€ chunker.py             # Structure-aware financial document chunking
-â”‚   â”‚   â””â”€â”€ kpi_extractor.py       # LLM-driven financial statement extraction
-â”‚   â”œâ”€â”€ routes/                    # FastAPI API endpoints
-â”‚   â”‚   â”œâ”€â”€ __init__.py
-â”‚   â”‚   â”œâ”€â”€ chat.py                # Dual-mode RAG and agent research routing
-â”‚   â”‚   â”œâ”€â”€ ingestion.py           # Document upload & ingestion trigger endpoints
-â”‚   â”‚   â””â”€â”€ websocket.py           # Real-time WebSocket connection manager
-â”‚   â”œâ”€â”€ tools/                     # Agent execution tools
-â”‚   â”‚   â”œâ”€â”€ __init__.py
-â”‚   â”‚   â”œâ”€â”€ sec_edgar_tool.py      # SEC EDGAR submissions API integration
-â”‚   â”‚   â”œâ”€â”€ ticker_tool.py         # SEC CIK & ticker symbol resolver
-â”‚   â”‚   â””â”€â”€ yahoo_finance_tool.py  # Live stock quotes, P/E & analyst consensus tool
-â”‚   â”œâ”€â”€ vectorstore/               # High-dimensional similarity search
-â”‚   â”‚   â”œâ”€â”€ __init__.py
-â”‚   â”‚   â””â”€â”€ pgvector_store.py      # pgvector similarity search & chunk indexing
-â”‚   â””â”€â”€ app.py                     # FastAPI application factory & dashboard mounting
-â”œâ”€â”€ frontend/                      # Presentation layer
-â”‚   â”œâ”€â”€ static/                    # CSS stylesheets, JavaScript modules, and assets
-â”‚   â””â”€â”€ templates/                 # Jinja2 dashboard templates
-â””â”€â”€ tests/                         # Automated test suite
-    â”œâ”€â”€ test_agent_and_tools.py    # Unit tests for ticker, SEC, Yahoo Finance & agent
-    â””â”€â”€ test_api.py                # Integration tests for REST endpoints, auth & rate limits
+├── .dockerignore                  # Docker build exclusion rules
+├── .env.example                   # Environment configuration template
+├── .gitignore                     # Git tracking exclusions
+├── CICD_Deployment_Guide.md       # Production CI/CD & GitHub Actions documentation
+├── deployment-Document.md         # AWS infrastructure provisioning specifications
+├── LICENSE                        # MIT licence
+├── dockerfile                     # Hardened non-root production container definition
+├── instructions.md                # System engineering directives & specifications
+├── project_journey.md             # Architecture decisions and migration logs
+├── README.md                      # High-level architecture and platform guide
+├── requirements.txt               # Locked Python dependencies
+├── .github/                       # CI/CD Workflows
+│   └── workflows/
+│       └── deploy.yml             # Automated testing, container build & ECR deployment
+├── backend/                       # Python application core
+│   ├── agents/                    # Autonomous LLM research agents
+│   │   ├── __init__.py
+│   │   └── research_agent.py      # Gemini & Bedrock 4-tool calling loop
+│   ├── config/                    # System configuration & environment settings
+│   │   ├── __init__.py
+│   │   ├── logging.py             # Centralized structured logging & Sentry setup
+│   │   └── settings.py            # Pydantic BaseSettings management
+│   ├── database/                  # PostgreSQL & pgvector data layer
+│   │   ├── __init__.py
+│   │   ├── create_table.py        # Table initialization & pgvector extension setup
+│   │   ├── metrics.py             # Structured financial metrics query service
+│   │   ├── postgres_sql.py        # SQLAlchemy engine & session factory
+│   │   └── save_metrics.py        # KPI persistence & metric parsing
+│   ├── ingestion/                 # Document intake & cloud triggers
+│   │   ├── __init__.py
+│   │   ├── document_parser.py     # PDF text & structure extraction
+│   │   ├── s3_upload.py           # S3 raw document staging
+│   │   └── step_functions_trigger.py # Step Functions execution trigger
+│   ├── llm/                       # Cloud LLM client adapters
+│   │   ├── __init__.py
+│   │   ├── bedrock_client.py      # Bedrock Converse & Titan Embedding client
+│   │   ├── client_factory.py      # Dynamic LLM provider factory (Gemini / Bedrock)
+│   │   └── gemini_client.py       # Google Gemini 2.5 Flash & text-embedding-004 client
+│   ├── rag/                       # Document intelligence & NLP processing
+│   │   ├── __init__.py
+│   │   ├── chunker.py             # Structure-aware financial document chunking
+│   │   └── kpi_extractor.py       # LLM-driven financial statement extraction
+│   ├── routes/                    # FastAPI API endpoints
+│   │   ├── __init__.py
+│   │   ├── chat.py                # Dual-mode RAG and agent research routing
+│   │   ├── ingestion.py           # Document upload & ingestion trigger endpoints
+│   │   └── websocket.py           # Real-time WebSocket connection manager
+│   ├── tools/                     # Agent execution tools
+│   │   ├── __init__.py
+│   │   ├── sec_edgar_tool.py      # SEC EDGAR submissions API integration
+│   │   ├── ticker_tool.py         # SEC CIK & ticker symbol resolver
+│   │   └── yahoo_finance_tool.py  # Live stock quotes, P/E & analyst consensus tool
+│   ├── vectorstore/               # High-dimensional similarity search
+│   │   ├── __init__.py
+│   │   └── pgvector_store.py      # pgvector similarity search & chunk indexing
+│   └── app.py                     # FastAPI application factory & dashboard mounting
+├── frontend/                      # Presentation layer
+│   ├── static/                    # CSS stylesheets, JavaScript modules, and assets
+│   └── templates/                 # Jinja2 dashboard templates
+└── tests/                         # Automated test suite
+    ├── test_agent_and_tools.py    # Unit tests for ticker, SEC, Yahoo Finance & agent
+    └── test_api.py                # Integration tests for REST endpoints, auth & rate limits
 ```
 
 ---
