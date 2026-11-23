@@ -1,7 +1,7 @@
 // Runs the dashboard's real inline <script> against a small DOM, fetch and WebSocket stub. No npm packages.
 // Usage: node dashboard_harness.js spec.json -> one JSON line {errors, result}.
 // spec: {scripts: [str], seed: {id: text}, search: str, localStorage: {k: v}, prompts: [str],
-//        scenario: "async JS body; __h is the harness API"}
+//        marked: path to marked.umd.js or null, scenario: "async JS body; __h is the harness API"}
 const fs = require('fs');
 const vm = require('vm');
 
@@ -97,6 +97,10 @@ ctx.window = ctx;
 ctx.addEventListener = (t, fn) => (windowListeners[t] = windowListeners[t] || []).push(fn);
 ctx.location = { search: spec.search || '', host: 'testserver', protocol: 'http:', reload() {} };
 
+if (spec.marked) {
+  try { vm.runInContext(fs.readFileSync(spec.marked, 'utf8'), ctx, { filename: 'marked.umd.js' }); }
+  catch (e) { errors.push(`marked: ${e.name}: ${e.message}`); }
+}
 (spec.scripts || []).forEach((src, i) => {
   try { vm.runInContext(src, ctx, { filename: `page-script-${i}.js` }); } catch (e) { errors.push(`script ${i}: ${e.name}: ${e.message}`); }
 });
