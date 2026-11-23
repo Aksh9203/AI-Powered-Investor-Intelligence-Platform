@@ -1,3 +1,4 @@
+import logging
 import sys
 from pathlib import Path
 
@@ -9,14 +10,13 @@ if __package__ in (None, ""):
 
 from backend.database.postgres_sql import get_engine, create_database
 
-def create_tables() -> None:
-    engine = get_engine()
+logger = logging.getLogger("backend.database")
 
+SCHEMA = [
     # Enable pgvector extension on the RDS instance
-    enable_pgvector_query = "CREATE EXTENSION IF NOT EXISTS vector;"
-
+    "CREATE EXTENSION IF NOT EXISTS vector;",
     # Table for unstructured vector embeddings
-    create_embeddings_query = """
+    """
     CREATE TABLE IF NOT EXISTS document_embeddings (
         id SERIAL PRIMARY KEY,
         document_name VARCHAR(255),
@@ -25,10 +25,9 @@ def create_tables() -> None:
         embedding vector(1536),
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
-    """
-
+    """,
     # Normalized Table for structured financial metrics
-    create_metrics_query = """
+    """
     CREATE TABLE IF NOT EXISTS financial_metrics (
         id SERIAL PRIMARY KEY,
         company VARCHAR(100),
@@ -43,12 +42,29 @@ def create_tables() -> None:
         growth_drivers JSONB,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
-    """
+    """,
+]
 
-    with engine.begin() as connection:
-        connection.execute(text(enable_pgvector_query))
-        connection.execute(text(create_embeddings_query))
-        connection.execute(text(create_metrics_query))
+
+def create_schema_on_first_connect(dbapi_connection, connection_record) -> None:
+    """Engine first_connect listener: runs once per engine, on its first successful connection."""
+    cursor = dbapi_connection.cursor()
+    try:
+        for statement in SCHEMA:
+            cursor.execute(statement)
+        dbapi_connection.commit()
+    except Exception as exc:
+        # Never fail the caller's connection over schema setup, e.g. when pgvector isn't installed.
+        dbapi_connection.rollback()
+        logger.warning(f"Could not auto-create tables: {exc}")
+    finally:
+        cursor.close()
+
+
+def create_tables() -> None:
+    with get_engine().begin() as connection:
+        for statement in SCHEMA:
+            connection.execute(text(statement))
 
     print("PostgreSQL tables and pgvector extension created successfully.")
 

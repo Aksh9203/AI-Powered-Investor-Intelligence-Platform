@@ -1,7 +1,7 @@
 from functools import cache
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, make_url, text
+from sqlalchemy import create_engine, event, make_url, text
 from sqlalchemy.engine import URL
 
 from backend.config.settings import get_settings
@@ -18,8 +18,12 @@ def _database_url() -> URL:
 
 @cache
 def get_engine():
-    """The app's one engine and connection pool for DATABASE_URL."""
-    return create_engine(_database_url())
+    """The app's one engine and connection pool for DATABASE_URL. Its first successful connection creates the schema."""
+    from backend.database.create_table import create_schema_on_first_connect  # create_table imports this module
+
+    engine = create_engine(_database_url())
+    event.listen(engine, "first_connect", create_schema_on_first_connect)
+    return engine
 
 
 def create_database() -> None:
