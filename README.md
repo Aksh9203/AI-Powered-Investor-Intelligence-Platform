@@ -266,7 +266,7 @@ Because LLM API endpoints can incur heavy compute costs if abused, the applicati
 The production Docker container has these settings:
 
 * **Non-Root Execution:** The container creates the system user `appuser`, with its own group `appuser`, so the service never runs as root. Planned, not built yet: a fixed numeric UID and a CIS Docker Benchmark scan.
-* **Multi-Worker Concurrency:** Runs Uvicorn with `--workers 2`. Two Uvicorn workers roughly double throughput on /health and /api/metrics (see benchmarks/). Each worker keeps its own `/ws/status` subscribers, so `/ws/status` reports only the uploads that its worker handles. The dashboard uses `/ws/ingestion/{task_id}` for each upload instead.
+* **Multi-Worker Concurrency:** Runs Uvicorn with `--workers 2`. At 10 concurrent clients, two Uvicorn workers roughly double throughput on /health and /api/metrics (see benchmarks/). At 1 client, one and two workers measure the same. Each worker keeps its own `/ws/status` subscribers, so `/ws/status` reports only the uploads that its worker handles. The dashboard uses `/ws/ingestion/{task_id}` for each upload instead.
 * **Logging & Sentry APM:** `backend/app.py` configures timestamped plain-text logs and initializes Sentry when `SENTRY_DSN` is set.
 
 ---
