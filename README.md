@@ -5,13 +5,13 @@
 
 <!-- <img width="1906" height="945" alt="RAGproject" src="https://github.com/user-attachments/assets/5024af81-e07e-47ed-a4ab-a40c439522f2" /> -->
 
-A financial document intelligence and research platform. It uses **Google Gemini 2.5 Flash** by default, which can run on Gemini's free tier within its quotas, or **Amazon Bedrock (Claude 3 Haiku / Titan)**. It turns uploaded 10-K annual reports, other corporate PDFs, and Yahoo Finance market data into structured metrics, dashboard charts, and a chat that answers from retrieved filing text or stored metrics and says when it could not. Planned, not built yet: 10-Q quarterly filings. Uploads accept any PDF today, but extraction targets 10-K fields.
+A financial document intelligence and research platform. Its only LLM is **Google Gemini 2.5 Flash**, which can run on Gemini's free tier within its quotas. It turns uploaded 10-K annual reports, other corporate PDFs, and Yahoo Finance market data into structured metrics, dashboard charts, and a chat that answers from retrieved filing text or stored metrics and says when it could not. 10-Q quarterly filings can be uploaded. Planned, not built yet: the agent's SEC search finds 10-K filings only.
 
 ---
 
 ## Architecture Overview
 
-Uploads are processed in a background task after the request returns, and progress is pushed to the dashboard over a WebSocket. [bench]
+In local mode, an upload request returns in about 10 ms, and processing continues in the background (see benchmarks/). Progress reaches the dashboard over a WebSocket.
 
 ```
                            +-------------------------------------------------+
@@ -32,36 +32,34 @@ Uploads are processed in a background task after the request returns, and progre
                            v                 v                             v
            +------------------+   +--------------------+     +---------------------+
            | Upload Router    |   | Real-time WebSocket|     | Dual-Mode Chat &    |
-           | (/api/upload)    |   | (/ws/status)       |     | Research Agent      |
+           | (/api/upload)    |   | (/ws/ingestion)    |     | Research Agent      |
            +------------------+   +--------------------+     +---------------------+
                      |                       ^                         |
                      v                       |                         v
              +---------------+               |             +----------------------------------+
-             | Amazon S3 Raw |               |             |  Autonomous Research Agent       |
-             | Document Store|               |             |  (Gemini 2.5 Flash / Bedrock     |
-             +---------------+               |             |   Claude 3 with 4-Tool Loop)     |
+             | Local Disk    |               |             |  Autonomous Research Agent       |
+             | data/raw_pdfs |               |             |  (Gemini 2.5 Flash with          |
+             +---------------+               |             |   4-Tool Loop)                   |
                      |                       |             +----------------------------------+
                      v                       |                   /      |        |        \
              +----------------------+        |                  /       |        |         \
-             | AWS Step Functions   |--------+                 v        v        v          v
-             | (planned, not built) | (Progress Streaming) [Ticker]  [SEC]   [Yahoo]    [Metrics]
+             | Background Task in   |--------+                 v        v        v          v
+             | the API Process      | (Progress Streaming) [Ticker]  [SEC]   [Yahoo]    [Metrics]
              +----------------------+                      Tool      EDGAR   Finance    Database
-               /        |         \                        (CIK)     (10-Ks) (Market)   (KPIs)
-              /         |          \
-             v          v           v
-     +---------+  +------------+  +-------------+
-     | PyMuPDF |  | Embeddings |  | LLM Extract |
-     | Parser  |  | (gemini-   |  | (Gemini 2.5 |
-     |         |  |  embedding-|  |  or Claude) |
-     |         |  |  001 or    |  |             |
-     |         |  |  Titan v1) |  |             |
-     +---------+  +------------+  +-------------+
-          |             |                |
-          +-------------+----------------+
+               |                                           (CIK)     (10-Ks) (Market)   (KPIs)
+               v
+     +---------+     +-------------+     +--------------+
+     | PyMuPDF |     | LLM Extract |     | Embeddings   |
+     | Parser  | --> | (Gemini 2.5 | --> | (gemini-     |
+     |         |     |  Flash)     |     |  embedding-  |
+     |         |     |             |     |  001)        |
+     +---------+     +-------------+     +--------------+
+                                                |
+                        +-----------------------+
                         |
                         v
       +-------------------------------------------------------------------------+
-      |        PostgreSQL, local or Amazon RDS (Single Unified Instance)        |
+      |           PostgreSQL with pgvector (Single Unified Instance)            |
       |  +--------------------------------+  +-------------------------------+  |
       |  | document_embeddings (pgvector) |  | financial_metrics (SQL/JSONB) |  |
       |  |  - Cosine Distance Search (<=>)|  |  - Revenue, Net Income        |  |
@@ -72,50 +70,73 @@ Uploads are processed in a background task after the request returns, and progre
       +-------------------------------------------------------------------------+
 ```
 
-Planned, not built yet: the Step Functions state machine and the worker it would run. When `STEP_FUNCTIONS_STATE_MACHINE_ARN` is set, an upload goes to S3 and starts an execution of a state machine that you provide. Otherwise the upload goes to local disk, and a background task in the API process runs the parse, extract, embed, and save steps.
+The diagram shows local mode, which needs no AWS account. The web app runs on your own machine in both modes. The project has no hosted deployment.
+
+Being built: AWS mode, which turns on when `STEP_FUNCTIONS_STATE_MACHINE_ARN` is set. Today AWS mode only uploads the PDF to S3 and starts a Step Functions run whose state machine is not in the repository. This diagram shows the planned design:
+
+```
+Web app on your machine
+  |
+  +-- uploads the PDF -------------> Amazon S3
+  +-- writes the task (queued) ----> DynamoDB table ingestion_tasks
+  +-- starts a run ----------------> AWS Step Functions
+  |                                      |
+  |                                      v
+  |                        Parse -> Embed -> Extract -> Save
+  |                        Each step is an AWS Lambda function from one
+  |                        worker image in Amazon ECR. After each step,
+  |                        Step Functions updates the task in DynamoDB.
+  |                        The Save step writes to Neon.
+  |
+  +-- polls DynamoDB for the task status
+  +-- reads chunks and metrics from Neon (hosted PostgreSQL with pgvector)
+```
+
+Step Functions retries Gemini rate-limit errors with backoff. If a step still fails, Step Functions marks the task `failed`.
 
 ---
 
 ## Dual-Ingestion & 360° Market Intelligence Pipeline
 
-Standard Retrieval-Augmented Generation (RAG) applications force users to manually source, download, clean, and upload heavy financial PDFs. This platform goes beyond passive RAG with two ways in. You can upload a PDF, or you can ask a research agent that looks up official filing links and Yahoo Finance market data. Planned, not built yet: the agent ingests the filings it finds. Today only uploaded PDFs are parsed and stored.
+Standard Retrieval-Augmented Generation (RAG) applications force users to manually source, download, clean, and upload heavy financial PDFs. This platform goes beyond passive RAG with two ways in. You can upload a PDF, or you can ask a research agent that looks up official filing links and Yahoo Finance market data. Planned, not built yet: you type a company name in the dashboard search bar, the app fetches that company's filing, and its data shows on the dashboard. Today the search bar accepts only a ticker symbol, and it returns a chat report with filing links. Only uploaded PDFs are parsed and stored.
 
 ### 1. Autonomous Agentic Retrieval (Public Companies)
 * When an analyst queries a public firm (e.g., *"Give me an investment report on Apple"* or *"Compare Tesla's 10-K profit margins with its current valuation"*), the platform activates an **Autonomous Research Agent**.
-* The agent runs on **Google Gemini 2.5 Flash**, the default, which can run on Gemini's free tier, or on **Amazon Bedrock (Claude 3 Haiku)**, and calls these tools:
+* The agent runs on **Google Gemini 2.5 Flash** and calls these tools:
   * **Ticker & CIK Resolution:** [`ticker_tool.py`](backend/tools/ticker_tool.py) translates a ticker, a common company name, or a legal company name into its official 10-digit zero-padded SEC Central Index Key (CIK).
   * **SEC EDGAR Filing Lookup:** [`sec_edgar_tool.py`](backend/tools/sec_edgar_tool.py) queries the official SEC Submissions API with the `User-Agent` from `SEC_EDGAR_USER_AGENT`. It lists recent 10-K filings, 5 by default, with filing dates, accession numbers, and links.
   * **Live Market Valuation:** [`yahoo_finance_tool.py`](backend/tools/yahoo_finance_tool.py) fetches the latest Yahoo Finance quote, which may be delayed. It returns market cap, current price, 52-week high/low, trailing and forward P/E, and the Wall Street analyst target price and consensus. Planned, not built yet: beta and 50-day and 200-day moving averages.
   * **Automated Filing Synthesis:** Planned, not built yet: filings that the agent finds go through the ingestion pipeline automatically to extract operational KPIs, balance sheet health, and management commentary. Today the agent only links to filings. To extract KPIs from a filing, download the 10-K and upload it.
 
 ### 2. Manual Intake (Proprietary & Private Corporate Data)
-* For confidential investment memos, M&A pitch books, private equity portfolio audits, or internal earnings releases, analysts can upload raw PDF documents directly via the dashboard or API. The upload accepts any PDF, but extraction is tuned for 10-K reports.
-* Documents are saved to **Amazon S3** when `STEP_FUNCTIONS_STATE_MACHINE_ARN` is set, or to local disk under `data/raw_pdfs` otherwise. Then they are queued into the asynchronous processing workflow.
+* For confidential investment memos, M&A pitch books, private equity portfolio audits, or internal earnings releases, analysts can upload raw PDF documents directly via the dashboard or API. Uploads accept any PDF. The KPI extraction prompt asks for figures from a 10-K or 10-Q, and it reads only the first 15,000 characters.
+* In local mode, documents are saved to local disk under `data/raw_pdfs` and processed in a background task. Being built: AWS mode, which saves documents to **Amazon S3** and processes them in Step Functions. Today AWS mode uploads the PDF to S3 and starts a Step Functions run whose state machine is not in the repository.
 
 ---
 
 ## Core System Architecture & Service Providers
 
-Each component has a default provider for local use and a provider for AWS:
+Local mode needs no AWS account. AWS mode is being built, so its column shows the planned design unless a cell says what exists today:
 
-| Component | Default / Free Provider | Enterprise AWS Provider | Role & Architectural Rationale |
+| Component | Local Mode | AWS Mode (Being Built) | Role & Architectural Rationale |
 | :--- | :--- | :--- | :--- |
-| **Generative LLM** | **Google Gemini 2.5 Flash** (`gemini-2.5-flash`) | **Amazon Bedrock** (`anthropic.claude-3-haiku-20240307-v1:0`) | Drives the Autonomous Research Agent's tool calling loop, extracts structured financial metrics from the first 15,000 characters of each upload, and powers the financial analyst assistant. Gemini 2.5 Flash can run on the Google AI Studio free tier, within its quotas. |
-| **Vector Embeddings** | **Google** (`gemini-embedding-001`) | **Amazon Bedrock** (`amazon.titan-embed-text-v1`) | Generates a 1536-dim embedding for every document chunk. Gemini output is padded or cut to 1536 values. Search is an exact cosine scan with no index yet, so it returns the true nearest chunks. [bench] |
+| **Generative LLM** | **Google Gemini 2.5 Flash** (`gemini-2.5-flash`) | **Google Gemini 2.5 Flash** (same) | Drives the Autonomous Research Agent's tool calling loop, extracts structured financial metrics from the first 15,000 characters of each upload, and powers the financial analyst assistant. Gemini 2.5 Flash can run on the Google AI Studio free tier, within its quotas. |
+| **Vector Embeddings** | **Google** (`gemini-embedding-001`) | **Google** (`gemini-embedding-001`, same) | Generates a 1536-dim embedding for every document chunk. Gemini output is padded or cut to 1536 values. Search is an exact scan with no index. On a 22-core laptop it takes about 10 ms at 1,000 chunks and about 190 ms at 100,000 (see benchmarks/). |
 | **Market Data** | **Yahoo Finance** (`yfinance`) | **Yahoo Finance** (`yfinance`) | Latest market price, which may be delayed, valuation multiples (P/E), 52-week ranges, and Wall Street analyst recommendations. `yfinance` is an unofficial client and needs no API subscription. |
-| **Regulatory Filings** | **SEC EDGAR Submissions API** | **SEC EDGAR Submissions API** | Free, official source of 10-K annual reports. Requests send the `User-Agent` from `SEC_EDGAR_USER_AGENT`. Planned, not built yet: 10-Q quarterly reports. |
-| **Object Storage** | Local disk (`data/raw_pdfs`) | **Amazon S3** | Stores the raw uploaded PDFs, under `raw_reports/{id}/{file}` in S3. Planned, not built yet: processed filing artifacts and an immutable bucket setting. |
-| **Workflow Orchestration** | Asynchronous Pipeline | **AWS Step Functions** (planned, not built yet) | Runs the ingestion steps in this order: parse the PDF, extract KPIs with the LLM, chunk and embed the text, and save to the database. By default a background task in the API process runs them. Planned, not built yet: a Step Functions state machine for these steps, and pacing of requests to respect external rate limits. Today the app can start an execution of a state machine that you provide. |
-| **Hybrid Database** | **PostgreSQL** with `pgvector` | **Amazon RDS PostgreSQL** with `pgvector` (untested) | Consolidates relational financial time-series metrics (`NUMERIC`, `VARCHAR`) and high-dimensional vector embeddings into a single PostgreSQL database, eliminating the need for a separate specialized vector database. |
-| **Security & Cost Protection** | `slowapi` + `X-API-Key` | AWS WAF + API Gateway (planned, not built yet) | Limits how fast one client address can call the API: 20 requests per minute for chat, 10 for upload, and `RATE_LIMIT_PER_MINUTE` for the other API routes. Checks an API key when `API_KEY` is set. |
-| **Real-Time Messaging** | **FastAPI WebSockets** | **FastAPI WebSockets** | Streams live ingestion progress and execution states directly to the client dashboard in real time. [bench] |
-| **Application Layer** | **FastAPI** (Python 3.12, `uv`) | **FastAPI** (Multi-worker Uvicorn) | Asynchronous REST & WebSocket gateway serving the dashboard, file uploads, agent routing, and health checks, with 2 Uvicorn workers in the container. [bench] |
+| **Regulatory Filings** | **SEC EDGAR Submissions API** | **SEC EDGAR Submissions API** | Free, official source of 10-K annual reports. Requests send the `User-Agent` from `SEC_EDGAR_USER_AGENT`. Planned, not built yet: 10-Q filings in the agent's SEC search. |
+| **Object Storage** | Local disk (`data/raw_pdfs`) | **Amazon S3** | Stores the raw uploaded PDFs. Today AWS mode writes them to `raw_reports/{id}/{file}` in S3. Being built: the Lambda steps pass the parsed text to each other through S3. Planned, not built yet: an immutable bucket setting. |
+| **Workflow Orchestration** | Background task in the API process | **AWS Step Functions** with **AWS Lambda** steps | Local mode runs the ingestion steps in this order: parse the PDF, extract KPIs with the LLM, chunk and embed the text, and save to the database. Being built: Step Functions runs parse, embed, extract, and save as four Lambda steps from one worker image in **Amazon ECR**, and retries Gemini rate-limit errors with backoff. Today AWS mode only starts a Step Functions run whose state machine is not in the repository. |
+| **Task Status** | PostgreSQL table `ingestion_tasks` | **Amazon DynamoDB** table `ingestion_tasks` | Holds the status and progress of each upload. `GET /api/tasks/{task_id}` reads it, and `/ws/ingestion/{task_id}` polls it. Being built: the DynamoDB table, which Step Functions updates after each step. Today both modes keep task status in PostgreSQL. |
+| **Hybrid Database** | **PostgreSQL** with `pgvector` | **Neon** (hosted PostgreSQL with `pgvector`, free tier) | Consolidates relational financial time-series metrics (`NUMERIC`, `VARCHAR`) and high-dimensional vector embeddings into a single PostgreSQL database, eliminating the need for a separate specialized vector database. Being built: AWS mode uses a Neon database. Today `DATABASE_URL` accepts any PostgreSQL URL, and the app has not been run against Neon. |
+| **Security & Cost Protection** | `slowapi` + `X-API-Key` | `slowapi` + `X-API-Key` (same) | Limits how fast one client address can call the API: 20 requests per minute for chat, 10 for upload, and `RATE_LIMIT_PER_MINUTE` for the other API routes. Checks an API key when `API_KEY` is set. |
+| **Real-Time Messaging** | **FastAPI WebSockets** | **FastAPI WebSockets** | Sends the progress of each upload to the dashboard. `/ws/ingestion/{task_id}` checks the task status once a second and sends each change. |
+| **Application Layer** | **FastAPI** (Python 3.12, `uv`) | **FastAPI** on your machine (same) | Asynchronous REST & WebSocket gateway serving the dashboard, file uploads, agent routing, and health checks. The container runs 2 Uvicorn workers. The web app runs on your own machine in both modes. |
 
 ---
 
 ## Autonomous Agent & Tool-Calling Pipeline
 
-The autonomous research agent calls tools to answer a research question. On Bedrock it runs up to 5 tool turns. On Gemini it uses the SDK's automatic function calling, which no test covers yet:
+The autonomous research agent calls tools to answer a research question. It uses the Gemini SDK's automatic function calling, which no test covers yet:
 
 ```
                       +-------------------------------------------------+
@@ -127,7 +148,7 @@ The autonomous research agent calls tools to answer a research question. On Bedr
                                               v
                       +-------------------------------------------------+
                       |           Autonomous Tool Calling Loop          |
-                      |       (Gemini 2.5 Flash / Claude 3 Haiku)       |
+                      |               (Gemini 2.5 Flash)                |
                       +-------------------------------------------------+
                                 /         |           |         \
                                /          |           |          \
@@ -163,7 +184,7 @@ The dossier includes stored KPIs, risks, and growth drivers only after you uploa
 3. **`fetch_live_market_data`**: Fetches the latest Yahoo Finance quote, which may be delayed. It returns the current stock price, 52-week range, market capitalization, trailing and forward P/E, and the Wall Street analyst target and consensus. Planned, not built yet: regular market high and low, beta, and 50-day and 200-day moving averages.
 4. **`query_processed_metrics`**: Reads previously extracted financial metrics for a company from the relational database.
 
-*Fault-Tolerant Deterministic Fallback:* If cloud provider credentials or API quotas fail, the agent falls back to a template report of the tool results and marks the answer as degraded. The fallback recognizes only a short list of large companies.
+*Fault-Tolerant Deterministic Fallback:* If Gemini fails, for example because the API key is missing or a quota runs out, the agent answers with a template report of its tool results. The dashboard labels that answer "Template fallback (no LLM)" and marks it as degraded. The template recognizes only a short list of large companies.
 
 ---
 
@@ -185,7 +206,7 @@ CREATE TABLE document_embeddings (
 );
 ```
 
-Planned, not built yet: this `ivfflat` cosine index. Today every search is a sequential scan. [bench]
+Planned, not built yet: this `ivfflat` cosine index. Today every search is a sequential scan, and benchmarks/ records its timings.
 
 ```sql
 CREATE INDEX idx_document_embeddings_vector 
@@ -242,8 +263,8 @@ Because LLM API endpoints can incur heavy compute costs if abused, the applicati
 
 The production Docker container has these settings:
 
-* **Non-Root Execution:** The container creates the system user `appuser`, with its own group `appuser`, so the service never runs as root. Planned, not built yet: a fixed numeric UID, which Kubernetes `runAsNonRoot` policies need, and a CIS Docker Benchmark scan.
-* **Multi-Worker Concurrency:** Runs Uvicorn with `--workers 2` to serve concurrent requests. [bench] Each worker keeps its own `/ws/status` subscribers, so `/ws/status` reports only the uploads that its worker handles. The dashboard uses `/ws/ingestion/{task_id}` for each upload instead.
+* **Non-Root Execution:** The container creates the system user `appuser`, with its own group `appuser`, so the service never runs as root. Planned, not built yet: a fixed numeric UID and a CIS Docker Benchmark scan.
+* **Multi-Worker Concurrency:** Runs Uvicorn with `--workers 2`. Two Uvicorn workers roughly double throughput on /health and /api/metrics (see benchmarks/). Each worker keeps its own `/ws/status` subscribers, so `/ws/status` reports only the uploads that its worker handles. The dashboard uses `/ws/ingestion/{task_id}` for each upload instead.
 * **Logging & Sentry APM:** `backend/app.py` configures timestamped plain-text logs and initializes Sentry when `SENTRY_DSN` is set.
 
 ---
@@ -262,10 +283,11 @@ Run Automated Tests (pytest tests/)
           ↓
 Build Docker Image Verification
   - Builds a single-stage non-root container
-    (planned, not built yet: a multi-stage build)
+    (being built: a multi-stage dockerfile with a Lambda worker stage)
           ↓
-AWS ECR Push & Deployment Trigger
-  - Authenticates with AWS access-key secrets (OIDC role supported, untested)
+AWS ECR Push
+  - Authenticates with AWS access-key secrets or an OIDC role (untested)
+    (being built: the OIDC role only, with no static keys)
   - Pushes hardened image to Amazon ECR (non-blocking if credentials omitted, not exercised)
 ```
 
@@ -273,11 +295,11 @@ AWS ECR Push & Deployment Trigger
 
 ## Key Features & Capabilities
 
-* **Dual-Provider Hybrid LLM Support:** Set `LLM_PROVIDER` to `gemini` for Google Gemini 2.5 Flash, the default, which can run on Gemini's free tier. Set it to `bedrock` for Amazon Bedrock (Claude 3 Haiku). Any other value stops the app at startup.
+* **Gemini 2.5 Flash LLM:** Chat, the research agent, and KPI extraction use Google Gemini 2.5 Flash, which can run on Gemini's free tier. When Gemini fails, chat answers from a template where it has the data, and the dashboard labels that answer "Template fallback (no LLM)".
 * **360° Equity Analysis:** Combines figures extracted from uploaded 10-K PDFs and links to recent SEC EDGAR 10-K filings with Yahoo Finance stock quotes, valuation multiples, and Wall Street analyst targets. Planned, not built yet: audited figures read directly from SEC EDGAR.
 * **Multi-Year Trend Analysis:** Compare revenue, profit margins, debt ratios, and operating cash flow across multi-year reporting cycles.
-* **Semantic Document Search:** Search uploaded filings with natural language queries. Search uses vector embeddings, so it needs an LLM key.
-* **Grounded RAG Q&A:** Ask financial questions. Each answer lists the company, filing year, and chunk of each source that it used.
+* **Semantic Document Search:** Search uploaded filings with natural language queries. Search uses vector embeddings, so it needs a Gemini API key.
+* **Grounded RAG Q&A:** Ask financial questions. Each RAG answer from `/api/chat` includes the company, filing year, and chunk index of each source chunk. Planned, not built yet: showing these sources in the dashboard.
 * **Automated Risk & Growth Extraction:** The LLM extracts risk factors and growth drivers from the first 15,000 characters of each upload. Planned, not built yet: finding Item 1A (Risk Factors) and Item 7 (MD&A) in the full filing.
 * **Executive Financial Dashboard:** A modern web interface featuring dynamic metric cards, comparative financial charts, and interactive document ingestion monitoring.
 * **Real-Time Processing Feeds:** Live status updates during document parsing and ingestion via WebSockets.
@@ -287,7 +309,7 @@ AWS ECR Push & Deployment Trigger
 
 ## Repository Structure
 
-The tree shows the files that `git ls-files` lists, with the `tests/` folder shortened.
+The tree shows the files that `git ls-files` lists, with the `tests/` and `frontend/` folders shortened.
 
 ```
 .
@@ -307,7 +329,7 @@ The tree shows the files that `git ls-files` lists, with the `tests/` folder sho
 ├── backend/                       # Python application core
 │   ├── agents/                    # Autonomous LLM research agents
 │   │   ├── __init__.py
-│   │   └── research_agent.py      # Gemini & Bedrock 4-tool calling loop
+│   │   └── research_agent.py      # Gemini research agent with 4 tools
 │   ├── config/                    # System configuration & environment settings
 │   │   ├── __init__.py
 │   │   ├── security.py            # API key check & rate limiter
@@ -325,12 +347,11 @@ The tree shows the files that `git ls-files` lists, with the `tests/` folder sho
 │   │   ├── s3_upload.py           # S3 raw document staging
 │   │   └── step_functions_trigger.py # Step Functions execution trigger
 │   ├── llm/                       # Cloud LLM client adapters
-│   │   ├── __init__.py            # get_llm_client() picks Gemini or Bedrock
-│   │   ├── bedrock_client.py      # Bedrock Converse & Titan Embedding client
+│   │   ├── __init__.py
 │   │   └── gemini_client.py       # Google Gemini 2.5 Flash & gemini-embedding-001 client
 │   ├── rag/                       # Document intelligence & NLP processing
 │   │   ├── __init__.py
-│   │   ├── chunker.py             # Structure-aware financial document chunking
+│   │   ├── chunker.py             # 1,000-character chunks with 150 characters of overlap
 │   │   └── kpi_extractor.py       # LLM-driven financial statement extraction
 │   ├── routes/                    # FastAPI API endpoints
 │   │   ├── __init__.py
@@ -361,7 +382,7 @@ The tree shows the files that `git ls-files` lists, with the `tests/` folder sho
 
 ## Quickstart & Setup Guide (Local, No AWS)
 
-These steps run the platform locally without AWS. You need a valid Gemini API key, and Google AI Studio offers a free tier. Without a key, uploads fail and chat returns a labelled fallback answer. SEC EDGAR and Yahoo Finance need no subscription.
+These steps run the platform locally without AWS. You need a valid Gemini API key, and Google AI Studio offers a free tier. Without a key, uploads fail. Chat then answers from a template labelled "Template fallback (no LLM)", or it says that no LLM answered. SEC EDGAR and Yahoo Finance need no subscription.
 
 ### 1. Clone the Repository & Setup Environment
 
@@ -386,9 +407,6 @@ cp .env.example .env
 
 Configure the following essential variables:
 ```bash
-# Choose LLM Provider: "gemini" (Free) or "bedrock" (AWS Cloud)
-LLM_PROVIDER=gemini
-
 # Free Google AI Studio API Key (obtain free from https://aistudio.google.com/):
 GEMINI_API_KEY=your-gemini-api-key-here
 
@@ -474,71 +492,16 @@ docker push <registry-uri>/invint:v1
 
 ---
 
-### Step 4: Deploy Workload to Target Environment
+### Other deployment options (not set up or tested)
 
-The repository has no App Runner, ECS, or Kubernetes configuration, and nobody has tested these steps against this image.
-
-#### Option A: Cloud Managed Containers (AWS App Runner / ECS)
-Create an App Runner or ECS Fargate service pointing to `<registry-uri>/invint:v1`:
-* Configure Port: `8000`
-* Inject PostgreSQL, Google Gemini / AWS Bedrock credentials, and S3 environment variables.
-* App Runner automatically provisions TLS certificates and a managed public URL.
-
-#### Option B: Kubernetes Deployment (EKS / AKS)
-Deploy the container onto a Kubernetes cluster using `kubectl`:
-
-```bash
-kubectl create deployment invint --image=<registry-uri>/invint:v1
-kubectl get deployments
-```
-
-This command passes no environment variables. Before the app can work, add the variables or Kubernetes Secrets and a Postgres host that the pod can reach.
-
----
-
-### Step 5: Monitor Pod Startup
-
-Planned, not built yet: liveness and readiness probes. The image has no `HEALTHCHECK`, but `/health` returns HTTP 200 and a `database_connected` flag.
-
-```bash
-# List all pods
-kubectl get pods
-
-# Watch startup events in real time
-kubectl get pods -w
-```
-
----
-
-### Step 6: Real-Time Application Logs & Inspection
-
-```bash
-# View recent logs
-kubectl logs <pod-name>
-
-# Follow live output in real time
-kubectl logs -f <pod-name>
-```
-
----
-
-### Step 7: Expose Application via Load Balancer
-
-```bash
-# Expose container port 8000 to public port 80
-kubectl expose deployment invint --type=LoadBalancer --port=80 --target-port=8000
-
-# Retrieve external IP or DNS hostname
-kubectl get svc
-```
+The web app runs on your own machine, and the project sets up no hosting for it. `deploy.yml` has an optional step that starts an AWS App Runner deployment when the `APP_RUNNER_SERVICE_ARN` secret is set. The repository has no other App Runner, ECS, or Kubernetes configuration. The image has no `HEALTHCHECK`, but `/health` returns HTTP 200 and a `database_connected` flag.
 
 ---
 
 ### Production Hardening & Operational Best Practices
 
-1. **Continuous Deployment (CI/CD):** Automated GitHub Actions pipeline (`deploy.yml`) runs tests, builds containers, and pushes to ECR. Planned, not built yet: rolling restarts. Today the pipeline starts an App Runner deployment only when `APP_RUNNER_SERVICE_ARN` is set.
+1. **Continuous Deployment (CI/CD):** On each push to `main`, the GitHub Actions pipeline (`deploy.yml`) runs tests, builds the container, and pushes it to ECR when AWS credentials are set.
 2. **Denial-of-Wallet Protection:** Rate limits of 20 requests per minute on chat and 10 on upload slow down a runaway client. They count requests per client address, so they are not a spend cap.
 3. **Non-Root Container Security:** The service runs under the unprivileged system user `appuser`.
-4. **Secrets Security:** Never store credentials in source code. Inject environment variables using AWS Secrets Manager or Kubernetes Secrets.
-5. **HTTPS & Custom Domain:** Terminate TLS using AWS Certificate Manager (ACM) or an NGINX Ingress Controller.
-6. **Private Networking:** Host PostgreSQL RDS inside isolated private VPC subnets with Security Group rules restricted solely to application containers.
+4. **Secrets Security:** Never store credentials in source code. Being built: the Lambda steps read the Gemini API key and the database URL from AWS Systems Manager Parameter Store.
+
