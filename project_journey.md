@@ -12,9 +12,9 @@ A typical retrieval-augmented generation (RAG) tool answers questions about docu
 
 ## History from git
 
-* **7d20ada, 2026-09-20.** The first commit. It already holds the AWS design: Amazon Bedrock with Claude 3 Haiku and Titan Embeddings v1, S3 upload, a Step Functions trigger, PostgreSQL with `pgvector` at `vector(1536)`, FastAPI with WebSockets, and the dashboard. No commit in the repository holds Azure code or configuration.
+* **7d20ada, 2026-09-20.** The first commit. It already holds S3 upload, a Step Functions trigger, PostgreSQL with `pgvector` at `vector(1536)`, FastAPI with WebSockets, and the dashboard. No commit in the repository holds Azure code or configuration.
 * **2026-10-11.** The GitHub Actions workflow (4c59394), the optional API key, the rate limits, and the non-root container user (b5e8788).
-* **2026-10-12.** Google Gemini 2.5 Flash, which became the default provider (8512373), and the Yahoo Finance tool (0e5edc8).
+* **2026-10-12.** Google Gemini 2.5 Flash (8512373) and the Yahoo Finance tool (0e5edc8).
 * **2026-11-17 onward.** CI runs the offline pytest suite on every pull request (29fe252). Then a series of test-first fixes covers the agent loop, failed ingestion steps, `DATABASE_URL`, company resolution, chat routing, and the dashboard.
 
 ---
@@ -25,31 +25,30 @@ A typical retrieval-augmented generation (RAG) tool answers questions about docu
 
 `document_embeddings` and `financial_metrics` live in the same PostgreSQL database. One SQL query in `backend/vectorstore/pgvector_store.py` filters chunks by company and year and orders them by cosine distance. There is one database to run and back up.
 
-The cost is that the schema has no vector index yet, so every search scans every chunk. [bench] A dedicated vector database would ship an approximate-nearest-neighbour index. Planned, not built yet: an `ivfflat` index on `embedding`.
+The cost is that the schema has no vector index yet, so every search scans every chunk. On a 22-core laptop, a search takes about 10 ms at 1,000 chunks and about 190 ms at 100,000 (see benchmarks/). A dedicated vector database would ship an approximate-nearest-neighbour index. Planned, not built yet: an `ivfflat` index on `embedding`.
 
-### Two LLM providers behind one factory
+### One LLM: Gemini 2.5 Flash
 
-`get_llm_client()` in `backend/llm/__init__.py` returns a Gemini or a Bedrock client based on `LLM_PROVIDER`. Gemini 2.5 Flash is the default and can run on Gemini's free tier within its quotas. Bedrock runs Claude 3 Haiku (`anthropic.claude-3-haiku-20240307-v1:0`) and Titan Embeddings v1. An unknown `LLM_PROVIDER` stops the app at startup.
+`backend/llm/gemini_client.py` calls Gemini 2.5 Flash for chat, the research agent, and KPI extraction. It calls `gemini-embedding-001` for embeddings. Gemini can run on its free tier within its quotas. The column is fixed at `vector(1536)`, so the client asks for 1536 values and pads or cuts the output to fit.
 
-The two embedding models produce different vector spaces. If you switch providers, you must embed the stored chunks again. The column is fixed at `vector(1536)`. The Gemini client pads or cuts its output to 1536 values, and Titan v1 returns 1536 values. Titan v2 returns at most 1024 values, so it does not fit the column.
+The cost is that no other LLM takes over when Gemini fails. Uploads fail, and chat falls back to the templates that the section on fallbacks describes.
 
-### A background task by default, with Step Functions as an opt-in hand-off
+### Local mode runs in the API process, and AWS mode is being built
 
-By default, `POST /api/upload` saves the PDF to local disk and runs the pipeline in a FastAPI background task inside the API process. The steps run in this order: parse, extract KPIs, chunk and embed, and save. The task state lives in the `ingestion_tasks` table, and progress goes to the dashboard over `/ws/ingestion/{task_id}`.
+By default, `POST /api/upload` saves the PDF to local disk and runs the pipeline in a FastAPI background task inside the API process. The steps run in this order: parse, extract KPIs, chunk and embed, and save. The task state lives in the `ingestion_tasks` table, and `/ws/ingestion/{task_id}` polls that table to send progress to the dashboard.
 
-When `STEP_FUNCTIONS_STATE_MACHINE_ARN` is set, the upload goes to S3 instead, and the app starts an execution of that state machine. An external pipeline can report progress to `POST /api/tasks/{task_id}/events`.
+Being built: AWS mode. Today AWS mode only uploads the PDF to S3 and starts a Step Functions run whose state machine is not in the repository. In the planned design, the app writes the task to a DynamoDB table and starts a Step Functions run. Step Functions runs parse, embed, extract, and save as four AWS Lambda steps from one worker image in Amazon ECR. After each step, Step Functions updates the task status in DynamoDB, and the app polls DynamoDB for progress. The save step writes chunks and metrics to Neon, which is hosted PostgreSQL with `pgvector` on a free tier. The web app keeps running on your own machine.
 
 The costs are these:
 
-* The repository ships no state machine and no worker, so AWS mode needs a pipeline that you provide.
 * In local mode, a long upload holds work inside an API worker.
 * The container runs 2 Uvicorn workers, and each worker keeps its own `/ws/status` subscribers. A `/ws/status` client sees only the uploads that its worker handles. The dashboard uses the per-upload socket for that reason.
 
 ### The agent looks things up, and ingestion stays manual
 
-The research agent has four tools: `lookup_company_ticker`, `fetch_sec_10k_filings`, `fetch_live_market_data`, and `query_processed_metrics`. On Bedrock it runs a Converse tool loop of up to 5 turns. On Gemini it uses the SDK's automatic function calling.
+The research agent has four tools: `lookup_company_ticker`, `fetch_sec_10k_filings`, `fetch_live_market_data`, and `query_processed_metrics`. It uses the Gemini SDK's automatic function calling.
 
-The SEC tool lists recent 10-K filings, 5 by default, with links. The agent does not download or ingest them. `download_filing_content` in `backend/tools/sec_edgar_tool.py` has no caller. As a result, stored KPIs for a company exist only after a user uploads its 10-K. Planned, not built yet: agent-driven filing ingestion and 10-Q support.
+The SEC tool lists recent 10-K filings, 5 by default, with links. The agent does not download or ingest them. `download_filing_content` in `backend/tools/sec_edgar_tool.py` has no caller. As a result, stored KPIs for a company exist only after a user uploads its 10-K. Planned, not built yet: you type a company name in the dashboard search bar, and the app fetches that company's filing and shows its data on the dashboard. Also planned: 10-Q filings in the SEC search.
 
 ### KPI extraction reads the first 15,000 characters
 
@@ -61,7 +60,7 @@ The SEC tool lists recent 10-K filings, 5 by default, with links. The agent does
 
 ### Fallbacks for chat, not for ingestion
 
-When the LLM is unavailable, the agent returns a template report of its tool results, and RAG chat returns an answer marked `llm_unavailable`. Both answers are labelled as degraded. Ingestion has no fallback. Without a working LLM key, an upload task ends as `failed`. Chat stays usable in tests and demos without a key, and the database never receives invented KPIs.
+When Gemini fails, the agent answers with a template report of its tool results. RAG chat answers from a template of the selected company's stored metrics when they exist, and otherwise it returns no answer. The dashboard labels a template answer "Template fallback (no LLM)" and marks it as degraded. Ingestion has no fallback. Without a working LLM key, an upload task ends as `failed`. Chat stays usable in tests and demos without a key, and the database never receives invented KPIs.
 
 ### Security defaults
 
@@ -72,7 +71,7 @@ When the LLM is unavailable, the agent returns a template report of its tool res
 
 ### uv and Python 3.12
 
-The Docker build and CI install dependencies with `uv` on Python 3.12, for install speed. [bench] The builds install `requirements.txt`, which uses `>=` ranges. `uv.lock` exists, but no build uses it, so two builds can resolve different versions.
+The Docker build and CI install dependencies with `uv` on Python 3.12. The builds install `requirements.txt`, which uses `>=` ranges. `uv.lock` exists, but no build uses it, so two builds can resolve different versions.
 
 ### Offline tests
 
@@ -80,11 +79,17 @@ The tests use fake LLM clients (`tests/llm_fakes.py`) and stub the SEC and Yahoo
 
 ---
 
+## Being built
+
+* AWS mode: S3 for uploads, Step Functions with four Lambda steps from one worker image in Amazon ECR, task status in DynamoDB, and a Neon database.
+* A multi-stage dockerfile with a Lambda worker stage.
+* CI that pushes images to ECR through a GitHub OIDC role, with no static AWS keys.
+
 ## Not built yet
 
-* The Step Functions state machine and its worker.
-* Agent-driven filing ingestion, and 10-Q support.
+* The dashboard search bar that takes a company name, fetches that company's filing, and shows its data.
+* 10-Q filings in the agent's SEC search.
 * A vector index on `document_embeddings`.
 * Beta and moving averages in the Yahoo Finance tool.
-* A multi-stage Docker build, a fixed numeric UID, and liveness and readiness probes.
+* A fixed numeric UID.
 * Builds pinned to `uv.lock`.
