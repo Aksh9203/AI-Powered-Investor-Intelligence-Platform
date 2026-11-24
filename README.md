@@ -86,10 +86,12 @@ Web app on your machine
   |                        Each step is an AWS Lambda function from one
   |                        worker image in Amazon ECR. After each step,
   |                        Step Functions updates the task in DynamoDB.
-  |                        The Save step writes to Neon.
+  |                        Only the Save step runs inside the RDS VPC.
+  |                        It writes chunks and metrics to RDS.
   |
   +-- polls DynamoDB for the task status
-  +-- reads chunks and metrics from Neon (hosted PostgreSQL with pgvector)
+  +-- reads chunks and metrics from Amazon RDS for PostgreSQL
+      (pgvector, public endpoint with SSL, security group allows only your IP)
 ```
 
 Step Functions retries Gemini rate-limit errors with backoff. If a step still fails, Step Functions marks the task `failed`.
@@ -127,7 +129,7 @@ Local mode needs no AWS account. AWS mode is being built, so its column shows th
 | **Object Storage** | Local disk (`data/raw_pdfs`) | **Amazon S3** | Stores the raw uploaded PDFs. Today AWS mode writes them to `raw_reports/{id}/{file}` in S3. Being built: the Lambda steps pass the parsed text to each other through S3. Planned, not built yet: an immutable bucket setting. |
 | **Workflow Orchestration** | Background task in the API process | **AWS Step Functions** with **AWS Lambda** steps | Local mode runs the ingestion steps in this order: parse the PDF, extract KPIs with the LLM, chunk and embed the text, and save to the database. Being built: Step Functions runs parse, embed, extract, and save as four Lambda steps from one worker image in **Amazon ECR**, and retries Gemini rate-limit errors with backoff. Today AWS mode only starts a Step Functions run whose state machine is not in the repository. |
 | **Task Status** | PostgreSQL table `ingestion_tasks` | **Amazon DynamoDB** table `ingestion_tasks` | Holds the status and progress of each upload. `GET /api/tasks/{task_id}` reads it, and `/ws/ingestion/{task_id}` polls it. Being built: the DynamoDB table, which Step Functions updates after each step. Today both modes keep task status in PostgreSQL. |
-| **Hybrid Database** | **PostgreSQL** with `pgvector` | **Neon** (hosted PostgreSQL with `pgvector`, free tier) | Consolidates relational financial time-series metrics (`NUMERIC`, `VARCHAR`) and high-dimensional vector embeddings into a single PostgreSQL database, eliminating the need for a separate specialized vector database. Being built: AWS mode uses a Neon database. Today `DATABASE_URL` accepts any PostgreSQL URL, and the app has not been run against Neon. |
+| **Hybrid Database** | **PostgreSQL** with `pgvector` | **Amazon RDS for PostgreSQL** (PostgreSQL 18.3 with `pgvector`, db.t4g.micro) | Consolidates relational financial time-series metrics (`NUMERIC`, `VARCHAR`) and high-dimensional vector embeddings into a single PostgreSQL database, eliminating the need for a separate specialized vector database. Being built: AWS mode uses an existing Amazon RDS for PostgreSQL instance. Only the Save Lambda step runs inside its VPC. The app on your machine connects over the public endpoint with SSL, and the security group allows only your IP address. The database stays stopped when idle, and an hourly auto-stop Lambda stops it after 60 minutes with no connections. Today `DATABASE_URL` accepts any PostgreSQL URL, and the app has not been run against RDS. |
 | **Security & Cost Protection** | `slowapi` + `X-API-Key` | `slowapi` + `X-API-Key` (same) | Limits how fast one client address can call the API: 20 requests per minute for chat, 10 for upload, and `RATE_LIMIT_PER_MINUTE` for the other API routes. Checks an API key when `API_KEY` is set. |
 | **Real-Time Messaging** | **FastAPI WebSockets** | **FastAPI WebSockets** | Sends the progress of each upload to the dashboard. `/ws/ingestion/{task_id}` checks the task status once a second and sends each change. |
 | **Application Layer** | **FastAPI** (Python 3.12, `uv`) | **FastAPI** on your machine (same) | Asynchronous REST & WebSocket gateway serving the dashboard, file uploads, agent routing, and health checks. The container runs 2 Uvicorn workers. The web app runs on your own machine in both modes. |
@@ -503,5 +505,5 @@ The web app runs on your own machine, and the project sets up no hosting for it.
 1. **Continuous Deployment (CI/CD):** On each push to `main`, the GitHub Actions pipeline (`deploy.yml`) runs tests, builds the container, and pushes it to ECR when AWS credentials are set.
 2. **Denial-of-Wallet Protection:** Rate limits of 20 requests per minute on chat and 10 on upload slow down a runaway client. They count requests per client address, so they are not a spend cap.
 3. **Non-Root Container Security:** The service runs under the unprivileged system user `appuser`.
-4. **Secrets Security:** Never store credentials in source code. Being built: the Lambda steps read the Gemini API key and the database URL from AWS Systems Manager Parameter Store.
+4. **Secrets Security:** Never store credentials in source code. Being built: the Parse, Embed, and Extract steps read the Gemini API key from AWS Systems Manager Parameter Store. The Save step runs inside the RDS VPC with no internet access, so it reads the database URL from an encrypted Lambda environment variable.
 

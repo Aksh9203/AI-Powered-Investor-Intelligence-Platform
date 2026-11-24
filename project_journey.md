@@ -37,7 +37,7 @@ The cost is that no other LLM takes over when Gemini fails. Uploads fail, and ch
 
 By default, `POST /api/upload` saves the PDF to local disk and runs the pipeline in a FastAPI background task inside the API process. The steps run in this order: parse, extract KPIs, chunk and embed, and save. The task state lives in the `ingestion_tasks` table, and `/ws/ingestion/{task_id}` polls that table to send progress to the dashboard.
 
-Being built: AWS mode. Today AWS mode only uploads the PDF to S3 and starts a Step Functions run whose state machine is not in the repository. In the planned design, the app writes the task to a DynamoDB table and starts a Step Functions run. Step Functions runs parse, embed, extract, and save as four AWS Lambda steps from one worker image in Amazon ECR. After each step, Step Functions updates the task status in DynamoDB, and the app polls DynamoDB for progress. The save step writes chunks and metrics to Neon, which is hosted PostgreSQL with `pgvector` on a free tier. The web app keeps running on your own machine.
+Being built: AWS mode. Today AWS mode only uploads the PDF to S3 and starts a Step Functions run whose state machine is not in the repository. In the planned design, the app writes the task to a DynamoDB table and starts a Step Functions run. Step Functions runs parse, embed, extract, and save as four AWS Lambda steps from one worker image in Amazon ECR. After each step, Step Functions updates the task status in DynamoDB, and the app polls DynamoDB for progress. Only the save step runs inside the VPC of an existing Amazon RDS for PostgreSQL instance (PostgreSQL 18.3 with `pgvector`, db.t4g.micro), and it writes chunks and metrics there. The web app keeps running on your own machine and reaches the database over its public endpoint with SSL. The security group allows only your IP address. The database stays stopped when idle, and an hourly auto-stop Lambda stops it after 60 minutes with no connections.
 
 The costs are these:
 
@@ -81,7 +81,7 @@ The tests use fake LLM clients (`tests/llm_fakes.py`) and stub the SEC and Yahoo
 
 ## Being built
 
-* AWS mode: S3 for uploads, Step Functions with four Lambda steps from one worker image in Amazon ECR, task status in DynamoDB, and a Neon database.
+* AWS mode: S3 for uploads, Step Functions with four Lambda steps from one worker image in Amazon ECR, task status in DynamoDB, and an existing Amazon RDS for PostgreSQL instance that an hourly auto-stop Lambda stops after 60 minutes with no connections.
 * A multi-stage dockerfile with a Lambda worker stage.
 * CI that pushes images to ECR through a GitHub OIDC role, with no static AWS keys.
 
