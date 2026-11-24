@@ -9,7 +9,7 @@ A financial document intelligence and research platform. Its only LLM is **Googl
 
 ---
 
-## Architecture Overview
+## Architecture overview
 
 In local mode, an upload request returns in about 10 ms, and processing continues in the background (see benchmarks/). Progress reaches the dashboard over a WebSocket.
 
@@ -98,32 +98,32 @@ Step Functions retries Gemini rate-limit errors with backoff. If a step still fa
 
 ---
 
-## Dual-Ingestion & 360° Market Intelligence Pipeline
+## Dual-ingestion & 360° market intelligence pipeline
 
 Standard Retrieval-Augmented Generation (RAG) applications force users to manually source, download, clean, and upload heavy financial PDFs. This platform goes beyond passive RAG with two ways in. You can upload a PDF, or you can ask a research agent that looks up official filing links and Yahoo Finance market data. Planned, not built yet: you type a company name in the dashboard search bar, the app fetches that company's filing, and its data shows on the dashboard. Today the search bar accepts only a ticker symbol, and it returns a chat report with filing links. Only uploaded PDFs are parsed and stored.
 
-### 1. Autonomous Agentic Retrieval (Public Companies)
-* When an analyst queries a public firm (e.g., *"Give me an investment report on Apple"* or *"Compare Tesla's 10-K profit margins with its current valuation"*), the platform activates an **Autonomous Research Agent**.
+### 1. Autonomous agentic retrieval (public companies)
+* When an analyst queries a public firm, for example *"Give me an investment report on Apple"* or *"Compare Tesla's 10-K profit margins with its current valuation"*, the platform starts an **Autonomous Research Agent**.
 * The agent runs on **Google Gemini 2.5 Flash** and calls these tools:
   * **Ticker & CIK Resolution:** [`ticker_tool.py`](backend/tools/ticker_tool.py) translates a ticker, a common company name, or a legal company name into its official 10-digit zero-padded SEC Central Index Key (CIK).
   * **SEC EDGAR Filing Lookup:** [`sec_edgar_tool.py`](backend/tools/sec_edgar_tool.py) queries the official SEC Submissions API with the `User-Agent` from `SEC_EDGAR_USER_AGENT`. It lists recent 10-K filings, 5 by default, with filing dates, accession numbers, and links.
   * **Live Market Valuation:** [`yahoo_finance_tool.py`](backend/tools/yahoo_finance_tool.py) fetches the latest Yahoo Finance quote, which may be delayed. It returns market cap, current price, 52-week high/low, trailing and forward P/E, and the Wall Street analyst target price and consensus. Planned, not built yet: beta and 50-day and 200-day moving averages.
   * **Automated Filing Synthesis:** Planned, not built yet: filings that the agent finds go through the ingestion pipeline automatically to extract operational KPIs, balance sheet health, and management commentary. Today the agent only links to filings. To extract KPIs from a filing, download the 10-K and upload it.
 
-### 2. Manual Intake (Proprietary & Private Corporate Data)
-* For confidential investment memos, M&A pitch books, private equity portfolio audits, or internal earnings releases, analysts can upload raw PDF documents directly via the dashboard or API. Uploads accept any PDF. The KPI extraction prompt asks for figures from a 10-K or 10-Q, and it reads only the first 15,000 characters.
+### 2. Manual intake (proprietary & private corporate data)
+* For confidential investment memos, M&A pitch books, private equity portfolio audits, or internal earnings releases, analysts can upload raw PDF documents directly through the dashboard or the API. Uploads accept any PDF. The KPI extraction prompt asks for figures from a 10-K or 10-Q, and it reads only the first 15,000 characters.
 * In local mode, documents are saved to local disk under `data/raw_pdfs` and processed in a background task. Being built: AWS mode, which saves documents to **Amazon S3** and processes them in Step Functions. Today AWS mode uploads the PDF to S3 and starts a Step Functions run whose state machine is not in the repository.
 
 ---
 
-## Core System Architecture & Service Providers
+## Core system architecture & service providers
 
 Local mode needs no AWS account. AWS mode is being built, so its column shows the planned design unless a cell says what exists today:
 
 | Component | Local Mode | AWS Mode (Being Built) | Role & Architectural Rationale |
 | :--- | :--- | :--- | :--- |
 | **Generative LLM** | **Google Gemini 2.5 Flash** (`gemini-2.5-flash`) | **Google Gemini 2.5 Flash** (same) | Drives the Autonomous Research Agent's tool calling loop, extracts structured financial metrics from the first 15,000 characters of each upload, and powers the financial analyst assistant. Gemini 2.5 Flash can run on the Google AI Studio free tier, within its quotas. |
-| **Vector Embeddings** | **Google** (`gemini-embedding-001`) | **Google** (`gemini-embedding-001`, same) | Generates a 1536-dim embedding for every document chunk. Gemini output is padded or cut to 1536 values. Search is an exact scan with no index. On a 22-core laptop it takes about 10 ms at 1,000 chunks and about 190 ms at 100,000 (see benchmarks/). |
+| **Vector Embeddings** | **Google** (`gemini-embedding-001`) | **Google** (`gemini-embedding-001`, same) | Generates a 1536-dimension embedding for every document chunk. Gemini output is padded or cut to 1536 values. Search is an exact scan with no index. On a 22-core laptop it takes about 10 ms at 1,000 chunks and about 190 ms at 100,000 (see benchmarks/). |
 | **Market Data** | **Yahoo Finance** (`yfinance`) | **Yahoo Finance** (`yfinance`) | Latest market price, which may be delayed, valuation multiples (P/E), 52-week ranges, and Wall Street analyst recommendations. `yfinance` is an unofficial client and needs no API subscription. |
 | **Regulatory Filings** | **SEC EDGAR Submissions API** | **SEC EDGAR Submissions API** | Free, official source of 10-K annual reports. Requests send the `User-Agent` from `SEC_EDGAR_USER_AGENT`. Planned, not built yet: 10-Q filings in the agent's SEC search. |
 | **Object Storage** | Local disk (`data/raw_pdfs`) | **Amazon S3** | Stores the raw uploaded PDFs. Today AWS mode writes them to `raw_reports/{id}/{file}` in S3. Being built: the Lambda steps pass the parsed text to each other through S3. Planned, not built yet: an immutable bucket setting. |
@@ -136,7 +136,7 @@ Local mode needs no AWS account. AWS mode is being built, so its column shows th
 
 ---
 
-## Autonomous Agent & Tool-Calling Pipeline
+## Autonomous agent & tool-calling pipeline
 
 The autonomous research agent calls tools to answer a research question. It uses the Gemini SDK's automatic function calling, which no test covers yet:
 
@@ -180,7 +180,7 @@ The autonomous research agent calls tools to answer a research question. It uses
 
 The dossier includes stored KPIs, risks, and growth drivers only after you upload that company's 10-K. Planned, not built yet: margin calculations in the dossier.
 
-### Registered Tools
+### Registered tools
 1. **`lookup_company_ticker`**: Looks up a company name or ticker in an alias table and in the SEC `company_tickers.json` list. It resolves tickers, such as `NVDA`, and zero-padded 10-digit CIK numbers, such as `0001045810`.
 2. **`fetch_sec_10k_filings`**: Sends HTTP requests with the `User-Agent` from `SEC_EDGAR_USER_AGENT` to retrieve historical filing metadata, filing dates, accession codes, and direct links to primary filing documents.
 3. **`fetch_live_market_data`**: Fetches the latest Yahoo Finance quote, which may be delayed. It returns the current stock price, 52-week range, market capitalization, trailing and forward P/E, and the Wall Street analyst target and consensus. Planned, not built yet: regular market high and low, beta, and 50-day and 200-day moving averages.
@@ -190,11 +190,11 @@ The dossier includes stored KPIs, risks, and growth drivers only after you uploa
 
 ---
 
-## Unified Database Schema
+## Unified database schema
 
 The platform consolidates unstructured semantic vectors and structured financial statement metrics inside PostgreSQL:
 
-### 1. Vector Store (`document_embeddings`)
+### 1. Vector store (`document_embeddings`)
 Cosine similarity search across corporate filings. Every vector has 1536 dimensions, and Gemini output is padded or cut to fit. `backend/database/create_table.py` creates this table:
 
 ```sql
@@ -216,7 +216,7 @@ ON document_embeddings USING ivfflat (embedding vector_cosine_ops)
 WITH (lists = 100);
 ```
 
-### 2. Structured Financial Storage (`financial_metrics`)
+### 2. Structured financial storage (`financial_metrics`)
 Normalized balance sheet, income statement, and strategic disclosure metrics:
 
 ```sql
@@ -240,28 +240,28 @@ Each upload adds a row. Reads use the newest row for each company and year.
 
 ---
 
-## Security, Cost Protection & Governance (Tier 3)
+## Security, cost protection & governance (Tier 3)
 
 Because LLM API endpoints can incur heavy compute costs if abused, the application has an optional API key, rate limits, and a configurable CORS allow list:
 
-### 1. API Key Authentication (`X-API-Key`)
+### 1. API key authentication (`X-API-Key`)
 * When `API_KEY` is set, all generative endpoints (`/api/chat`, `/chat`, and `/api/upload`) require the key in the `X-API-Key` header or in the `?api_key=` query parameter.
-* If `API_KEY` is empty, the API runs open in every environment, not only in development. In production, setting `API_KEY=your-secure-key` strictly protects inference endpoints.
+* If `API_KEY` is empty, the API runs open in every environment, not only in development. In production, setting `API_KEY=your-secure-key` protects the inference endpoints.
 
-### 2. Denial-of-Wallet Rate Limiting (`slowapi`)
+### 2. Denial-of-wallet rate limiting (`slowapi`)
 * Limits how fast one client address can call the API. Each worker process keeps its own counters in memory.
 * **Chat Route:** Capped at `20 requests/minute` per IP address.
 * **Ingestion Route:** Capped at `10 requests/minute` per IP address.
 * **Other API Routes:** Capped at `RATE_LIMIT_PER_MINUTE` per IP address, `30/minute` by default. `/health`, `/`, and static files have no limit.
 * Over a limit, the API returns HTTP 429 with a JSON error message, such as `{"error":"Rate limit exceeded: 20 per 1 minute"}`.
 
-### 3. Production CORS Whitelisting
+### 3. Production CORS whitelisting
 * By default, CORS allows only the local dashboard origins. If you set `ALLOWED_ORIGINS` to `*`, the API allows every origin but does not allow credentials.
 * Set the allowed domains with `ALLOWED_ORIGINS` in `.env`, for example `https://investor.yourdomain.com,http://localhost:8000`.
 
 ---
 
-## Container Hardening & Runtime Optimization (Tier 4)
+## Container hardening & runtime optimization (Tier 4)
 
 The production Docker container has these settings:
 
@@ -271,9 +271,9 @@ The production Docker container has these settings:
 
 ---
 
-## Production CI/CD Pipeline (Tier 2)
+## Production CI/CD pipeline (Tier 2)
 
-Automated continuous integration and deployment pipeline defined in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) defines the automated continuous integration and deployment pipeline:
 
 ```
 GitHub Push / PR to main
@@ -295,7 +295,7 @@ AWS ECR Push
 
 ---
 
-## Key Features & Capabilities
+## Key features & capabilities
 
 * **Gemini 2.5 Flash LLM:** Chat, the research agent, and KPI extraction use Google Gemini 2.5 Flash, which can run on Gemini's free tier. When Gemini fails, chat answers from a template where it has the data, and the dashboard labels that answer "Template fallback (no LLM)".
 * **360° Equity Analysis:** Combines figures extracted from uploaded 10-K PDFs and links to recent SEC EDGAR 10-K filings with Yahoo Finance stock quotes, valuation multiples, and Wall Street analyst targets. Planned, not built yet: audited figures read directly from SEC EDGAR.
@@ -303,13 +303,13 @@ AWS ECR Push
 * **Semantic Document Search:** Search uploaded filings with natural language queries. Search uses vector embeddings, so it needs a Gemini API key.
 * **Grounded RAG Q&A:** Ask financial questions. Each RAG answer from `/api/chat` includes the company, filing year, and chunk index of each source chunk. Planned, not built yet: showing these sources in the dashboard.
 * **Automated Risk & Growth Extraction:** The LLM extracts risk factors and growth drivers from the first 15,000 characters of each upload. Planned, not built yet: finding Item 1A (Risk Factors) and Item 7 (MD&A) in the full filing.
-* **Executive Financial Dashboard:** A modern web interface featuring dynamic metric cards, comparative financial charts, and interactive document ingestion monitoring.
-* **Real-Time Processing Feeds:** Live status updates during document parsing and ingestion via WebSockets.
+* **Executive Financial Dashboard:** A web interface with dynamic metric cards, comparative financial charts, and interactive document ingestion monitoring.
+* **Real-Time Processing Feeds:** Live status updates during document parsing and ingestion over WebSockets.
 * **Security:** Protected with API key verification, rate limiting, and CORS whitelisting.
 
 ---
 
-## Repository Structure
+## Repository structure
 
 The tree shows the files that `git ls-files` lists, with the `tests/` and `frontend/` folders shortened.
 
@@ -382,11 +382,11 @@ The tree shows the files that `git ls-files` lists, with the `tests/` and `front
 
 ---
 
-## Quickstart & Setup Guide (Local, No AWS)
+## Quickstart & setup guide (local, no AWS)
 
 These steps run the platform locally without AWS. You need a valid Gemini API key, and Google AI Studio offers a free tier. Without a key, uploads fail. Chat then answers from a template labelled "Template fallback (no LLM)", or it says that no LLM answered. SEC EDGAR and Yahoo Finance need no subscription.
 
-### 1. Clone the Repository & Setup Environment
+### 1. Clone the repository & set up the environment
 
 ```bash
 git clone https://github.com/Aksh9203/AI-Powered-Investor-Intelligence-Platform.git
@@ -400,7 +400,7 @@ source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 uv pip install -r requirements.txt
 ```
 
-### 2. Configure Environment Variables (`.env`)
+### 2. Configure environment variables (`.env`)
 
 Copy the template file:
 ```bash
@@ -424,14 +424,14 @@ API_KEY=
 ALLOWED_ORIGINS=http://localhost:8000,http://127.0.0.1:8000
 ```
 
-### 3. Initialize the Database Schema
+### 3. Initialize the database schema
 
 Ensure PostgreSQL is running with the `vector` extension, then run:
 ```bash
 python backend/database/create_table.py
 ```
 
-### 4. Run the Application
+### 4. Run the application
 
 ```bash
 uvicorn backend.app:app --reload --port 8000
@@ -441,17 +441,17 @@ Open your browser at `http://localhost:8000` to access the interactive dashboard
 
 ---
 
-## Containerization, Deployment & Operations Guide
+## Containerization, deployment & operations guide
 
-### Step 1: Build Container Image Locally
+### Step 1: Build container image locally
 
-Build the container image using the hardened root `dockerfile`:
+Build the container image with the hardened `dockerfile` at the repository root:
 
 ```bash
 docker build -t invint:latest .
 ```
 
-Verify that the image was created successfully:
+Check that the image exists:
 
 ```bash
 docker images
@@ -459,9 +459,9 @@ docker images
 
 ---
 
-### Step 2: Run and Test Locally
+### Step 2: Run and test locally
 
-Execute the containerized service locally with mapped port 8000:
+Run the container locally with port 8000 mapped:
 
 ```bash
 docker run -p 8000:8000 --env-file .env invint:latest
@@ -477,9 +477,9 @@ Verify the local instance:
 
 ---
 
-### Step 3: Authenticate & Push to Container Registry
+### Step 3: Authenticate & push to container registry
 
-Authenticate your Docker client against your cloud container registry (e.g., Amazon ECR):
+Authenticate your Docker client against your cloud container registry, such as Amazon ECR:
 
 ```bash
 # Example for AWS ECR:
@@ -500,7 +500,7 @@ The web app runs on your own machine, and the project sets up no hosting for it.
 
 ---
 
-### Production Hardening & Operational Best Practices
+### Production hardening & operational best practices
 
 1. **Continuous Deployment (CI/CD):** On each push to `main`, the GitHub Actions pipeline (`deploy.yml`) runs tests, builds the container, and pushes it to ECR when AWS credentials are set.
 2. **Denial-of-Wallet Protection:** Rate limits of 20 requests per minute on chat and 10 on upload slow down a runaway client. They count requests per client address, so they are not a spend cap.
