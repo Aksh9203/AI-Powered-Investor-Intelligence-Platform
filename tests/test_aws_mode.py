@@ -32,9 +32,9 @@ def aws_mode(fake_aws, dynamo, monkeypatch):
     monkeypatch.setattr(step_functions_trigger, "state_machine_arn", FAKE_ARN)
     local_runs = []
     monkeypatch.setattr(ingestion, "process_document_pipeline", lambda **kw: local_runs.append(kw))
-    for name, fake, method in (("S3.PutObject", s3, "put_object"), ("StartExecution", sfn, "start_execution")):
+    for label, fake, method in (("S3.PutObject", s3, "put_object"), ("StartExecution", sfn, "start_execution")):
         real = getattr(fake, method)
-        monkeypatch.setattr(fake, method, lambda real=real, name=name, **kw: dynamo.sent.append((name, kw)) or real(**kw))
+        monkeypatch.setattr(fake, method, lambda real=real, label=label, **kw: dynamo.sent.append((label, kw)) or real(**kw))
     return s3, sfn, dynamo, local_runs
 
 
