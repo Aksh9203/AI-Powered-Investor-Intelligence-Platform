@@ -113,6 +113,13 @@ def test_rag_bedrock_guardrail_text_is_not_the_answer(chunks, bedrock):
     assert (data["answer"], data["degraded"], data["degraded_reason"]) == (None, True, "guardrail")
 
 
+def test_rag_gemini_safety_block_text_is_not_the_answer(chunks, gemini):
+    chunks([CHUNK])
+    gemini(fake_gemini("Sorry, the model cannot answer this question.", types.FinishReason.SAFETY))
+    data = rag()
+    assert (data["answer"], data["degraded"], data["degraded_reason"]) == (None, True, "guardrail")
+
+
 def test_rag_answer_without_filing_excerpts_is_flagged(chunks, gemini):
     chunks([])
     gemini(fake_gemini("Revenue was $96.77B."))
