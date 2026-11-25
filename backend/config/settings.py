@@ -1,6 +1,7 @@
 import os
 from functools import lru_cache
 from typing import Optional
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -59,6 +60,14 @@ class Settings(BaseSettings):
 
     # Observability (Tier 4)
     SENTRY_DSN: Optional[str] = None
+
+    @field_validator("LLM_PROVIDER")
+    @classmethod
+    def _known_llm_provider(cls, value: str) -> str:
+        provider = value.lower()
+        if provider not in ("gemini", "bedrock"):
+            raise ValueError(f"LLM_PROVIDER must be 'gemini' or 'bedrock', got {value!r}")
+        return provider
 
     def get_cors_origins(self) -> list[str]:
         if not self.ALLOWED_ORIGINS or self.ALLOWED_ORIGINS.strip() == "*":
