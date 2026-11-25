@@ -1,6 +1,10 @@
 import os
 
+import pytest
 from dotenv import dotenv_values
+from pydantic import ValidationError
+
+from backend.config.settings import Settings
 
 ENV_EXAMPLE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env.example")
 
