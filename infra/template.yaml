@@ -1,0 +1,462 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  AWS mode for the Investor Intelligence Platform. Step Functions runs four worker Lambdas from one ECR image,
+  DynamoDB holds task status, and an hourly Lambda stops the idle RDS instance. The bucket, ECR repository and
+  RDS instance already exist and come in as parameters. Package with `aws cloudformation package` first.
+
+Parameters:
+  ExistingBucketName:
+    Type: String
+    Default: investor-intelligence-reports-aksh
+  EcrRepositoryName:
+    Type: String
+    Default: investor-intelligence
+  WorkerImageTag:
+    Type: String
+    Description: Tag of the worker image in the ECR repository, such as worker-1a2b3c4.
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: The RDS instance's VPC.
+  SaveSubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Subnets in the RDS VPC for the Save Lambda.
+  RdsSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: The RDS instance's security group. It allows inbound from itself, so Save attaches it to reach RDS.
+  RouteTableIds:
+    Type: CommaDelimitedList
+    Description: Route tables of the Save subnets, for the S3 gateway endpoint.
+  DatabaseUrl:
+    Type: String
+    NoEcho: true
+    Description: Postgres URL for the Save Lambda, ending in ?sslmode=require.
+  RdsInstanceId:
+    Type: String
+    Default: investor-intelligence-db
+  GeminiApiKeyParamName:
+    Type: String
+    Default: /investor-intel/gemini-api-key
+    AllowedPattern: ^/.+
+    Description: SSM SecureString that holds the Gemini API key.
+  GitHubRepository:
+    Type: String
+    Default: Aksh9203/AI-Powered-Investor-Intelligence-Platform
+  CreateGitHubOidcProvider:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Description: false when the account already has the token.actions.githubusercontent.com identity provider.
+
+Conditions:
+  CreateOidcProvider: !Equals [!Ref CreateGitHubOidcProvider, "true"]
+
+Resources:
+  TasksTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: task_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: task_id
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  # Worker Lambdas. Each writes to its own log group, so the 7-day retention exists before the first invoke.
+
+  ParseLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  ParseRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: parse
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ParseLogGroup.Arn
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GeminiApiKeyParamName}
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::${ExistingBucketName}/raw_reports/*
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::${ExistingBucketName}/work/*
+  ParseFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      PackageType: Image
+      Code:
+        ImageUri: !Sub ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${EcrRepositoryName}:${WorkerImageTag}
+      ImageConfig:
+        Command: [backend.worker.handlers.parse]
+      Role: !GetAtt ParseRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      LoggingConfig:
+        LogGroup: !Ref ParseLogGroup
+      Environment:
+        Variables:
+          GEMINI_API_KEY_PARAM: !Ref GeminiApiKeyParamName
+
+  ExtractLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  ExtractRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: extract
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ExtractLogGroup.Arn
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GeminiApiKeyParamName}
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub arn:${AWS::Partition}:s3:::${ExistingBucketName}/work/*
+  ExtractFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      PackageType: Image
+      Code:
+        ImageUri: !Sub ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${EcrRepositoryName}:${WorkerImageTag}
+      ImageConfig:
+        Command: [backend.worker.handlers.extract]
+      Role: !GetAtt ExtractRole.Arn
+      MemorySize: 512
+      Timeout: 300
+      LoggingConfig:
+        LogGroup: !Ref ExtractLogGroup
+      Environment:
+        Variables:
+          GEMINI_API_KEY_PARAM: !Ref GeminiApiKeyParamName
+
+  EmbedLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  EmbedRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: embed
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt EmbedLogGroup.Arn
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GeminiApiKeyParamName}
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub arn:${AWS::Partition}:s3:::${ExistingBucketName}/work/*
+  EmbedFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      PackageType: Image
+      Code:
+        ImageUri: !Sub ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${EcrRepositoryName}:${WorkerImageTag}
+      ImageConfig:
+        Command: [backend.worker.handlers.embed]
+      Role: !GetAtt EmbedRole.Arn
+      MemorySize: 1024
+      # Gemini free-tier rate limits can stretch a long 10-K's embeddings to several minutes.
+      Timeout: 900
+      LoggingConfig:
+        LogGroup: !Ref EmbedLogGroup
+      Environment:
+        Variables:
+          GEMINI_API_KEY_PARAM: !Ref GeminiApiKeyParamName
+
+  SaveLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  SaveRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: save
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt SaveLogGroup.Arn
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::${ExistingBucketName}/work/*
+              # Lambda needs these to attach and remove the function's network interfaces; they take no resource ARN.
+              - Effect: Allow
+                Action:
+                  - ec2:CreateNetworkInterface
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:DescribeSubnets
+                  - ec2:DeleteNetworkInterface
+                  - ec2:AssignPrivateIpAddresses
+                  - ec2:UnassignPrivateIpAddresses
+                Resource: "*"
+  SaveFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      PackageType: Image
+      Code:
+        ImageUri: !Sub ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${EcrRepositoryName}:${WorkerImageTag}
+      ImageConfig:
+        Command: [backend.worker.handlers.save]
+      Role: !GetAtt SaveRole.Arn
+      MemorySize: 512
+      Timeout: 300
+      LoggingConfig:
+        LogGroup: !Ref SaveLogGroup
+      VpcConfig:
+        SubnetIds: !Ref SaveSubnetIds
+        SecurityGroupIds: [!Ref RdsSecurityGroupId]
+      Environment:
+        Variables:
+          DATABASE_URL: !Ref DatabaseUrl
+
+  # Save has no internet, so it reaches S3 through this free gateway endpoint.
+  S3GatewayEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcEndpointType: Gateway
+      VpcId: !Ref VpcId
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.s3
+      RouteTableIds: !Ref RouteTableIds
+
+  StateMachineRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: states.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: run-ingestion
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource:
+                  - !GetAtt ParseFunction.Arn
+                  - !GetAtt ExtractFunction.Arn
+                  - !GetAtt EmbedFunction.Arn
+                  - !GetAtt SaveFunction.Arn
+              - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt TasksTable.Arn
+  IngestionStateMachine:
+    Type: AWS::StepFunctions::StateMachine
+    Metadata:
+      cfn-lint:
+        config:
+          ignore_checks: [W3002]  # the package-only local path below is intended
+    Properties:
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt StateMachineRole.Arn
+      # A local path: `aws cloudformation package` uploads the file and rewrites this to its S3 location.
+      DefinitionS3Location: statemachine.asl.json
+      DefinitionSubstitutions:
+        TasksTable: !Ref TasksTable
+        ParseFunctionArn: !GetAtt ParseFunction.Arn
+        ExtractFunctionArn: !GetAtt ExtractFunction.Arn
+        EmbedFunctionArn: !GetAtt EmbedFunction.Arn
+        SaveFunctionArn: !GetAtt SaveFunction.Arn
+
+  # Auto-stop: stops the RDS instance after IDLE_MINUTES with no connections, checked every hour.
+
+  AutoStopLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  AutoStopRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: autostop
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt AutoStopLogGroup.Arn
+              - Effect: Allow
+                Action: [rds:DescribeDBInstances, rds:StopDBInstance]
+                Resource: !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:${RdsInstanceId}
+              # CloudWatch metric reads take no resource ARN.
+              - Effect: Allow
+                Action: [cloudwatch:GetMetricStatistics, cloudwatch:GetMetricData]
+                Resource: "*"
+  AutoStopFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      PackageType: Image
+      Code:
+        ImageUri: !Sub ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${EcrRepositoryName}:${WorkerImageTag}
+      ImageConfig:
+        Command: [backend.worker.autostop.handler]
+      Role: !GetAtt AutoStopRole.Arn
+      MemorySize: 256
+      Timeout: 60
+      LoggingConfig:
+        LogGroup: !Ref AutoStopLogGroup
+      Environment:
+        Variables:
+          RDS_INSTANCE_ID: !Ref RdsInstanceId
+          IDLE_MINUTES: "60"
+  AutoStopSchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: scheduler.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: invoke-autostop
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt AutoStopFunction.Arn
+  AutoStopSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      ScheduleExpression: rate(1 hour)
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      Target:
+        Arn: !GetAtt AutoStopFunction.Arn
+        RoleArn: !GetAtt AutoStopSchedulerRole.Arn
+
+  # The laptop app's IAM user gets only this policy.
+  AppPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: What the Investor Intelligence app on the laptop needs in AWS mode.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: s3:PutObject
+            Resource: !Sub arn:${AWS::Partition}:s3:::${ExistingBucketName}/raw_reports/*
+          - Effect: Allow
+            Action: states:StartExecution
+            Resource: !Ref IngestionStateMachine
+          - Effect: Allow
+            Action: [dynamodb:PutItem, dynamodb:GetItem, dynamodb:UpdateItem]
+            Resource: !GetAtt TasksTable.Arn
+          - Effect: Allow
+            Action: [rds:StartDBInstance, rds:DescribeDBInstances]
+            Resource: !Sub arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:${RdsInstanceId}
+
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+  GitHubDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: GitHub Actions on main pushes images to the one ECR repository.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - CreateOidcProvider
+                - !Ref GitHubOidcProvider
+                - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepository}:ref:refs/heads/main
+      Policies:
+        - PolicyName: ecr-push
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # docker login needs a token from the account-wide endpoint.
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:InitiateLayerUpload
+                  - ecr:UploadLayerPart
+                  - ecr:CompleteLayerUpload
+                  - ecr:PutImage
+                Resource: !Sub arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/${EcrRepositoryName}
+
+Outputs:
+  StateMachineArn:
+    Description: STEP_FUNCTIONS_STATE_MACHINE_ARN in .env
+    Value: !Ref IngestionStateMachine
+  TasksTableName:
+    Description: DYNAMODB_TASKS_TABLE in .env
+    Value: !Ref TasksTable
+  AppPolicyArn:
+    Description: Attach this to the laptop app's IAM user
+    Value: !Ref AppPolicy
+  GitHubRoleArn:
+    Description: AWS_ROLE_ARN secret for GitHub Actions
+    Value: !GetAtt GitHubDeployRole.Arn
