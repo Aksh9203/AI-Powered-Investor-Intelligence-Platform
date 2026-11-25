@@ -7,7 +7,6 @@ import pytest
 # Set before any backend import: Settings is lru_cached, and env vars win over .env
 # (load_dotenv in postgres_sql never overrides them either).
 os.environ.update({
-    "LLM_PROVIDER": "gemini",
     "GEMINI_API_KEY": "",
     "API_KEY": "",
     "SENTRY_DSN": "",

@@ -168,8 +168,8 @@ async def lifespan(app: FastAPI):
     """
     logger.info("Initializing AWS Investor Intelligence Platform...")
     logger.info(f"Target AWS Region: {settings.AWS_REGION}")
-    logger.info(f"Bedrock Text Model: {settings.BEDROCK_TEXT_MODEL_ID}")
-    logger.info(f"Bedrock Embedding Model: {settings.BEDROCK_EMBEDDING_MODEL_ID}")
+    logger.info(f"Gemini Text Model: {settings.GEMINI_MODEL_ID}")
+    logger.info(f"Gemini Embedding Model: {settings.GEMINI_EMBEDDING_MODEL_ID}")
     logger.info(f"S3 Bucket: {settings.S3_BUCKET_NAME}")
 
     if check_database_connection():
@@ -260,7 +260,7 @@ def health_check():
         "service": settings.APP_NAME,
         "database_connected": db_ok,
         "aws_region": settings.AWS_REGION,
-        "bedrock_model": settings.BEDROCK_TEXT_MODEL_ID
+        "llm_model": settings.GEMINI_MODEL_ID
     }
 
 

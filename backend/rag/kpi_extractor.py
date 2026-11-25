@@ -8,7 +8,7 @@ from backend.llm import get_llm_client
 class KPIExtractor:
     """
     Extracts structured financial metrics, key growth drivers,
-    and major risk factors from financial reports using Amazon Bedrock Claude 3 Haiku.
+    and major risk factors from financial reports using Gemini.
     """
 
     SYSTEM_PROMPT = """You are a Principal Financial Analyst and SEC filing specialist.
@@ -50,7 +50,7 @@ If any specific metric is missing in the excerpt, provide null for numbers and "
         year_hint: Optional[str] = None
     ) -> Dict[str, Any]:
         """
-        Extracts financial KPIs from document text using Claude 3 Haiku.
+        Extracts financial KPIs from document text using Gemini.
         """
         # Trim or summarize input text to fit within token budget (e.g. first 12,000 chars)
         context_slice = document_text[:15000]
