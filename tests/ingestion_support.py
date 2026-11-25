@@ -1,7 +1,7 @@
 """Fakes and fixtures shared by the ingestion tests.
 
-No LLM, S3 or Step Functions call leaves the process: the clients are replaced at their
-boundaries. Postgres tests use the `pg` fixture: a fresh database on the server named by
+No LLM, S3, Step Functions or DynamoDB call leaves the process: the clients are replaced at their
+boundaries, and DynamoDB runs on a botocore Stubber with dummy credentials. Postgres tests use the `pg` fixture: a fresh database on the server named by
 TEST_DATABASE_URL, dropped afterwards. They skip when it is unset or unreachable.
 """
 import json
@@ -9,9 +9,12 @@ import sys
 import time
 import uuid
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
+import boto3
 import pymupdf
 import pytest
+from botocore.stub import Stubber
 from sqlalchemy import create_engine, text
 
 import backend.rag  # noqa: F401  (package __init__ shadows the submodule names, so use sys.modules)
@@ -190,25 +193,57 @@ class FakeTaskStore:
                                   updated_at=datetime.now(timezone.utc).isoformat())
         self.history.append((status, message))
 
-    def set_execution_arn(self, task_id, execution_arn):
-        self.rows[task_id]["execution_arn"] = execution_arn
-
     def get_task(self, task_id):
         row = self.rows.get(task_id)
         return dict(row) if row else None
 
 
-def install_task_store(monkeypatch):
+def install_task_store(monkeypatch, store=None):
+    """Makes `store` (default: a fresh FakeTaskStore) back backend.database.tasks."""
     import backend.database.tasks as tasks
-    store = FakeTaskStore()
-    for name in ("create_task", "update_task", "set_execution_arn", "get_task"):
-        monkeypatch.setattr(tasks, name, getattr(store, name))
+    store = store or FakeTaskStore()
+    for name in ("create_task", "update_task", "set_execution", "get_task"):
+        monkeypatch.setattr(tasks, name, getattr(store, name, None))
     return store
 
 
 @pytest.fixture
 def task_store(monkeypatch):
     return install_task_store(monkeypatch)
+
+
+@pytest.fixture
+def dynamo(monkeypatch):
+    """
+    The DynamoDB task store on a stubbed client, installed as backend.database.tasks. Queue
+    responses on `.stub`; `.sent` lists each (operation, params) the app sent, in order.
+    """
+    import backend.database.tasks as tasks
+    store = tasks.DynamoDBTaskStore("tasks-test")
+    store._client = boto3.client("dynamodb", region_name="us-east-1",
+                                 aws_access_key_id="testing", aws_secret_access_key="testing")
+    sent = []
+    store._client.meta.events.register(
+        "provide-client-params.dynamodb.*", lambda params, model, **kw: sent.append((model.name, dict(params))))
+    install_task_store(monkeypatch, store)
+    with Stubber(store._client) as stub:
+        yield SimpleNamespace(store=store, stub=stub, sent=sent)
+        stub.assert_no_pending_responses()
+
+
+def dynamo_item(task_id="t1", status="queued", progress=0, message=None, data=None, execution_arn=None):
+    """A task item as DynamoDB returns it: what the app or the state machine wrote."""
+    item = {"task_id": {"S": task_id}, "filename": {"S": "a.pdf"}, "mode": {"S": "aws"},
+            "status": {"S": status}, "progress": {"N": str(progress)},
+            "created_at": {"S": "2026-11-25T10:00:00+00:00"}, "updated_at": {"S": "2026-11-25T10:00:05+00:00"},
+            "expires_at": {"N": "1766656800"}}
+    if message is not None:
+        item["message"] = {"S": message}
+    if data is not None:
+        item["data"] = {"S": json.dumps(data)}
+    if execution_arn is not None:
+        item["execution_arn"] = {"S": execution_arn}
+    return item
 
 
 def run_pipeline(monkeypatch, pdf=None, filename="tesla-2023-10k.pdf"):
