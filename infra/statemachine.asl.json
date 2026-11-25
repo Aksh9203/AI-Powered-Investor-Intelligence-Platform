@@ -1,0 +1,202 @@
+{
+  "Comment": "AWS mode ingestion: Parse -> Extract -> Embed -> Save, with the task's status in DynamoDB.",
+  "StartAt": "MarkParsing",
+  "States": {
+    "MarkParsing": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Parameters": {
+        "TableName": "${TasksTable}",
+        "Key": {"task_id": {"S.$": "$.task_id"}},
+        "UpdateExpression": "SET #status = :status, #progress = :progress, #message = :message, #updated_at = :updated_at",
+        "ExpressionAttributeNames": {"#status": "status", "#progress": "progress", "#message": "message", "#updated_at": "updated_at"},
+        "ExpressionAttributeValues": {
+          ":status": {"S": "parsing"},
+          ":progress": {"N": "10"},
+          ":message": {"S": "Parsing financial document..."},
+          ":updated_at": {"S.$": "$$.State.EnteredTime"}
+        }
+      },
+      "ResultPath": null,
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "CheckCause"}],
+      "Next": "Parse"
+    },
+    "Parse": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {"FunctionName": "${ParseFunctionArn}", "Payload.$": "$"},
+      "OutputPath": "$.Payload",
+      "Retry": [
+        {"ErrorEquals": ["GeminiRateLimited"], "IntervalSeconds": 20, "BackoffRate": 2.0, "MaxAttempts": 5},
+        {"ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2.0, "MaxAttempts": 3}
+      ],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "CheckCause"}],
+      "Next": "MarkExtracting"
+    },
+    "MarkExtracting": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Parameters": {
+        "TableName": "${TasksTable}",
+        "Key": {"task_id": {"S.$": "$.task_id"}},
+        "UpdateExpression": "SET #status = :status, #progress = :progress, #message = :message, #updated_at = :updated_at",
+        "ExpressionAttributeNames": {"#status": "status", "#progress": "progress", "#message": "message", "#updated_at": "updated_at"},
+        "ExpressionAttributeValues": {
+          ":status": {"S": "extracting_kpis"},
+          ":progress": {"N": "30"},
+          ":message": {"S": "Extracting structured KPIs..."},
+          ":updated_at": {"S.$": "$$.State.EnteredTime"}
+        }
+      },
+      "ResultPath": null,
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "CheckCause"}],
+      "Next": "Extract"
+    },
+    "Extract": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {"FunctionName": "${ExtractFunctionArn}", "Payload.$": "$"},
+      "OutputPath": "$.Payload",
+      "Retry": [
+        {"ErrorEquals": ["GeminiRateLimited"], "IntervalSeconds": 20, "BackoffRate": 2.0, "MaxAttempts": 5},
+        {"ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2.0, "MaxAttempts": 3}
+      ],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "CheckCause"}],
+      "Next": "MarkEmbedding"
+    },
+    "MarkEmbedding": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Parameters": {
+        "TableName": "${TasksTable}",
+        "Key": {"task_id": {"S.$": "$.task_id"}},
+        "UpdateExpression": "SET #status = :status, #progress = :progress, #message = :message, #updated_at = :updated_at",
+        "ExpressionAttributeNames": {"#status": "status", "#progress": "progress", "#message": "message", "#updated_at": "updated_at"},
+        "ExpressionAttributeValues": {
+          ":status": {"S": "chunking_embedding"},
+          ":progress": {"N": "55"},
+          ":message": {"S.$": "States.Format('Generating embeddings & indexing in pgvector for {} ({})...', $.company, $.year)"},
+          ":updated_at": {"S.$": "$$.State.EnteredTime"}
+        }
+      },
+      "ResultPath": null,
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "CheckCause"}],
+      "Next": "Embed"
+    },
+    "Embed": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {"FunctionName": "${EmbedFunctionArn}", "Payload.$": "$"},
+      "OutputPath": "$.Payload",
+      "Retry": [
+        {"ErrorEquals": ["GeminiRateLimited"], "IntervalSeconds": 20, "BackoffRate": 2.0, "MaxAttempts": 5},
+        {"ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2.0, "MaxAttempts": 3}
+      ],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "CheckCause"}],
+      "Next": "MarkSaving"
+    },
+    "MarkSaving": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Parameters": {
+        "TableName": "${TasksTable}",
+        "Key": {"task_id": {"S.$": "$.task_id"}},
+        "UpdateExpression": "SET #status = :status, #progress = :progress, #message = :message, #updated_at = :updated_at",
+        "ExpressionAttributeNames": {"#status": "status", "#progress": "progress", "#message": "message", "#updated_at": "updated_at"},
+        "ExpressionAttributeValues": {
+          ":status": {"S": "saving_database"},
+          ":progress": {"N": "90"},
+          ":message": {"S": "Persisting metrics to PostgreSQL..."},
+          ":updated_at": {"S.$": "$$.State.EnteredTime"}
+        }
+      },
+      "ResultPath": null,
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "CheckCause"}],
+      "Next": "Save"
+    },
+    "Save": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {"FunctionName": "${SaveFunctionArn}", "Payload.$": "$"},
+      "OutputPath": "$.Payload",
+      "Retry": [
+        {"ErrorEquals": ["GeminiRateLimited"], "IntervalSeconds": 20, "BackoffRate": 2.0, "MaxAttempts": 5},
+        {"ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2.0, "MaxAttempts": 3}
+      ],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "CheckCause"}],
+      "Next": "MarkCompleted"
+    },
+    "MarkCompleted": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Parameters": {
+        "TableName": "${TasksTable}",
+        "Key": {"task_id": {"S.$": "$.task_id"}},
+        "UpdateExpression": "SET #status = :status, #progress = :progress, #message = :message, #updated_at = :updated_at, #data = :data",
+        "ExpressionAttributeNames": {"#status": "status", "#progress": "progress", "#message": "message", "#updated_at": "updated_at", "#data": "data"},
+        "ExpressionAttributeValues": {
+          ":status": {"S": "completed"},
+          ":progress": {"N": "100"},
+          ":message": {"S": "Document ingestion and KPI extraction completed successfully!"},
+          ":updated_at": {"S.$": "$$.State.EnteredTime"},
+          ":data": {"S.$": "$.data_json"}
+        }
+      },
+      "ResultPath": null,
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "CheckCause"}],
+      "End": true
+    },
+    "CheckCause": {
+      "Type": "Choice",
+      "Comment": "A Lambda handler's Cause is its JSON error payload; other errors carry plain text.",
+      "Choices": [{"Variable": "$.error.Cause", "StringMatches": "{*}", "Next": "ParseCause"}],
+      "Default": "UseErrorName"
+    },
+    "ParseCause": {
+      "Type": "Pass",
+      "Parameters": {"payload.$": "States.StringToJson($.error.Cause)"},
+      "ResultPath": "$.cause",
+      "Next": "CheckErrorMessage"
+    },
+    "CheckErrorMessage": {
+      "Type": "Choice",
+      "Choices": [{"Variable": "$.cause.payload.errorMessage", "IsPresent": true, "Next": "UseErrorMessage"}],
+      "Default": "UseErrorName"
+    },
+    "UseErrorMessage": {
+      "Type": "Pass",
+      "Parameters": {"text.$": "$.cause.payload.errorMessage"},
+      "ResultPath": "$.reason",
+      "Next": "MarkFailed"
+    },
+    "UseErrorName": {
+      "Type": "Pass",
+      "Parameters": {"text.$": "$.error.Error"},
+      "ResultPath": "$.reason",
+      "Next": "MarkFailed"
+    },
+    "MarkFailed": {
+      "Type": "Task",
+      "Comment": "progress is left as the last step wrote it.",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Parameters": {
+        "TableName": "${TasksTable}",
+        "Key": {"task_id": {"S.$": "$.task_id"}},
+        "UpdateExpression": "SET #status = :status, #message = :message, #updated_at = :updated_at",
+        "ExpressionAttributeNames": {"#status": "status", "#message": "message", "#updated_at": "updated_at"},
+        "ExpressionAttributeValues": {
+          ":status": {"S": "failed"},
+          ":message": {"S.$": "States.Format('Ingestion failed: {}', $.reason.text)"},
+          ":updated_at": {"S.$": "$$.State.EnteredTime"}
+        }
+      },
+      "ResultPath": null,
+      "Next": "IngestionFailed"
+    },
+    "IngestionFailed": {
+      "Type": "Fail",
+      "Error": "IngestionFailed",
+      "Cause": "See the task's message in DynamoDB."
+    }
+  }
+}
