@@ -2,6 +2,7 @@ import hmac
 import logging
 from typing import Optional
 from fastapi import Request, HTTPException, Security, WebSocket, status
+from fastapi.requests import HTTPConnection
 from fastapi.security import APIKeyHeader
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -21,6 +22,17 @@ limiter = Limiter(
     storage_uri="memory://",
     headers_enabled=False
 )
+
+
+def apply_default_rate_limit(connection: HTTPConnection) -> None:
+    """
+    App-wide dependency: RATE_LIMIT_PER_MINUTE for every HTTP route without its own @limiter.limit
+    or @limiter.exempt. Not SlowAPIMiddleware: it runs before routing and can't see routes that
+    live inside included routers, so it skips them.
+    """
+    endpoint = connection.scope["endpoint"]
+    if connection.scope["type"] == "http" and f"{endpoint.__module__}.{endpoint.__name__}" not in limiter._route_limits:
+        limiter._check_request_limit(Request(connection.scope), endpoint, in_middleware=True)
 
 # ---------------------------------------------------------------------------
 # API Key Authentication

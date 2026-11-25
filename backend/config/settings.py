@@ -55,7 +55,7 @@ class Settings(BaseSettings):
 
     # Security & Rate Limiting (Tier 3)
     API_KEY: Optional[str] = None
-    ALLOWED_ORIGINS: str = "*"
+    ALLOWED_ORIGINS: str = "http://localhost:8000,http://127.0.0.1:8000"
     RATE_LIMIT_PER_MINUTE: str = "30/minute"
 
     # Observability (Tier 4)
