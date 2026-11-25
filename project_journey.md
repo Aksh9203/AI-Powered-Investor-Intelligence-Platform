@@ -1,191 +1,95 @@
-# Project Journey: AI-Powered Investor Intelligence Platform
+# Project journey and design notes
 
-> **From Passive RAG to Active Autonomous Financial Intelligence:** An Architectural Evolution and Engineering Log
-
----
-
-## Executive Summary
-
-The **AI-Powered Investor Intelligence Platform** was conceived to solve a critical limitation in financial document analysis: while traditional Retrieval-Augmented Generation (RAG) tools can answer questions about documents a user manually uploads, they remain fundamentally *passive*. In real-world capital markets, investment analysts and equity researchers spend hours discovering, downloading, and formatting SEC filings across multi-year reporting cycles before analysis can even begin.
-
-This journey log documents the strategic decisions, architectural milestones, and engineering solutions that transformed a legacy reference concept into a production-grade, event-driven **Dual-Ingestion Active Intelligence Platform** powered by Amazon Web Services (AWS) and modern agentic AI.
+These notes explain the main design choices in the platform, what each choice costs, and what is not built yet. The history comes from `git log --all`.
 
 ---
 
-## The Strategic Architecture Pivot
+## The problem
 
-### The Starting Point: Legacy Cloud Reference
-The initial architectural blueprint relied on a fragmented, multi-vendor cloud setup:
-* **LLM Engine:** Azure OpenAI (GPT-4 / GPT-3.5)
-* **Search Engine:** Azure AI Search
-* **Database:** Azure SQL Database
-* **Orchestration:** Manual synchronous pipeline
-* **Deployment:** Azure Kubernetes Service (AKS)
-
-### The Pivot: Cost-Optimized, Event-Driven AWS Architecture
-To achieve near-instant inference speed, reduce operational cloud expenditure by over 70%, and support autonomous agentic workflows, the platform was migrated to an AWS-native stack:
-
-| Component | Legacy Reference | Modernized AWS Architecture | Key Engineering Benefit |
-| :--- | :--- | :--- | :--- |
-| **Generative LLM** | Azure OpenAI GPT-4 | **Amazon Bedrock (Claude 3 Haiku)** | Sub-second latency, native tool calling via Converse API, lowest token cost. |
-| **Embeddings** | Azure OpenAI text-embedding-ada-002 | **Amazon Bedrock (Titan Embeddings v2)** | 1536-dimensional dense vector embeddings with zero vendor lock-in. |
-| **Vector & Relational Store** | Split (Azure AI Search + Azure SQL) | **Amazon RDS PostgreSQL + `pgvector`** | Unified database instance eliminating dual-database synchronization overhead. |
-| **Object Storage** | Local / Azure Blob | **Amazon S3** | Durable, immutable raw PDF intake and document staging. |
-| **Pipeline Orchestration** | Synchronous REST calls | **AWS Step Functions** | Asynchronous, resilient state machine preventing timeouts on heavy filings. |
-| **Live User Feedback** | Polling endpoints | **FastAPI WebSockets** | Real-time event streaming during long-running ingestion. |
-| **Tooling & Environment** | Standard pip / conda | **Astral `uv` (Python 3.12)** | 10x faster deterministic dependency resolution and reproducible builds. |
+A typical retrieval-augmented generation (RAG) tool answers questions about documents that a user uploads. The user still has to find, download, and upload each filing first. This platform pairs PDF upload with a research agent that looks up a company's SEC filings and its Yahoo Finance market data.
 
 ---
 
-## Key Innovation: The Dual-Ingestion Active Pipeline
+## History from git
 
-During Phase 1 planning, we identified that an investor intelligence platform must handle two fundamentally distinct corporate data sources:
-
-```text
-                           +---------------------------------------------------+
-                           |            Dual-Ingestion Intake System           |
-                           +---------------------------------------------------+
-                                            /                 \
-                                           /                   \
-                                          v                     v
-                        +----------------------+    +-----------------------+
-                        |  Autonomous Agent    |    |  Manual Upload Portal |
-                        |  (Public Companies)  |    |  (Private / M&A Data) |
-                        +----------------------+    +-----------------------+
-                                  |                             |
-                       Resolves CIK & Ticker          Uploads proprietary
-                       Queries SEC EDGAR API          PDF via Web Dashboard
-                       Pulls 5-Year 10-Ks                       |
-                                  \                             /
-                                   \                           /
-                                    v                         v
-                           +---------------------------------------------------+
-                           |       Unified Asynchronous Ingestion Engine       |
-                           |   (S3 -> Step Functions -> Parser -> pgvector)    |
-                           +---------------------------------------------------+
-```
-
-1. **Autonomous Public Research:** Instead of searching EDGAR manually, an analyst types *"Give me a research dossier on Tesla and Apple"*. The agent autonomously resolves tickers to official SEC CIKs, interfaces directly with the SEC EDGAR Submissions API, downloads up to 5 consecutive years of 10-K filings, and kicks off parsing and extraction.
-2. **Confidential Proprietary Intake:** For pitch books, private equity portfolio audits, and internal M&A valuation memos, analysts drag and drop PDFs directly into the platform.
-
-Both ingestion vectors funnel into the same standardized vector and relational schemas.
+* **7d20ada, 2026-09-20.** The first commit. It already holds S3 upload, a Step Functions trigger, PostgreSQL with `pgvector` at `vector(1536)`, FastAPI with WebSockets, and the dashboard. No commit in the repository holds Azure code or configuration.
+* **2026-10-11.** The GitHub Actions workflow (4c59394), the optional API key, the rate limits, and the non-root container user (b5e8788).
+* **2026-10-12.** Google Gemini 2.5 Flash (8512373) and the Yahoo Finance tool (0e5edc8).
+* **2026-11-17 onward.** CI runs the offline pytest suite on every pull request (29fe252). Then a series of test-first fixes covers the agent loop, failed ingestion steps, `DATABASE_URL`, company resolution, chat routing, and the dashboard.
 
 ---
 
-## Detailed Chronological Milestones
+## Design choices and their trade-offs
 
-### Phase 1: Problem Definition & Architecture Strategy
-* **Status:** `Completed`
-* **Objective:** Define real-world requirements for financial statement analysis beyond basic document chat.
-* **Key Decisions:**
-  * Selected annual reports (Form 10-K) and quarterly reports (Form 10-Q) as primary targets.
-  * Formulated the Dual-Ingestion strategy: Agentic SEC EDGAR fetching + Manual document intake.
-  * Replaced split vector/relational databases with a single PostgreSQL instance using `pgvector`.
+### One PostgreSQL database for vectors and metrics
 
----
+`document_embeddings` and `financial_metrics` live in the same PostgreSQL database. One SQL query in `backend/vectorstore/pgvector_store.py` filters chunks by company and year and orders them by cosine distance. There is one database to run and back up.
 
-### Phase 2: Modern Python Environment & Dependency Locking
-* **Status:** `Completed`
-* **Objective:** Establish a high-performance, deterministic development environment.
-* **Activities:**
-  * Adopted Astral `uv` for blazing-fast virtual environment creation and package management under Python 3.12.
-  * Locked core production dependencies: `fastapi`, `uvicorn`, `boto3`, `sqlalchemy`, `pgvector`, `psycopg2-binary`, `pymupdf`, `jinja2`, and `httpx`.
-  * Configured `.env.example` templates covering AWS region parameters, Bedrock model IDs, PostgreSQL connection parameters, and SEC compliance headers.
+The cost is that the schema has no vector index yet, so every search scans every chunk. On a 22-core laptop, a search takes about 10 ms at 1,000 chunks and about 190 ms at 100,000 (see benchmarks/). A dedicated vector database would ship an approximate-nearest-neighbour index. Planned, not built yet: an `ivfflat` index on `embedding`.
 
----
+### One LLM: Gemini 2.5 Flash
 
-### Phase 3: Relational & Vector Data Modeling (PostgreSQL + `pgvector`)
-* **Status:** `Completed`
-* **Objective:** Consolidate high-dimensional vector embeddings and structured accounting metrics in a unified database.
-* **Deliverables:**
-  * [`backend/database/postgres_sql.py`](backend/database/postgres_sql.py): Robust SQLAlchemy engine with automatic URL password escaping, connection pooling, and configurable SSL modes.
-  * [`backend/database/create_table.py`](backend/database/create_table.py): Automated DDL execution for `CREATE EXTENSION IF NOT EXISTS vector` and schema provisioning.
-  * [`document_embeddings`](backend/vectorstore/pgvector_store.py): Table storing chunk text, document name, metadata, and 1536-dimensional Titan vectors with IVFFlat cosine indexing.
-  * [`financial_metrics`](backend/database/metrics.py): Table storing company, year, Revenue, Net Income, Operating Cash Flow, Total Assets/Liabilities, and JSONB `risk_factors` and `growth_drivers`.
-  * [`backend/database/save_metrics.py`](backend/database/save_metrics.py): High-resilience financial metric parser handling formatted monetary values (`$383.29B`), raw integers, and accounting parenthetical negatives `(1,234.50)`.
+`backend/llm/gemini_client.py` calls Gemini 2.5 Flash for chat, the research agent, and KPI extraction. It calls `gemini-embedding-001` for embeddings. Gemini can run on its free tier within its quotas. The column is fixed at `vector(1536)`, so the client asks for 1536 values and pads or cuts the output to fit.
 
----
+The cost is that no other LLM takes over when Gemini fails. Uploads fail, and chat falls back to the templates that the section on fallbacks describes.
 
-### Phase 4: Document Parsing & S3 Cloud Staging
-* **Status:** `Completed`
-* **Objective:** Transform complex multi-page financial PDFs into clean, structured text representations.
-* **Deliverables:**
-  * [`backend/ingestion/document_parser.py`](backend/ingestion/document_parser.py): PyMuPDF (`fitz`) engine extracting document layout, page boundaries, and section headers.
-  * [`backend/ingestion/s3_upload.py`](backend/ingestion/s3_upload.py): Asynchronous S3 document staging storing raw files under `raw_filings/{company}/{year}/`.
-  * [`backend/ingestion/step_functions_trigger.py`](backend/ingestion/step_functions_trigger.py): Boto3 state machine trigger orchestrating multi-step background processing.
+### Local mode runs in the API process, and AWS mode is being built
 
----
+By default, `POST /api/upload` saves the PDF to local disk and runs the pipeline in a FastAPI background task inside the API process. The steps run in this order: parse, extract KPIs, chunk and embed, and save. The task state lives in the `ingestion_tasks` table, and `/ws/ingestion/{task_id}` polls that table to send progress to the dashboard.
 
-### Phase 5: Financial Chunking & Bedrock Titan Embeddings
-* **Status:** `Completed`
-* **Objective:** Slice lengthy financial disclosures into semantically coherent segments and generate embeddings.
-* **Deliverables:**
-  * [`backend/rag/chunker.py`](backend/rag/chunker.py): Structure-aware text chunker with configurable token windows and overlap to ensure financial tables and footnote contexts remain unbroken.
-  * [`backend/llm/bedrock_client.py`](backend/llm/bedrock_client.py): Unified Bedrock client invoking `amazon.titan-embed-text-v1/v2:0` for embedding generation with automated dimension normalization.
+Being built: AWS mode. Today AWS mode only uploads the PDF to S3 and starts a Step Functions run whose state machine is not in the repository. In the planned design, the app writes the task to a DynamoDB table and starts a Step Functions run. Step Functions runs parse, embed, extract, and save as four AWS Lambda steps from one worker image in Amazon ECR. After each step, Step Functions updates the task status in DynamoDB, and the app polls DynamoDB for progress. Only the save step runs inside the VPC of an existing Amazon RDS for PostgreSQL instance (PostgreSQL 18.3 with `pgvector`, db.t4g.micro), and it writes chunks and metrics there. The web app keeps running on your own machine and reaches the database over its public endpoint with SSL. The security group allows only your IP address. The database stays stopped when idle, and an hourly auto-stop Lambda stops it after 60 minutes with no connections.
 
----
+The costs are these:
 
-### Phase 6: Automated KPI Extraction & Disclosure Analysis
-* **Status:** `Completed`
-* **Objective:** Extract audited financial figures and strategic narrative disclosures using LLMs.
-* **Deliverables:**
-  * [`backend/rag/kpi_extractor.py`](backend/rag/kpi_extractor.py): Zero-shot financial extraction prompt powered by Claude 3 Haiku that reliably parses Item 1A (Risk Factors), Item 7 (MD&A), and Consolidated Financial Statements.
-  * Automated JSON schema enforcement ensuring clean insertion into the `financial_metrics` table.
+* In local mode, a long upload holds work inside an API worker.
+* The container runs 2 Uvicorn workers, and each worker keeps its own `/ws/status` subscribers. A `/ws/status` client sees only the uploads that its worker handles. The dashboard uses the per-upload socket for that reason.
+
+### The agent looks things up, and ingestion stays manual
+
+The research agent has four tools: `lookup_company_ticker`, `fetch_sec_10k_filings`, `fetch_live_market_data`, and `query_processed_metrics`. It uses the Gemini SDK's automatic function calling.
+
+The SEC tool lists recent 10-K filings, 5 by default, with links. The agent does not download or ingest them. `download_filing_content` in `backend/tools/sec_edgar_tool.py` has no caller. As a result, stored KPIs for a company exist only after a user uploads its 10-K. Planned, not built yet: you type a company name in the dashboard search bar, and the app fetches that company's filing and shows its data on the dashboard. Also planned: 10-Q filings in the SEC search.
+
+### KPI extraction reads the first 15,000 characters
+
+`backend/rag/kpi_extractor.py` sends `document_text[:15000]` to the LLM and asks for one JSON object. This keeps each extraction to one bounded prompt. In a full 10-K, Item 1A, Item 7, and the financial statements can sit past that point, so extraction can miss them. The code rejects output that is not a JSON object and stores missing fields as NULL. No accuracy evaluation exists yet.
+
+### Chunking by characters
+
+`backend/rag/chunker.py` builds windows of 1,000 characters with 150 characters of overlap. It splits on paragraphs first and on sentences when a paragraph is too long. It does not detect tables or footnotes, so a chunk boundary can cut through one.
+
+### Fallbacks for chat, not for ingestion
+
+When Gemini fails, the agent answers with a template report of its tool results. RAG chat answers from a template of the selected company's metrics when the app has them, and otherwise it returns no answer. The template says whether the metrics come from an uploaded 10-K or from sample data. The dashboard labels a template answer "Template fallback (no LLM)" and marks it as degraded. Ingestion has no fallback. Without a working LLM key, an upload task ends as `failed`. Chat stays usable in tests and demos without a key, and the database never receives invented KPIs.
+
+### Security defaults
+
+* The API key is optional. When `API_KEY` is empty, the API is open in every environment. When it is set, protected routes accept the key in the `X-API-Key` header or the `?api_key=` query parameter.
+* Rate limits allow 20 requests per minute on chat and 10 on upload. The other API routes use `RATE_LIMIT_PER_MINUTE`. Each worker keeps its counters in memory.
+* CORS allows only the local dashboard origins by default. `ALLOWED_ORIGINS=*` allows every origin without credentials.
+* The container runs as the system user `appuser`. The UID is not fixed.
+
+### uv and Python 3.12
+
+The Docker build and CI install dependencies with `uv` on Python 3.12. The builds install `requirements.txt`, which uses `>=` ranges. `uv.lock` exists, but no build uses it, so two builds can resolve different versions.
+
+### Offline tests
+
+The tests use fake LLM clients (`tests/llm_fakes.py`) and stub the SEC and Yahoo Finance tools. The one live Yahoo Finance test runs only with `-m live`. Database tests need `TEST_DATABASE_URL`, and dashboard tests need Node.js. CI has no PostgreSQL, so the database tests skip there.
 
 ---
 
-### Phase 7: SEC EDGAR Integration & Autonomous Research Agent
-* **Status:** `Completed`
-* **Objective:** Build an autonomous equity research agent capable of executing multi-turn reasoning and tool invocation.
-* **Deliverables:**
-  * [`backend/tools/ticker_tool.py`](backend/tools/ticker_tool.py): Fast company-to-CIK resolution using offline mappings of Fortune 500 / tech leaders with fallback to the SEC official JSON database.
-  * [`backend/tools/sec_edgar_tool.py`](backend/tools/sec_edgar_tool.py): Direct SEC EDGAR Submissions API client adhering to institutional User-Agent declaration standards (`User-Agent: SampleCompany AdminContact@domain.com`).
-  * [`backend/agents/research_agent.py`](backend/agents/research_agent.py): Full Bedrock Converse Tool Calling loop coordinating `lookup_company_ticker`, `fetch_sec_10k_filings`, and `query_processed_metrics`.
-  * **Deterministic Fallback Engine:** Built-in resilience guaranteeing continuous analytical output even when AWS credentials or temporary network sessions expire.
+## Being built
 
----
+* AWS mode: S3 for uploads, Step Functions with four Lambda steps from one worker image in Amazon ECR, task status in DynamoDB, and an existing Amazon RDS for PostgreSQL instance that an hourly auto-stop Lambda stops after 60 minutes with no connections.
+* A multi-stage dockerfile with a Lambda worker stage.
+* CI that pushes images to ECR through a GitHub OIDC role, with no static AWS keys.
 
-### Phase 8: Dual-Mode Conversational Gateway
-* **Status:** `Completed`
-* **Objective:** Expose a unified conversational API that intelligently handles both live web research and grounded document QA.
-* **Deliverables:**
-  * [`backend/routes/chat.py`](backend/routes/chat.py): Dual-mode routing that analyzes user queries:
-    * *Agentic Research Route:* Triggered for broad research ("Give me a report on Tesla", "Fetch 10-K filings").
-    * *Grounded RAG Route:* Performs cosine similarity search across `document_embeddings` and injects exact context excerpts into Claude 3 Haiku.
-  * Supported across both `/api/chat` and `/chat` for frontend and external client compatibility.
+## Not built yet
 
----
-
-### Phase 9: Real-Time Event Streaming & Executive Dashboard
-* **Status:** `Completed`
-* **Objective:** Provide analysts with an intuitive, executive-grade dashboard and real-time processing visibility.
-* **Deliverables:**
-  * [`backend/routes/websocket.py`](backend/routes/websocket.py): WebSockets connection manager streaming live progress notifications during multi-step ingestion.
-  * [`frontend/templates/dashboard.html`](frontend/templates/dashboard.html): High-fidelity financial dashboard featuring KPI metric summary cards, comparative performance charts, risk/growth breakdown panels, and an interactive analyst chatbot.
-
----
-
-### Phase 10: Containerization, Automated Verification & Documentation
-* **Status:** `Completed`
-* **Objective:** Containerize the application and achieve 100% automated test verification.
-* **Deliverables:**
-  * [`dockerfile`](dockerfile): Production-ready multi-stage container running `backend.app:app` on port 8000.
-  * [`tests/test_agent_and_tools.py`](tests/test_agent_and_tools.py): Unit test suite verifying ticker resolution, SEC tool queries, and Bedrock agent fallback.
-  * [`tests/test_api.py`](tests/test_api.py): Integration test suite verifying `/health`, `GET /`, `/api/metrics`, `/chat` agent mode, and `/api/chat` RAG mode.
-  * [`README.md`](README.md): Comprehensive system architecture, data flows, database DDL schemas, and deployment operations guide.
-
----
-
-## Architectural Lessons & Key Insights
-
-1. **Consolidated Databases Outperform Split Architectures for Financial RAG:**
-   Separating vector search (e.g., Azure AI Search) from relational time-series databases (e.g., Azure SQL) created synchronization drift and double billing. Consolidating both into PostgreSQL with `pgvector` drastically simplified the data architecture while enabling single-query hybrid search (filtering by company/year while searching vector similarity).
-
-2. **Claude 3 Haiku Delivers Optimal Economics for Document Intelligence:**
-   Processing hundreds of pages of financial disclosures requires substantial token throughput. Claude 3 Haiku provided near-instant responses with sub-dollar costs per company report, matching the accuracy of larger models when guided by precise system prompts.
-
-3. **Active Agentic Retrieval Eliminates User Friction:**
-   Standard RAG applications fail in enterprise settings when users find the manual document upload process tedious. Giving the agent the autonomous ability to fetch filings directly from SEC EDGAR transforms the user experience from a passive document reader into an automated equity analyst.
-
-4. **Deterministic Fallbacks Guarantee High Availability:**
-   Cloud AI APIs and network-bound tools can encounter rate limits or credential expiration. Embedding deterministic local fallbacks into the agent ensures the platform remains operational and testable under all conditions.
+* The dashboard search bar that takes a company name, fetches that company's filing, and shows its data.
+* 10-Q filings in the agent's SEC search.
+* A vector index on `document_embeddings`.
+* Beta and moving averages in the Yahoo Finance tool.
+* A fixed numeric UID.
+* Builds pinned to `uv.lock`.
