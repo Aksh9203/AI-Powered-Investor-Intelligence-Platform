@@ -42,7 +42,7 @@ This section reads the committed run, [results/2026-11-23-dd60290.md](results/20
 
 ## What it does not measure
 
-- LLM latency and cost. Embeddings, KPI extraction and chat answers need a Gemini or Bedrock key, which the benchmark never has. Those calls usually dominate real upload processing and chat latency.
+- LLM latency and cost. Embeddings, KPI extraction and chat answers need a Gemini key, which the benchmark never has. Those calls usually dominate real upload processing and chat latency.
 - Full upload processing. Only the time to accept the upload is measured.
 - An indexed vector search. The schema has no HNSW or IVFFlat index, so these numbers describe a sequential scan.
 - Production hardware. The numbers come from one developer machine running Docker, with the client, app and database sharing it, and no network between them.

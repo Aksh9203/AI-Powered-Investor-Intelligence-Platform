@@ -1,7 +1,7 @@
 import os
 from functools import lru_cache
 from typing import Optional
-from pydantic import field_validator, model_validator
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,19 +33,13 @@ class Settings(BaseSettings):
     # Amazon DynamoDB table holding task status in AWS mode (required when the ARN above is set)
     DYNAMODB_TASKS_TABLE: Optional[str] = None
 
-    # LLM Provider: 'gemini' (Free Google AI Studio) or 'bedrock' (AWS Bedrock)
-    LLM_PROVIDER: str = "gemini"
+    # Google Gemini (Free Google AI Studio), the only LLM
     GEMINI_API_KEY: Optional[str] = None
     GEMINI_MODEL_ID: str = "gemini-2.5-flash"
     GEMINI_EMBEDDING_MODEL_ID: str = "gemini-embedding-001"
 
     # SEC EDGAR User-Agent (Free official SEC access requirement)
     SEC_EDGAR_USER_AGENT: str = "InvestorIntelligencePlatform research@investor-intelligence.com"
-
-    # Amazon Bedrock Models (strictly adhere to project directive)
-    BEDROCK_TEXT_MODEL_ID: str = "anthropic.claude-3-haiku-20240307-v1:0"
-    BEDROCK_EMBEDDING_MODEL_ID: str = "amazon.titan-embed-text-v1"
-    BEDROCK_EMBEDDING_DIM: int = 1536
 
     # Amazon RDS PostgreSQL (with pgvector)
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/investor_intelligence"
@@ -62,14 +56,6 @@ class Settings(BaseSettings):
 
     # Observability (Tier 4)
     SENTRY_DSN: Optional[str] = None
-
-    @field_validator("LLM_PROVIDER")
-    @classmethod
-    def _known_llm_provider(cls, value: str) -> str:
-        provider = value.lower()
-        if provider not in ("gemini", "bedrock"):
-            raise ValueError(f"LLM_PROVIDER must be 'gemini' or 'bedrock', got {value!r}")
-        return provider
 
     @model_validator(mode="after")
     def _aws_mode_has_a_tasks_table(self) -> "Settings":
