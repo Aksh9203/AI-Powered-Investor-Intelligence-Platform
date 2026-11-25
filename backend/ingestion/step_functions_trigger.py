@@ -1,7 +1,7 @@
 import json
 import logging
 import uuid
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 import boto3
 
 from backend.config.settings import get_settings
@@ -39,20 +39,13 @@ class StepFunctionsTrigger:
         task_id: str,
         s3_bucket: str,
         s3_key: str,
-        filename: str,
-        metadata: Optional[Dict[str, Any]] = None
+        filename: str
     ) -> Dict[str, Any]:
         """
         Starts execution of the Step Functions state machine (AWS mode only).
         Raises botocore errors; there is no local fallback.
         """
-        payload = {
-            "task_id": task_id,
-            "s3_bucket": s3_bucket,
-            "s3_key": s3_key,
-            "filename": filename,
-            "metadata": metadata or {}
-        }
+        payload = {"task_id": task_id, "bucket": s3_bucket, "key": s3_key, "filename": filename}
 
         execution_name = f"ingest-{task_id[:8]}-{uuid.uuid4().hex[:6]}"
 
