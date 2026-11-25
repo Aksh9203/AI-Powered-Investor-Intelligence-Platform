@@ -10,9 +10,8 @@ from pydantic import BaseModel, Field
 
 from backend.ingestion.s3_upload import s3_uploader
 from backend.ingestion.step_functions_trigger import step_functions_trigger
-from backend.ingestion.document_parser import document_parser, resolve_company_and_year
-from backend.rag.chunker import chunker
-from backend.rag.kpi_extractor import kpi_extractor
+from backend.ingestion.document_parser import document_parser
+from backend.ingestion import pipeline
 from backend.vectorstore.pgvector_store import vector_store
 from backend.config.security import limiter, verify_api_key
 from backend.database import tasks
@@ -62,23 +61,13 @@ def process_document_pipeline(
         report("extracting_kpis", 30, "Extracting structured KPIs...")
 
         # 2. Extract KPIs first: the LLM's company and year label the chunks and the metrics row
-        kpis = kpi_extractor.extract_kpis(
-            document_text=full_text,
-            company_hint=meta["company"],
-            year_hint=meta["year"]
-        )
-        company, year = resolve_company_and_year(kpis.get("company"), kpis.get("year"), meta)
-        kpis = dict(kpis, company=company, year=str(year))
+        kpis = pipeline.extract_kpis(full_text, meta)
+        company, year = kpis["company"], int(kpis["year"])
 
         report("chunking_embedding", 55, f"Generating embeddings & indexing in pgvector for {company} ({year})...")
 
         # 3. Chunk text and save to pgvector
-        chunks = chunker.chunk_text(
-            text=full_text,
-            company=company,
-            year=str(year),
-            document_id=s3_info.get("document_id", task_id)
-        )
+        chunks = pipeline.chunk(full_text, kpis, s3_info.get("document_id", task_id))
         vector_store.add_chunks(chunks, document_name=filename)
 
         report("saving_database", 90, "Persisting metrics to PostgreSQL...")
@@ -92,9 +81,7 @@ def process_document_pipeline(
 
     except Exception as exc:
         logger.exception(f"Ingestion task {task_id} failed")
-        # Driver errors can span many lines (SQL, parameters); clients get the first one.
-        reason = (str(exc).strip().splitlines() or [type(exc).__name__])[0][:200]
-        publish_status(task_id, "failed", progress, f"Ingestion failed: {reason}")
+        publish_status(task_id, "failed", progress, f"Ingestion failed: {pipeline.failure_reason(exc)}")
 
 
 @router.post("/upload", dependencies=[Depends(verify_api_key)])

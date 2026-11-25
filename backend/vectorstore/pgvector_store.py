@@ -36,23 +36,17 @@ class PgVectorStore:
         All-or-nothing: an embedding or database failure raises and stores no rows,
         so the return value is always the number of rows committed.
         """
-        if not chunks:
-            return 0
+        return self.insert_rows(self.embed_chunks(chunks, document_name))
 
-        engine = self._get_engine()
-        if not engine:
-            raise RuntimeError("Database unavailable: could not store document chunks")
-
-        insert_query = text("""
-        INSERT INTO document_embeddings (
-            document_name, chunk_text, chunk_metadata, embedding
-        )
-        VALUES (
-            :document_name, :chunk_text, :chunk_metadata, :embedding
-        )
-        """)
-
-        # Embed before opening the transaction so no connection is held across network calls.
+    def embed_chunks(
+        self,
+        chunks: List[Dict[str, Any]],
+        document_name: Optional[str] = None
+    ) -> List[Dict[str, str]]:
+        """
+        Embeds each non-empty chunk with Gemini. Returns JSON-safe document_embeddings rows;
+        an embedding failure raises.
+        """
         rows = []
         for chunk in chunks:
             content = chunk.get("content", "")
@@ -77,6 +71,28 @@ class PgVectorStore:
                 # pgvector literal '[0.1, 0.2, ...]'
                 "embedding": "[" + ",".join(str(f) for f in embedding) + "]"
             })
+        return rows
+
+    def insert_rows(self, rows: List[Dict[str, str]]) -> int:
+        """
+        Inserts rows from embed_chunks in one transaction, without calling Gemini.
+        All-or-nothing: returns the number of rows committed.
+        """
+        if not rows:
+            return 0
+
+        engine = self._get_engine()
+        if not engine:
+            raise RuntimeError("Database unavailable: could not store document chunks")
+
+        insert_query = text("""
+        INSERT INTO document_embeddings (
+            document_name, chunk_text, chunk_metadata, embedding
+        )
+        VALUES (
+            :document_name, :chunk_text, :chunk_metadata, :embedding
+        )
+        """)
 
         with engine.begin() as conn:
             for params in rows:
