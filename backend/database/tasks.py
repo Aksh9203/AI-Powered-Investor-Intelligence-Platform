@@ -135,7 +135,7 @@ class DynamoDBTaskStore:
         values = {":status": {"S": status}, ":progress": {"N": str(progress)},
                   ":now": {"S": datetime.now(timezone.utc).isoformat()},
                   ":completed": {"S": "completed"}, ":failed": {"S": "failed"}}
-        sets, removes = ["#status = :status", "progress = :progress", "updated_at = :now"], []
+        sets, removes = ["#status = :status", "#progress = :progress", "updated_at = :now"], []
         for name, value in (("message", message), ("data", None if data is None else json.dumps(data))):
             if value is None:
                 removes.append(f"#{name}")
@@ -148,7 +148,8 @@ class DynamoDBTaskStore:
                 Key={"task_id": {"S": task_id}},
                 UpdateExpression="SET " + ", ".join(sets) + (" REMOVE " + ", ".join(removes) if removes else ""),
                 ConditionExpression="attribute_exists(task_id) AND NOT (#status IN (:completed, :failed))",
-                ExpressionAttributeNames={"#status": "status", "#message": "message", "#data": "data"},
+                ExpressionAttributeNames={"#status": "status", "#progress": "progress", "#message": "message",
+                                          "#data": "data"},
                 ExpressionAttributeValues=values,
             )
         except ClientError as exc:
