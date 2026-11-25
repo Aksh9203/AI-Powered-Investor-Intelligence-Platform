@@ -3,9 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from types import SimpleNamespace
 
-import botocore.session
 import pytest
-from botocore.validate import ParamValidator
 from fastapi.testclient import TestClient
 
 from backend.agents.research_agent import research_agent
@@ -65,23 +63,6 @@ def test_rag_prompt_quotes_stored_risk_factors_whole(db_with_one_row, monkeypatc
 
     assert "Risk Factors: Macroeconomic conditions\n" in prompts[0], prompts[0]
     assert "Growth Drivers: Services revenue\n" in prompts[0], prompts[0]
-
-
-def test_metrics_tool_result_passes_bedrock_converse_validation(db_with_one_row):
-    result = research_agent.execute_tool("query_processed_metrics", {"company": "Apple"})
-    assert result["success"] and result["metrics"]
-
-    # Validates against the bundled bedrock-runtime model offline, the same check boto3 runs before sending.
-    converse = botocore.session.get_session().get_service_model("bedrock-runtime").operation_model("Converse")
-    params = {
-        "modelId": "test-model",
-        "messages": [{
-            "role": "user",
-            "content": [{"toolResult": {"toolUseId": "t1", "content": [{"json": result}]}}],
-        }],
-    }
-    report = ParamValidator().validate(params, converse.input_shape)
-    assert not report.has_errors(), report.generate_report()
 
 
 def test_metrics_tool_result_reaches_gemini_through_the_sdk(db_with_one_row, monkeypatch):

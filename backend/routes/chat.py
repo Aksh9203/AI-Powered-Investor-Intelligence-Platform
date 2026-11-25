@@ -71,9 +71,9 @@ async def chat(request: Request, body: ChatRequest):
     """
     Dual-mode Chat endpoint:
     1. Agentic Mode: Triggered for public company investigation ("Give me a report on...", "Fetch filings...")
-       via Bedrock Tool Calling and SEC EDGAR.
+       via Gemini function calling and SEC EDGAR.
     2. RAG QA Mode: Grounded question-answering across ingested filings using pgvector similarity search
-       and Claude 3 Haiku.
+       and Gemini.
     """
     try:
         user_query = body.get_prompt()
@@ -169,7 +169,7 @@ Analyst Answer:"""
             # A guardrail's canned refusal is not an analyst answer.
             answer = None if llm_reason == "guardrail" else result["text"] or None
         except Exception as llm_exc:
-            logger.warning(f"LLM ({settings.LLM_PROVIDER}) invocation failed ({llm_exc}). Providing fallback analyst response.")
+            logger.warning(f"LLM ({settings.GEMINI_MODEL_ID}) invocation failed ({llm_exc}). Providing fallback analyst response.")
             provider, llm_reason, answer = None, "llm_unavailable", None
             # Retrieve available structured metrics for the requested company only
             matched = None
