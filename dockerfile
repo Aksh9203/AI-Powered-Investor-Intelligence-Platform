@@ -1,5 +1,14 @@
-# Use a lightweight Python image for the runtime
-FROM python:3.12-slim
+# AWS Lambda worker: docker build --target worker .
+# Each function picks its handler by command, e.g. backend.worker.handlers.parse or backend.worker.autostop.handler.
+FROM public.ecr.aws/lambda/python:3.12 AS worker
+COPY requirements.txt ${LAMBDA_TASK_ROOT}/
+# shortcut: installs the app's full requirements (FastAPI, yfinance...) the handlers never import; split a worker list if image size or cold starts matter
+RUN pip install --no-cache-dir -r requirements.txt --target "${LAMBDA_TASK_ROOT}"
+COPY backend ${LAMBDA_TASK_ROOT}/backend
+CMD ["backend.worker.handlers.parse"]
+
+# The app image. It stays the last stage, so a plain `docker build .` builds it.
+FROM python:3.12-slim AS app
 
 # Set environment variables for production runtime
 ENV PYTHONUNBUFFERED=1 \

@@ -3,13 +3,13 @@ from datetime import datetime
 from decimal import Decimal
 from types import SimpleNamespace
 
-import botocore.session
 import pytest
-from botocore.validate import ParamValidator
 from fastapi.testclient import TestClient
 
 from backend.agents.research_agent import research_agent
 from backend.app import app
+from backend.llm.gemini_client import gemini_client
+from llm_fakes import ScriptedGemini, function_call, gemini_reply
 
 # One financial_metrics row as psycopg2 returns it: NUMERIC as Decimal, JSONB as list, TIMESTAMP as datetime.
 DB_ROW = {
@@ -65,18 +65,13 @@ def test_rag_prompt_quotes_stored_risk_factors_whole(db_with_one_row, monkeypatc
     assert "Growth Drivers: Services revenue\n" in prompts[0], prompts[0]
 
 
-def test_metrics_tool_result_passes_bedrock_converse_validation(db_with_one_row):
-    result = research_agent.execute_tool("query_processed_metrics", {"company": "Apple"})
-    assert result["success"] and result["metrics"]
-
-    # Validates against the bundled bedrock-runtime model offline, the same check boto3 runs before sending.
-    converse = botocore.session.get_session().get_service_model("bedrock-runtime").operation_model("Converse")
-    params = {
-        "modelId": "test-model",
-        "messages": [{
-            "role": "user",
-            "content": [{"toolResult": {"toolUseId": "t1", "content": [{"json": result}]}}],
-        }],
-    }
-    report = ParamValidator().validate(params, converse.input_shape)
-    assert not report.has_errors(), report.generate_report()
+def test_metrics_tool_result_reaches_gemini_through_the_sdk(db_with_one_row, monkeypatch):
+    # A real google-genai client serializes the tool result; its HTTP transport is faked, so nothing is sent.
+    fake = ScriptedGemini(gemini_reply(function_call("query_processed_metrics", {"company": "Apple"})),
+                          gemini_reply({"text": "ok"}))
+    monkeypatch.setattr(gemini_client, "_client", fake.client)
+    out = research_agent.run("Give me a report on Apple")
+    assert out["answer"] == "ok", out
+    [sent] = fake.function_responses(1)
+    row = sent["response"]["result"]["metrics"][0]
+    assert (row["company"], row["revenue"], row["created_at"]) == ("Apple", "391035", "2024-11-01T12:30:00"), row

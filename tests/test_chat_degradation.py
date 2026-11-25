@@ -8,10 +8,9 @@ import backend.app as backend_app
 import backend.database.metrics as metrics_mod
 from backend.app import app
 from backend.config.settings import get_settings
-from backend.llm.bedrock_client import bedrock_client
 from backend.llm.gemini_client import gemini_client
 from backend.vectorstore.pgvector_store import vector_store
-from llm_fakes import FakeConverse, converse_response, failing_gemini, fake_gemini
+from llm_fakes import failing_gemini, fake_gemini
 
 client = TestClient(app)
 RESPONSE_KEYS = {"answer", "response", "sources", "agentic", "mode", "provider", "degraded", "degraded_reason"}
@@ -22,16 +21,6 @@ CHUNK = {"content": "Q3 revenue was $94.9B.", "company": "Apple", "year": "2024"
 def chunks(monkeypatch):
     def install(rows):
         monkeypatch.setattr(vector_store, "similarity_search", lambda **kwargs: rows)
-    return install
-
-
-@pytest.fixture
-def bedrock(monkeypatch):
-    monkeypatch.setattr(get_settings(), "LLM_PROVIDER", "bedrock")
-    monkeypatch.setattr(bedrock_client, "_client", None)
-
-    def install(fake):
-        monkeypatch.setattr(bedrock_client, "_client", fake)
     return install
 
 
@@ -98,17 +87,9 @@ def test_rag_gemini_truncated_answer_is_flagged(chunks, gemini):
     assert (data["answer"], data["degraded_reason"]) == ("Revenue grew because", "llm_truncated")
 
 
-def test_rag_bedrock_truncated_answer_is_flagged(chunks, bedrock):
+def test_rag_gemini_safety_block_text_is_not_the_answer(chunks, gemini):
     chunks([CHUNK])
-    bedrock(FakeConverse(converse_response("max_tokens", {"text": "Revenue grew because"})))
-    data = rag()
-    assert data["provider"] == f"bedrock:{get_settings().BEDROCK_TEXT_MODEL_ID}"
-    assert (data["answer"], data["degraded"], data["degraded_reason"]) == ("Revenue grew because", True, "llm_truncated")
-
-
-def test_rag_bedrock_guardrail_text_is_not_the_answer(chunks, bedrock):
-    chunks([CHUNK])
-    bedrock(FakeConverse(converse_response("guardrail_intervened", {"text": "Sorry, the model cannot answer this question."})))
+    gemini(fake_gemini("Sorry, the model cannot answer this question.", types.FinishReason.SAFETY))
     data = rag()
     assert (data["answer"], data["degraded"], data["degraded_reason"]) == (None, True, "guardrail")
 

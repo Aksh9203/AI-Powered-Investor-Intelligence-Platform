@@ -2,10 +2,8 @@ import json
 import logging
 import re
 from typing import Dict, Any, List, Optional
-from botocore.exceptions import BotoCoreError, ClientError
 
 from backend.config.settings import get_settings
-from backend.llm.bedrock_client import bedrock_client, read_converse
 from backend.llm.gemini_client import read_gemini
 from backend.tools.ticker_tool import ticker_tool
 from backend.tools.sec_edgar_tool import sec_edgar_tool
@@ -17,8 +15,8 @@ settings = get_settings()
 
 class ResearchAgent:
     """
-    Autonomous Financial Research Agent powered by Amazon Bedrock Claude 3 Haiku.
-    Implements Bedrock Converse API with Tool Calling to autonomously resolve tickers
+    Autonomous Financial Research Agent powered by Gemini 2.5 Flash.
+    Uses Gemini function calling to autonomously resolve tickers
     and retrieve up to 5 years of historical 10-K filings from SEC EDGAR.
     """
 
@@ -34,87 +32,6 @@ When asked about a public company:
 5. Present a comprehensive, executive financial report synthesizing live market valuation with audited SEC filing history.
 """
 
-    TOOLS_CONFIG = {
-        "tools": [
-            {
-                "toolSpec": {
-                    "name": "lookup_company_ticker",
-                    "description": "Resolves a company name to its stock ticker and official SEC CIK number.",
-                    "inputSchema": {
-                        "json": {
-                            "type": "object",
-                            "properties": {
-                                "company_name": {
-                                    "type": "string",
-                                    "description": "Name of the company (e.g., Apple, Tesla, Microsoft)."
-                                }
-                            },
-                            "required": ["company_name"]
-                        }
-                    }
-                }
-            },
-            {
-                "toolSpec": {
-                    "name": "fetch_live_market_data",
-                    "description": "Fetches real-time stock quotes, market cap, P/E ratios, and analyst consensus from Yahoo Finance.",
-                    "inputSchema": {
-                        "json": {
-                            "type": "object",
-                            "properties": {
-                                "ticker": {
-                                    "type": "string",
-                                    "description": "The stock ticker symbol (e.g. AAPL, TSLA, MSFT)."
-                                }
-                            },
-                            "required": ["ticker"]
-                        }
-                    }
-                }
-            },
-            {
-                "toolSpec": {
-                    "name": "fetch_sec_10k_filings",
-                    "description": "Fetches official SEC EDGAR 10-K annual filings for a company (up to 5 years).",
-                    "inputSchema": {
-                        "json": {
-                            "type": "object",
-                            "properties": {
-                                "ticker_or_company": {
-                                    "type": "string",
-                                    "description": "The stock ticker (e.g. AAPL) or company name."
-                                },
-                                "limit_years": {
-                                    "type": "integer",
-                                    "description": "Number of years of historical 10-K reports (1 to 5).",
-                                    "default": 5
-                                }
-                            },
-                            "required": ["ticker_or_company"]
-                        }
-                    }
-                }
-            },
-            {
-                "toolSpec": {
-                    "name": "query_processed_metrics",
-                    "description": "Queries the database for existing financial KPIs of a company.",
-                    "inputSchema": {
-                        "json": {
-                            "type": "object",
-                            "properties": {
-                                "company": {
-                                    "type": "string",
-                                    "description": "Company name to search in the database."
-                                }
-                            },
-                            "required": ["company"]
-                        }
-                    }
-                }
-            }
-        ]
-    }
 
     def execute_tool(self, tool_name: str, tool_input: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -154,15 +71,10 @@ When asked about a public company:
 
     def run(self, user_prompt: str) -> Dict[str, Any]:
         """
-        Executes the autonomous agent loop using configured LLM provider:
-        - Google Gemini (Gemini 2.5 Flash with Tool Calling)
-        - Amazon Bedrock (Claude 3 Haiku with Tool Calling)
-        - Deterministic fallback if offline or credentials are unset
+        Executes the autonomous agent loop with Gemini 2.5 Flash function calling,
+        or the deterministic fallback if Gemini is offline or GEMINI_API_KEY is unset.
         """
-        if settings.LLM_PROVIDER == "gemini":
-            return self._run_gemini_agent(user_prompt)
-
-        return self._run_bedrock_agent(user_prompt)
+        return self._run_gemini_agent(user_prompt)
 
     def _call_tool(self, tool_name: str, tool_input: Dict[str, Any], calls: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Runs a tool once per agent run and records it in `calls`; a repeat call with the same input reuses the result.
@@ -233,73 +145,6 @@ When asked about a public company:
 
         except Exception as exc:
             logger.warning(f"Gemini Tool Calling failed ({exc}). Running local deterministic agent fallback.")
-            return self._run_local_fallback(user_prompt, calls)
-
-    def _run_bedrock_agent(self, user_prompt: str) -> Dict[str, Any]:
-        """
-        Executes autonomous agent loop using Bedrock Converse API with Tool Calling.
-        """
-        messages = [
-            {
-                "role": "user",
-                "content": [{"text": user_prompt}]
-            }
-        ]
-
-        calls: List[Dict[str, Any]] = []
-        max_turns = 5
-
-        try:
-            client = bedrock_client.client
-
-            for turn in range(1, max_turns + 1):
-                logger.info(f"Bedrock Agent converse turn {turn}...")
-
-                response = client.converse(
-                    modelId=settings.BEDROCK_TEXT_MODEL_ID,
-                    messages=messages,
-                    system=[{"text": self.SYSTEM_PROMPT}],
-                    toolConfig=self.TOOLS_CONFIG,
-                    inferenceConfig={"maxTokens": 2048, "temperature": 0.1}
-                )
-
-                stop_reason = response.get("stopReason")
-                output_msg = response["output"]["message"]
-                messages.append(output_msg)
-
-                if stop_reason == "tool_use":
-                    # Extract tool calls
-                    tool_results_content = []
-                    for content_block in output_msg.get("content", []):
-                        if "toolUse" in content_block:
-                            t_use = content_block["toolUse"]
-                            t_id = t_use["toolUseId"]
-                            t_name = t_use["name"]
-                            t_input = t_use.get("input", {})
-
-                            result = self._call_tool(t_name, t_input, calls)
-
-                            tool_results_content.append({
-                                "toolResult": {
-                                    "toolUseId": t_id,
-                                    "content": [{"json": result}]
-                                }
-                            })
-
-                    # Send tool results back to Claude 3 Haiku
-                    messages.append({
-                        "role": "user",
-                        "content": tool_results_content
-                    })
-                    continue
-
-                final_text, reason = read_converse(response)
-                return self._llm_result(user_prompt, final_text, reason, calls, f"bedrock:{settings.BEDROCK_TEXT_MODEL_ID}")
-
-            return self._run_local_fallback(user_prompt, calls, "max_turns")
-
-        except (BotoCoreError, ClientError, Exception) as exc:
-            logger.warning(f"Bedrock Tool Calling converse failed ({exc}). Running local deterministic agent fallback.")
             return self._run_local_fallback(user_prompt, calls)
 
     def _run_local_fallback(
@@ -474,7 +319,7 @@ When asked about a public company:
             "",
             "**Active Pipeline Status:**",
             f"The agent successfully triggered automated retrieval for {company_name}. "
-            "Filings can be passed into the asynchronous S3 + Step Functions pipeline for full parsing, Titan embedding, and Claude 3 Haiku KPI extraction."
+            "Filings can be passed into the asynchronous S3 + Step Functions pipeline for full parsing, Gemini embedding, and Gemini KPI extraction."
         ])
 
         return {
