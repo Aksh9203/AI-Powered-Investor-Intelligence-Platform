@@ -96,6 +96,8 @@ Web app on your machine
 
 Step Functions retries Gemini rate-limit errors with backoff. If a step still fails, Step Functions marks the task `failed`.
 
+`infra/template.yaml` is the CloudFormation template for these AWS resources, and [docs/aws-setup.md](docs/aws-setup.md) walks through deploying it into your own account. The template passes `cfn-lint`, but it has not been deployed or tested on a real AWS account.
+
 ---
 
 ## Dual-ingestion & 360° market intelligence pipeline
