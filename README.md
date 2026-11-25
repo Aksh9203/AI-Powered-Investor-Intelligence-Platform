@@ -283,14 +283,14 @@ Run Automated Tests (pytest tests/)
   - Yahoo Finance tool is stubbed. Its live test runs only with -m live
   - API Integration & Security header tests
           ↓
-Build Docker Image Verification
-  - Builds the non-root app container (the dockerfile's default last stage)
-    (the dockerfile also has a Lambda worker stage, which CI does not build yet)
+Build Docker Image Verification (every PR and push)
+  - Builds the non-root app image (the dockerfile's default last stage)
+  - Builds the Lambda worker image (the dockerfile's worker stage, linux/amd64)
           ↓
-AWS ECR Push
-  - Authenticates with AWS access-key secrets or an OIDC role (untested)
-    (being built: the OIDC role only, with no static keys)
-  - Pushes hardened image to Amazon ECR (non-blocking if credentials omitted, not exercised)
+AWS ECR Push (push to main only)
+  - Assumes the GitHub OIDC role from the AWS_ROLE_ARN secret, with no static keys
+  - Pushes investor-intelligence:app-<sha> and :worker-<sha> to Amazon ECR
+  - Skips with a notice when AWS_ROLE_ARN is not set (not run on AWS yet)
 ```
 
 ---
@@ -501,13 +501,13 @@ docker push <registry-uri>/invint:v1
 
 ### Other deployment options (not set up or tested)
 
-The web app runs on your own machine, and the project sets up no hosting for it. `deploy.yml` has an optional step that starts an AWS App Runner deployment when the `APP_RUNNER_SERVICE_ARN` secret is set. The repository has no other App Runner, ECS, or Kubernetes configuration. The image has no `HEALTHCHECK`, but `/health` returns HTTP 200 and a `database_connected` flag.
+The web app runs on your own machine, and the project sets up no hosting for it. The repository has no App Runner, ECS, or Kubernetes configuration. The image has no `HEALTHCHECK`, but `/health` returns HTTP 200 and a `database_connected` flag.
 
 ---
 
 ### Production hardening & operational best practices
 
-1. **Continuous Deployment (CI/CD):** On each push to `main`, the GitHub Actions pipeline (`deploy.yml`) runs tests, builds the container, and pushes it to ECR when AWS credentials are set.
+1. **Continuous Deployment (CI/CD):** On each push to `main`, the GitHub Actions pipeline (`deploy.yml`) runs tests, builds the app and worker images, and pushes them to ECR through GitHub OIDC when the `AWS_ROLE_ARN` secret is set.
 2. **Denial-of-Wallet Protection:** Rate limits of 20 requests per minute on chat and 10 on upload slow down a runaway client. They count requests per client address, so they are not a spend cap.
 3. **Non-Root Container Security:** The service runs under the unprivileged system user `appuser`.
 4. **Secrets Security:** Never store credentials in source code. The Extract and Embed Lambda handlers read the Gemini API key from the AWS Systems Manager Parameter Store SecureString named in `GEMINI_API_KEY_PARAM`. The Save handler never calls SSM or Gemini and reads the database URL from its environment, so it can run inside the RDS VPC with no internet access. This is untested on real AWS. Being built: the template that creates the functions, the parameter and the encrypted environment variable.

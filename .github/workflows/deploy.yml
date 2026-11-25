@@ -47,11 +47,15 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Build Docker Image (no push)
-        run: docker build -t investor-intelligence:${{ github.sha }} .
+      - name: Build App Image (no push)
+        run: docker build -t investor-intelligence:app-${{ github.sha }} .
+
+      - name: Build Lambda Worker Image (no push)
+        # Lambda rejects image indexes, so build one amd64 manifest with no attestation
+        run: docker build --target worker --platform linux/amd64 --provenance=false -t investor-intelligence:worker-${{ github.sha }} .
 
   # =========================================================================
-  # 2. Build & Push Container Image to Amazon ECR
+  # 2. Push the app and worker images to Amazon ECR (GitHub OIDC, no static keys)
   # =========================================================================
   build-and-push:
     name: Build & Push to Amazon ECR
@@ -65,65 +69,37 @@ jobs:
     env:
       AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
       ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY || 'investor-intelligence' }}
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
 
     steps:
+      - name: Skip ECR Push (AWS_ROLE_ARN not set)
+        if: env.AWS_ROLE_ARN == ''
+        run: echo "::notice::AWS_ROLE_ARN secret is not set, so the ECR push is skipped. Deploy infra/template.yaml and save its role ARN output as that secret."
+
       - name: Checkout Repository
+        if: env.AWS_ROLE_ARN != ''
         uses: actions/checkout@v4
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build Docker Image (Verification)
-        run: |
-          echo "Building and validating Docker container image..."
-          docker build \
-            -t investor-intelligence:${{ github.sha }} \
-            -t investor-intelligence:latest .
-          echo "Docker container image built and validated successfully!"
-
-      - name: Configure AWS Credentials (Optional)
-        id: aws-creds
-        continue-on-error: true
+      - name: Configure AWS Credentials (OIDC)
+        if: env.AWS_ROLE_ARN != ''
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Log in to Amazon ECR (Optional)
+      - name: Log in to Amazon ECR
         id: login-ecr
-        if: steps.aws-creds.outcome == 'success'
-        continue-on-error: true
+        if: env.AWS_ROLE_ARN != ''
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Push Container Image to ECR (Optional)
-        if: steps.login-ecr.outcome == 'success'
+      - name: Build and Push App and Worker Images
+        if: env.AWS_ROLE_ARN != ''
         env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: ${{ github.sha }}
+          REPO: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}
+          SHA: ${{ github.sha }}
         run: |
-          echo "Tagging and pushing image to $ECR_REGISTRY/$ECR_REPOSITORY..."
-          docker tag investor-intelligence:latest $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-          docker tag investor-intelligence:latest $ECR_REGISTRY/$ECR_REPOSITORY:latest
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
-          echo "Image successfully pushed: $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
-
-      # =====================================================================
-      # 3. Optional Continuous Deployment Trigger (AWS App Runner / ECS)
-      # =====================================================================
-      - name: Deploy to AWS App Runner (Optional)
-        if: steps.login-ecr.outcome == 'success'
-        continue-on-error: true
-        env:
-          APP_RUNNER_SERVICE_ARN: ${{ secrets.APP_RUNNER_SERVICE_ARN }}
-        run: |
-          if [ -n "$APP_RUNNER_SERVICE_ARN" ]; then
-            echo "Triggering AWS App Runner deployment..."
-            aws apprunner start-deployment \
-              --service-arn $APP_RUNNER_SERVICE_ARN \
-              --region ${{ env.AWS_REGION }}
-          else
-            echo "No APP_RUNNER_SERVICE_ARN configured, skipping deployment."
-          fi
+          docker build -t "$REPO:app-$SHA" .
+          docker build --target worker --platform linux/amd64 --provenance=false -t "$REPO:worker-$SHA" .
+          docker push "$REPO:app-$SHA"
+          docker push "$REPO:worker-$SHA"
+          echo "Pushed $REPO:app-$SHA and $REPO:worker-$SHA"
