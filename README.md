@@ -72,7 +72,7 @@ In local mode, an upload request returns in about 10 ms, and processing continue
 
 The diagram shows local mode, which needs no AWS account. The web app runs on your own machine in both modes. The project has no hosted deployment.
 
-Being built: AWS mode, which turns on when `STEP_FUNCTIONS_STATE_MACHINE_ARN` is set. Today AWS mode only uploads the PDF to S3 and starts a Step Functions run whose state machine is not in the repository. This diagram shows the planned design:
+Being built: AWS mode, which turns on when `STEP_FUNCTIONS_STATE_MACHINE_ARN` is set. Today AWS mode only uploads the PDF to S3 and starts a Step Functions run whose state machine is not in the repository. The four Lambda step handlers and their worker image exist (`backend/worker/`, `docker build --target worker .`). Tests run them with fakes for S3 and Gemini against a local PostgreSQL. They are untested on real AWS. This diagram shows the planned design:
 
 ```
 Web app on your machine
@@ -82,7 +82,7 @@ Web app on your machine
   +-- starts a run ----------------> AWS Step Functions
   |                                      |
   |                                      v
-  |                        Parse -> Embed -> Extract -> Save
+  |                        Parse -> Extract -> Embed -> Save
   |                        Each step is an AWS Lambda function from one
   |                        worker image in Amazon ECR. After each step,
   |                        Step Functions updates the task in DynamoDB.
@@ -126,10 +126,10 @@ Local mode needs no AWS account. AWS mode is being built, so its column shows th
 | **Vector Embeddings** | **Google** (`gemini-embedding-001`) | **Google** (`gemini-embedding-001`, same) | Generates a 1536-dimension embedding for every document chunk. Gemini output is padded or cut to 1536 values. Search is an exact scan with no index. On a 22-core laptop it takes about 10 ms at 1,000 chunks and about 190 ms at 100,000 (see benchmarks/). |
 | **Market Data** | **Yahoo Finance** (`yfinance`) | **Yahoo Finance** (`yfinance`) | Latest market price, which may be delayed, valuation multiples (P/E), 52-week ranges, and Wall Street analyst recommendations. `yfinance` is an unofficial client and needs no API subscription. |
 | **Regulatory Filings** | **SEC EDGAR Submissions API** | **SEC EDGAR Submissions API** | Free, official source of 10-K annual reports. Requests send the `User-Agent` from `SEC_EDGAR_USER_AGENT`. Planned, not built yet: 10-Q filings in the agent's SEC search. |
-| **Object Storage** | Local disk (`data/raw_pdfs`) | **Amazon S3** | Stores the raw uploaded PDFs. Today AWS mode writes them to `raw_reports/{id}/{file}` in S3. Being built: the Lambda steps pass the parsed text to each other through S3. Planned, not built yet: an immutable bucket setting. |
-| **Workflow Orchestration** | Background task in the API process | **AWS Step Functions** with **AWS Lambda** steps | Local mode runs the ingestion steps in this order: parse the PDF, extract KPIs with the LLM, chunk and embed the text, and save to the database. Being built: Step Functions runs parse, embed, extract, and save as four Lambda steps from one worker image in **Amazon ECR**, and retries Gemini rate-limit errors with backoff. Today AWS mode only starts a Step Functions run whose state machine is not in the repository. |
+| **Object Storage** | Local disk (`data/raw_pdfs`) | **Amazon S3** | Stores the raw uploaded PDFs. Today AWS mode writes them to `raw_reports/{id}/{file}` in S3. The Lambda step handlers pass the parsed text, KPIs and embeddings to each other through S3 under `work/{task_id}/`, untested on real AWS. Planned, not built yet: an immutable bucket setting. |
+| **Workflow Orchestration** | Background task in the API process | **AWS Step Functions** with **AWS Lambda** steps | Local mode runs the ingestion steps in this order: parse the PDF, extract KPIs with the LLM, chunk and embed the text, and save to the database. The four Lambda handlers (parse, extract, embed, save) and their worker image (the dockerfile's `worker` stage) exist, untested on real AWS. They raise `GeminiRateLimited` on a Gemini 429. Being built: the Step Functions state machine that runs them from **Amazon ECR** and retries `GeminiRateLimited` with backoff. Today AWS mode only starts a Step Functions run whose state machine is not in the repository. |
 | **Task Status** | PostgreSQL table `ingestion_tasks` | **Amazon DynamoDB** table `ingestion_tasks` | Holds the status and progress of each upload. `GET /api/tasks/{task_id}` reads it, and `/ws/ingestion/{task_id}` polls it. Being built: the DynamoDB table, which Step Functions updates after each step. Today both modes keep task status in PostgreSQL. |
-| **Hybrid Database** | **PostgreSQL** with `pgvector` | **Amazon RDS for PostgreSQL** (PostgreSQL 18.3 with `pgvector`, db.t4g.micro) | Consolidates relational financial time-series metrics (`NUMERIC`, `VARCHAR`) and high-dimensional vector embeddings into a single PostgreSQL database, eliminating the need for a separate specialized vector database. Being built: AWS mode uses an existing Amazon RDS for PostgreSQL instance. Only the Save Lambda step runs inside its VPC. The app on your machine connects over the public endpoint with SSL, and the security group allows only your IP address. The database stays stopped when idle, and an hourly auto-stop Lambda stops it after 60 minutes with no connections. Today `DATABASE_URL` accepts any PostgreSQL URL, and the app has not been run against RDS. |
+| **Hybrid Database** | **PostgreSQL** with `pgvector` | **Amazon RDS for PostgreSQL** (PostgreSQL 18.3 with `pgvector`, db.t4g.micro) | Consolidates relational financial time-series metrics (`NUMERIC`, `VARCHAR`) and high-dimensional vector embeddings into a single PostgreSQL database, eliminating the need for a separate specialized vector database. Being built: AWS mode uses an existing Amazon RDS for PostgreSQL instance. Only the Save Lambda step runs inside its VPC. The app on your machine connects over the public endpoint with SSL, and the security group allows only your IP address. The database stays stopped when idle, and an hourly auto-stop Lambda stops it after 60 minutes with no connections. The auto-stop handler (`backend/worker/autostop.py`) exists, untested on real AWS. Its hourly schedule is being built. Today `DATABASE_URL` accepts any PostgreSQL URL, and the app has not been run against RDS. |
 | **Security & Cost Protection** | `slowapi` + `X-API-Key` | `slowapi` + `X-API-Key` (same) | Limits how fast one client address can call the API: 20 requests per minute for chat, 10 for upload, and `RATE_LIMIT_PER_MINUTE` for the other API routes. Checks an API key when `API_KEY` is set. |
 | **Real-Time Messaging** | **FastAPI WebSockets** | **FastAPI WebSockets** | Sends the progress of each upload to the dashboard. `/ws/ingestion/{task_id}` checks the task status once a second and sends each change. |
 | **Application Layer** | **FastAPI** (Python 3.12, `uv`) | **FastAPI** on your machine (same) | Asynchronous REST & WebSocket gateway serving the dashboard, file uploads, agent routing, and health checks. The container runs 2 Uvicorn workers. The web app runs on your own machine in both modes. |
@@ -284,8 +284,8 @@ Run Automated Tests (pytest tests/)
   - API Integration & Security header tests
           ↓
 Build Docker Image Verification
-  - Builds a single-stage non-root container
-    (being built: a multi-stage dockerfile with a Lambda worker stage)
+  - Builds the non-root app container (the dockerfile's default last stage)
+    (the dockerfile also has a Lambda worker stage, which CI does not build yet)
           ↓
 AWS ECR Push
   - Authenticates with AWS access-key secrets or an OIDC role (untested)
@@ -346,6 +346,7 @@ The tree shows the files that `git ls-files` lists, with the `tests/` and `front
 │   ├── ingestion/                 # Document intake & cloud triggers
 │   │   ├── __init__.py
 │   │   ├── document_parser.py     # PDF text extraction with PyMuPDF
+│   │   ├── pipeline.py            # Ingestion steps shared by local mode and the Lambda handlers
 │   │   ├── s3_upload.py           # S3 raw document staging
 │   │   └── step_functions_trigger.py # Step Functions execution trigger
 │   ├── llm/                       # Cloud LLM client adapters
@@ -368,6 +369,10 @@ The tree shows the files that `git ls-files` lists, with the `tests/` and `front
 │   ├── vectorstore/               # High-dimensional similarity search
 │   │   ├── __init__.py
 │   │   └── pgvector_store.py      # pgvector similarity search & chunk indexing
+│   ├── worker/                    # AWS Lambda worker image (untested on real AWS)
+│   │   ├── __init__.py
+│   │   ├── autostop.py            # Stops the RDS instance after an idle hour
+│   │   └── handlers.py            # Parse, Extract, Embed and Save step handlers
 │   └── app.py                     # FastAPI application factory & dashboard mounting
 ├── frontend/                      # Presentation layer
 │   ├── static/                    # CSS stylesheet (style.css)
@@ -505,5 +510,5 @@ The web app runs on your own machine, and the project sets up no hosting for it.
 1. **Continuous Deployment (CI/CD):** On each push to `main`, the GitHub Actions pipeline (`deploy.yml`) runs tests, builds the container, and pushes it to ECR when AWS credentials are set.
 2. **Denial-of-Wallet Protection:** Rate limits of 20 requests per minute on chat and 10 on upload slow down a runaway client. They count requests per client address, so they are not a spend cap.
 3. **Non-Root Container Security:** The service runs under the unprivileged system user `appuser`.
-4. **Secrets Security:** Never store credentials in source code. Being built: the Parse, Embed, and Extract steps read the Gemini API key from AWS Systems Manager Parameter Store. The Save step runs inside the RDS VPC with no internet access, so it reads the database URL from an encrypted Lambda environment variable.
+4. **Secrets Security:** Never store credentials in source code. The Extract and Embed Lambda handlers read the Gemini API key from the AWS Systems Manager Parameter Store SecureString named in `GEMINI_API_KEY_PARAM`. The Save handler never calls SSM or Gemini and reads the database URL from its environment, so it can run inside the RDS VPC with no internet access. This is untested on real AWS. Being built: the template that creates the functions, the parameter and the encrypted environment variable.
 
