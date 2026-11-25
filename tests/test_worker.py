@@ -85,7 +85,7 @@ def test_four_handlers_ingest_a_pdf_into_postgres(pg, fake_llm, clients, monkeyp
         assert c.execute(text("SELECT count(*) FROM document_embeddings "
                               "WHERE document_name = 'tesla-2023-10k.pdf' "
                               "AND chunk_metadata->>'company' = 'Tesla'")).scalar() >= 1
-        assert c.execute(text("SELECT revenue FROM financial_metrics WHERE company = 'Tesla' AND year = 2023")
+        assert c.execute(text("SELECT revenue FROM financial_metrics WHERE company = 'Tesla' AND year = '2023'")
                          ).scalar() == GOOD_KPIS["revenue"]
 
 
