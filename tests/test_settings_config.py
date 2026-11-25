@@ -12,11 +12,22 @@ def docker_env_file(path):
     return dict(line.split("=", 1) for line in lines if line and not line.startswith("#"))
 
 
+def test_aws_mode_without_a_dynamodb_table_fails_at_startup(monkeypatch):
+    monkeypatch.setenv("STEP_FUNCTIONS_STATE_MACHINE_ARN", "arn:aws:states:us-east-1:000000000000:stateMachine:x")
+    monkeypatch.delenv("DYNAMODB_TASKS_TABLE", raising=False)
+    with pytest.raises(ValidationError) as exc:
+        Settings(_env_file=None)
+    assert "DYNAMODB_TASKS_TABLE" in str(exc.value)
+    monkeypatch.setenv("DYNAMODB_TASKS_TABLE", "ingestion-tasks")
+    assert Settings(_env_file=None).DYNAMODB_TASKS_TABLE == "ingestion-tasks"
+
+
 def test_env_example_has_no_quotes_docker_would_keep():
     values = docker_env_file(ENV_EXAMPLE)
     quoted = {k: v for k, v in values.items() if v[:1] in ('"', "'")}
     assert quoted == {}
     assert values["API_KEY"] == ""
+    assert values["DYNAMODB_TASKS_TABLE"] == ""
 
 
 def test_env_example_parses_the_same_in_dotenv_and_docker():
