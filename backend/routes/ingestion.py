@@ -1,12 +1,10 @@
 import logging
 import uuid
-from typing import Any, Dict, Optional
 from anyio import from_thread
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, BackgroundTasks, File, UploadFile, HTTPException, Request, Depends
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
 
 from backend.ingestion.s3_upload import s3_uploader
 from backend.ingestion.step_functions_trigger import step_functions_trigger
@@ -136,13 +134,13 @@ async def upload_document(
             s3_info=s3_info
         )
     else:
-        # 2. AWS mode: the state machine does the work and reports progress to POST /api/tasks/{id}/events
+        # 2. AWS mode: the state machine does the work and records progress on the task in DynamoDB
         s3_info = await run_aws_step(task_id, "S3 upload", s3_uploader.upload_file_bytes, file_bytes, file.filename)
         execution = await run_aws_step(
             task_id, "Step Functions start_execution", step_functions_trigger.trigger_pipeline,
             task_id, s3_info["s3_bucket"], s3_info["s3_key"], file.filename
         )
-        await run_in_threadpool(tasks.set_execution_arn, task_id, execution["execution_arn"])
+        await run_in_threadpool(tasks.set_execution, task_id, execution["execution_arn"], s3_info["s3_key"])
 
     return JSONResponse(
         status_code=200,
@@ -185,28 +183,3 @@ def get_task_status(task_id: str):
     if task is None:
         raise HTTPException(status_code=404, detail="Unknown task")
     return task
-
-
-class TaskEvent(BaseModel):
-    status: tasks.TaskStatus
-    progress: int = Field(ge=0, le=100)
-    message: Optional[str] = None
-    data: Optional[Dict[str, Any]] = None
-
-
-@router.post("/tasks/{task_id}/events", dependencies=[Depends(verify_api_key)])
-def post_task_event(task_id: str, event: TaskEvent):
-    """
-    Progress callback for the AWS pipeline. It writes through the same path as the local
-    worker, so GET /api/tasks and /ws/ingestion clients see AWS progress the same way.
-    """
-    try:
-        publish_status(task_id, event.status, event.progress, event.message, event.data)
-    except tasks.TaskNotFound:
-        raise HTTPException(status_code=404, detail="Unknown task")
-    except tasks.TaskAlreadyFinished:
-        raise HTTPException(status_code=409, detail="Task already finished; its state is final.")
-    except Exception:
-        logger.exception("Could not record ingestion task event")
-        raise HTTPException(status_code=503, detail=TASK_STORE_UNAVAILABLE)
-    return tasks.get_task(task_id)

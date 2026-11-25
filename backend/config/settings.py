@@ -1,6 +1,7 @@
 import os
 from functools import lru_cache
 from typing import Optional
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +30,8 @@ class Settings(BaseSettings):
 
     # AWS Step Functions
     STEP_FUNCTIONS_STATE_MACHINE_ARN: Optional[str] = None
+    # Amazon DynamoDB table holding task status in AWS mode (required when the ARN above is set)
+    DYNAMODB_TASKS_TABLE: Optional[str] = None
 
     # Google Gemini (Free Google AI Studio), the only LLM
     GEMINI_API_KEY: Optional[str] = None
@@ -53,6 +56,13 @@ class Settings(BaseSettings):
 
     # Observability (Tier 4)
     SENTRY_DSN: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _aws_mode_has_a_tasks_table(self) -> "Settings":
+        if self.STEP_FUNCTIONS_STATE_MACHINE_ARN and not self.DYNAMODB_TASKS_TABLE:
+            raise ValueError("DYNAMODB_TASKS_TABLE must be set when STEP_FUNCTIONS_STATE_MACHINE_ARN is set: "
+                             "AWS mode keeps task status in that DynamoDB table.")
+        return self
 
     def get_cors_origins(self) -> list[str]:
         if not self.ALLOWED_ORIGINS or self.ALLOWED_ORIGINS.strip() == "*":
