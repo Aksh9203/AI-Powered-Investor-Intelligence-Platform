@@ -1,5 +1,6 @@
 """Adding a ticker, exporting CSV and finishing an upload all act on the data the backend actually has."""
 import json
+from html.parser import HTMLParser
 from urllib.parse import unquote
 
 import pytest
@@ -23,6 +24,47 @@ def run_peers(page, tmp_path, rows, scenario, prompts=()):
 
 
 BENCHMARK = "return {count: __h.text('benchmarkCountBadge'), table: __h.text('benchmarkTableBody'), alerts: __h.alerts};"
+
+
+class _Enclosing(HTMLParser):
+    """Records the ids of the elements wrapping each id in the served page, the way a browser nests them."""
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+    def __init__(self):
+        super().__init__()
+        self.open, self.ancestors = [], {}
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.VOID:
+            return
+        el_id = dict(attrs).get("id")
+        if el_id:
+            self.ancestors[el_id] = [i for i in self.open if i]
+        self.open.append(el_id)
+
+    def handle_endtag(self, tag):
+        if tag not in self.VOID:
+            self.open.pop()
+
+
+def with_ancestors(page, el_id):
+    parser = _Enclosing()
+    parser.feed(page)
+    return parser.ancestors[el_id] + [el_id]
+
+
+@needs_node
+def test_switching_mode_shows_the_chosen_view(page, api, tmp_path):
+    # The harness has no DOM tree, so read the nesting from the real page and check each wrapper the page hides.
+    bench, deep = with_ancestors(page, "benchmarkView"), with_ancestors(page, "singleCompanyView")
+    res = run_peers(page, tmp_path, api([]), f"""
+const hidden = ids => ids.filter(id => __h.byId(id).classList.contains('hidden'));
+setMode('benchmark'); const bench = hidden({json.dumps(bench)}); const table = __h.text('benchmarkTableBody');
+setMode('deepdive'); return {{bench, table, deep: hidden({json.dumps(deep)})}};
+""")
+    assert res["bench"] == [], f"Multi-Benchmark is inside hidden {res['bench']}"
+    assert "Apple" in res["table"], res
+    assert res["deep"] == [], f"Deep-Dive is inside hidden {res['deep']}"
 
 
 @needs_node
