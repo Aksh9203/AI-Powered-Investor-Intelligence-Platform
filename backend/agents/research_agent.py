@@ -56,11 +56,7 @@ When asked about a public company:
             company = tool_input.get("company", "")
             try:
                 from backend.database.metrics import get_metrics
-                all_metrics = get_metrics()
-                target = ticker_tool.resolve(company)
-                resolved_by_name = {name: ticker_tool.resolve(name) for name in {str(m.get("company") or "") for m in all_metrics}}
-                matching = [m for m in all_metrics
-                            if ticker_tool.same_company(target, resolved_by_name[str(m.get("company") or "")])]
+                matching = ticker_tool.rows_for_company(ticker_tool.resolve(company), get_metrics())
                 return {"success": True, "metrics": matching}
             except Exception as exc:
                 # Driver errors carry hosts and credentials; they must not reach the model or the API response.

@@ -1,6 +1,6 @@
 import logging
 import re
-from typing import Dict, Any, Optional
+from typing import Dict, Any, List, Optional
 import httpx
 
 from backend.config.settings import get_settings
@@ -111,6 +111,11 @@ class TickerTool:
             return a["cik"] == b["cik"]
         name = normalize_company_name(a.get("company"))
         return bool(name) and name == normalize_company_name(b.get("company"))
+
+    def rows_for_company(self, target: Dict[str, Any], rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """The rows whose "company" is the same company as `target` (a resolve() result); each stored name is resolved once."""
+        resolved = {name: self.resolve(name) for name in {str(r.get("company") or "") for r in rows}}
+        return [r for r in rows if self.same_company(target, resolved[str(r.get("company") or "")])]
 
     def _fetch_sec_tickers(self) -> Optional[Dict[str, Any]]:
         if self._online_cache is not None:
