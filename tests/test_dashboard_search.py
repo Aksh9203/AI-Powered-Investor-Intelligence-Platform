@@ -81,7 +81,7 @@ def test_progress_shows_under_the_box(page, tmp_path):
 ])
 def test_error_detail_shows_under_the_box(page, tmp_path, status, detail):
     res = run_search(page, tmp_path, status, {"detail": detail})
-    assert detail in res["status"] and "text-rose-400" in res["statusClass"], res
+    assert res["status"] == detail and "text-rose-400" in res["statusClass"], res
     assert res["sockets"] == [] and res["disabled"] is False
 
 

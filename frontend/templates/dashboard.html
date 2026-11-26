@@ -1286,7 +1286,7 @@
                 return done();
             }
             if (!res.ok) {
-                showSearchStatus('failed', describeHttpError(res, body));
+                showSearchStatus('failed', typeof body.detail === 'string' ? body.detail : describeHttpError(res, body));
                 return done();
             }
             if (body.status === 'exists') {
