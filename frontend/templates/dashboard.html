@@ -89,8 +89,10 @@
                     type="text" 
                     id="tickerInput" 
                     value="" 
-                    placeholder="Enter ticker (e.g. MSFT, TSLA, NVDA)..."
-                    class="w-full h-8 pl-8 pr-3 bg-[#0b0e15] border border-[#1f2430] focus:border-[#00e5ff] rounded text-xs font-mono text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00e5ff] transition-all uppercase"
+                    aria-label="Company or ticker"
+                    placeholder="Company or ticker (e.g. Nvidia, MSFT)..."
+                    onkeydown="if(event.key === 'Enter') searchCompany()"
+                    class="w-full h-8 pl-8 pr-3 bg-[#0b0e15] border border-[#1f2430] focus:border-[#00e5ff] rounded text-xs font-mono text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00e5ff] transition-all"
                 />
             </div>
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
@@ -98,7 +100,7 @@
             <!-- Primary Agentic Button -->
             <button 
                 id="btnFetchInternet" 
-                onclick="runAgenticInquiry()"
+                onclick="searchCompany()"
                 class="h-8 px-3.5 bg-[#00e5ff] hover:bg-[#38bdf8] text-[#0b0e15] font-bold text-xs rounded flex items-center gap-1.5 shadow-[0_0_12px_rgba(0,229,255,0.35)] hover:shadow-[0_0_16px_rgba(0,229,255,0.55)] transition-all flex-shrink-0">
                 <span>►</span>
                 <span>GET DOCS FROM INTERNET</span>
@@ -142,6 +144,9 @@
             </div>
         </div>
     </div>
+
+    <!-- Company search status: progress, saved data or the error, shown under the search box -->
+    <div id="searchStatus" role="status" aria-live="polite" class="hidden px-4 py-1 border-b border-[#1f2430] bg-[#10131a] text-[11px] font-mono flex-shrink-0"></div>
 
     <!-- ========================================================================= -->
     <!-- 3. MAIN WORKSPACE GRID (flex-1 min-h-0 flex overflow-hidden)              -->
@@ -1246,27 +1251,59 @@
         }
 
         // ---------------------------------------------------------------------
-        // 5. Agentic Inquiry Trigger ("GET DOCS FROM INTERNET")
+        // 5. Company search ("GET DOCS FROM INTERNET"): fetch the newest 10-K from SEC EDGAR and ingest it
         // ---------------------------------------------------------------------
-        // Tickers end up in element ids, the trace and request text, so only ticker characters are accepted.
-        const TICKER_PATTERN = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/;
         let chatInFlight = false;
+        let searchInFlight = false;
+        const SEARCH_STATUS_BASE = 'px-4 py-1 border-b border-[#1f2430] bg-[#10131a] text-[11px] font-mono flex-shrink-0';
 
-        async function runAgenticInquiry() {
-            const inputVal = document.getElementById('tickerInput').value.trim().toUpperCase();
-            if (!inputVal || chatInFlight) return;
-            if (!TICKER_PATTERN.test(inputVal)) {
-                appendChatMessage('ALEX Co-Pilot', `"${inputVal}" is not a ticker symbol.`, 'error');
-                return;
-            }
+        function showSearchStatus(status, message) {
+            const el = document.getElementById('searchStatus');
+            el.textContent = message;
+            el.className = `${SEARCH_STATUS_BASE} ${status === 'failed' ? 'text-rose-400' : status === 'completed' ? 'text-emerald-400' : 'text-[#00e5ff]'}`;
+            el.classList.remove('hidden');
+        }
 
-            const known = findCompany(inputVal);
-            if (known) selectCompany(known.name);
+        async function searchCompany() {
+            const company = document.getElementById('tickerInput').value.trim();
+            if (!company || searchInFlight) return;
+            searchInFlight = true;
             const btn = document.getElementById('btnFetchInternet');
-            const originalHTML = btn.innerHTML;
-            btn.innerHTML = `<span class="animate-spin text-xs">⟳</span><span>ASKING THE AGENT...</span>`;
-            await askBackend(`Give me an institutional financial report on ${inputVal}. Fetch latest 10-K filings and live market data.`, null);
-            btn.innerHTML = originalHTML;
+            btn.disabled = true;
+            const done = () => { searchInFlight = false; btn.disabled = false; };
+            showSearchStatus('queued', `Looking up ${company} on SEC EDGAR...`);
+
+            let res, body;
+            try {
+                res = await fetch('/api/ingest/company', {
+                    method: 'POST',
+                    headers: authHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ company })
+                });
+                body = await res.json().catch(() => ({}));
+            } catch (err) {
+                showSearchStatus('failed', `Search failed: ${err.message}`);
+                return done();
+            }
+            if (!res.ok) {
+                showSearchStatus('failed', describeHttpError(res, body));
+                return done();
+            }
+            if (body.status === 'exists') {
+                showSearchStatus('completed', `Already in the database: ${body.company} FY${body.year}`);
+                done();
+                return loadMetrics({ company: body.company, year: body.year });
+            }
+            showSearchStatus('queued', `Found the ${body.company} FY${body.year} 10-K. Ingesting...`);
+            watchTask(body, {
+                progress: (status, progress, message) => showSearchStatus(status, `${message} (${progress}%)`),
+                finish: (status, progress, message, task) => {
+                    done();
+                    showSearchStatus(status, message);
+                    addExecutionTrace(`[Search] ${company}: ${message}`);
+                    if (task && task.status === 'completed') loadMetrics(task.data);
+                }
+            });
         }
 
         // ---------------------------------------------------------------------
@@ -1317,7 +1354,7 @@
         // One /api/chat round trip, shown as an answer, a degraded answer or an error. Callers allow one at a time.
         async function askBackend(question, company) {
             chatInFlight = true;
-            const buttons = ['btnSendChat', 'btnFetchInternet'].map(id => document.getElementById(id));
+            const buttons = [document.getElementById('btnSendChat')];
             buttons.forEach(b => { b.disabled = true; });
             setChatStatus('text-[#00e5ff] animate-pulse', 'Reasoning...');
             try {
@@ -1787,20 +1824,26 @@
                 return finishUpload(file.name, 'failed', 0, `Upload failed: ${err.message}`);
             }
             if (!res.ok) return finishUpload(file.name, 'failed', 0, `Upload failed (${describeHttpError(res, body)})`);
-            watchTask(body, file.name);
+            watchTask(body, {
+                progress: showIngestState,
+                finish: (status, progress, message, task) => {
+                    finishUpload(file.name, status, progress, message);
+                    if (task && task.status === 'completed') loadMetrics(task.data);
+                }
+            });
         }
 
         // Follows the task over its WebSocket; if the socket closes before a terminal state, polls GET /api/tasks/{id}.
-        function watchTask(upload, fileName) {
+        // report.progress(status, progress, message) shows each update; report.finish(status, progress, message, task) the end.
+        function watchTask(upload, report) {
             let finished = false;
             const show = task => {
                 if (finished) return;
                 if (task.status === 'completed' || task.status === 'failed') {
                     finished = true;
-                    finishUpload(fileName, task.status, task.progress, describeFinishedTask(task));
-                    if (task.status === 'completed') loadMetrics(task.data);
+                    report.finish(task.status, task.progress, describeFinishedTask(task), task);
                 } else {
-                    showIngestState(task.status, task.progress, task.message || task.status);
+                    report.progress(task.status, task.progress, task.message || task.status);
                 }
             };
             const poll = async () => {
@@ -1809,7 +1852,7 @@
                     const body = await res.json().catch(() => ({}));
                     if (!res.ok) {
                         finished = true;
-                        return finishUpload(fileName, 'failed', 0, `Lost track of the upload (${describeHttpError(res, body)})`);
+                        return report.finish('failed', 0, `Lost track of the task (${describeHttpError(res, body)})`);
                     }
                     show(body);
                 } catch (err) {
@@ -1825,7 +1868,7 @@
                 const task = JSON.parse(event.data);
                 if (task.error) {
                     finished = true;
-                    finishUpload(fileName, 'failed', 0, `Upload failed: ${task.error}`);
+                    report.finish('failed', 0, `Task failed: ${task.error}`);
                 } else {
                     show(task);
                 }
