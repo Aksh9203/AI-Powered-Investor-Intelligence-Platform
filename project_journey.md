@@ -50,9 +50,9 @@ The research agent has four tools: `lookup_company_ticker`, `fetch_sec_10k_filin
 
 The SEC tool lists recent 10-K filings, 5 by default, with links. The agent does not download or ingest them. `download_filing_content` in `backend/tools/sec_edgar_tool.py` has no caller. As a result, stored KPIs for a company exist only after a user uploads its 10-K. Planned, not built yet: you type a company name in the dashboard search bar, and the app fetches that company's filing and shows its data on the dashboard. Also planned: 10-Q filings in the SEC search.
 
-### KPI extraction reads the first 15,000 characters
+### KPI extraction reads the whole filing
 
-`backend/rag/kpi_extractor.py` sends `document_text[:15000]` to the LLM and asks for one JSON object. This keeps each extraction to one bounded prompt. In a full 10-K, Item 1A, Item 7, and the financial statements can sit past that point, so extraction can miss them. The code rejects output that is not a JSON object and stores missing fields as NULL. No accuracy evaluation exists yet.
+`backend/rag/kpi_extractor.py` sends up to 600,000 characters of the document to the LLM in one prompt and asks for one JSON object. A full 10-K is about 200,000 characters (about 50,000 tokens), so the financial statements near the end are included. Earlier versions sent only the first 15,000 characters, which usually stopped before them. The prompt tells the model not to estimate: a figure the document does not state is stored as NULL. The code rejects output that is not a JSON object. No accuracy evaluation exists yet.
 
 ### Chunking by characters
 

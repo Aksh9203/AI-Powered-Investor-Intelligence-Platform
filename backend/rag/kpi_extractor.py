@@ -4,6 +4,10 @@ from typing import Any, Dict, Optional
 
 from backend.llm import get_llm_client
 
+# A full 10-K is about 200k characters (about 50k tokens) and its financial statements come late,
+# so the whole filing is sent. The cap only guards against unusually large documents.
+KPI_TEXT_LIMIT = 600_000
+
 
 class KPIExtractor:
     """
@@ -12,7 +16,7 @@ class KPIExtractor:
     """
 
     SYSTEM_PROMPT = """You are a Principal Financial Analyst and SEC filing specialist.
-Your task is to analyze the provided excerpt from an annual (10-K) or quarterly (10-Q) corporate report and extract structured financial figures and qualitative insights.
+Your task is to analyze the provided annual (10-K) or quarterly (10-Q) corporate report and extract structured financial figures and qualitative insights.
 
 Output ONLY valid JSON matching this exact structure:
 {
@@ -40,7 +44,7 @@ Output ONLY valid JSON matching this exact structure:
   ]
 }
 
-If any specific metric is missing in the excerpt, provide null for numbers and "$0" for display strings, but try your best to estimate or extract all key figures. Do not include markdown fences, preamble, or comments—only the raw JSON object.
+If a metric is not stated in the document, use null for the number and "$0" for its display string. Never estimate or invent a figure. Do not include markdown fences, preamble, or comments—only the raw JSON object.
 """
 
     def extract_kpis(
@@ -52,15 +56,14 @@ If any specific metric is missing in the excerpt, provide null for numbers and "
         """
         Extracts financial KPIs from document text using Gemini.
         """
-        # Trim or summarize input text to fit within token budget (e.g. first 12,000 chars)
-        context_slice = document_text[:15000]
+        context_slice = document_text[:KPI_TEXT_LIMIT]
 
         prompt = f"""Extract financial KPIs and qualitative drivers/risks from this financial document:
 
 Company Hint: {company_hint or 'Unknown'}
 Year Hint: {year_hint or 'Unknown'}
 
-Document Excerpt:
+Document:
 ----------------
 {context_slice}
 ----------------
