@@ -79,16 +79,16 @@ def test_edgar_error_is_502(sec, task_store):
 
 def test_saved_company_and_year_returns_exists_without_download(sec, task_store, fake_llm):
     llm = fake_llm()
-    sec["saved"] = [{"company": "Apple Inc.", "year": 2024}]
+    sec["saved"] = [{"company": "Apple Inc.", "year": "FY2023"}, {"company": "Apple Inc.", "year": "2024"}]  # year is VARCHAR
     res = search("apple")
     assert res.status_code == 200, res.text
     assert res.json() == {"status": "exists", "company": "Apple Inc.", "year": 2024}
     assert "download" not in sec["calls"] and task_store.rows == {} and llm.generate_calls == 0
 
 
-def test_a_different_saved_year_still_ingests(sec, task_store, fake_llm, stored):
+def test_a_different_saved_year_still_ingests(sec, task_store, fake_aws, fake_llm, stored):
     fake_llm()
-    sec["saved"] = [{"company": "Apple Inc.", "year": 2023}]
+    sec["saved"] = [{"company": "Apple Inc.", "year": "2023"}]
     assert search("Apple").json()["status"] == "started"
 
 

@@ -203,7 +203,7 @@ def saved_metrics_for(resolution: dict, year: int):
     except Exception as exc:
         logger.warning(f"Could not check saved metrics, ingesting anyway: {exc}")
         return None
-    return next((r for r in ticker_tool.rows_for_company(resolution, rows) if int(r.get("year") or 0) == year), None)
+    return next((r for r in ticker_tool.rows_for_company(resolution, rows) if str(r.get("year")) == str(year)), None)  # year is VARCHAR(10)
 
 
 async def run_aws_step(task_id: str, step: str, func, *args):

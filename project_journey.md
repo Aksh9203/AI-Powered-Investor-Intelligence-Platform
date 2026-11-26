@@ -48,7 +48,7 @@ The costs are these:
 
 The research agent has four tools: `lookup_company_ticker`, `fetch_sec_10k_filings`, `fetch_live_market_data`, and `query_processed_metrics`. It uses the Gemini SDK's automatic function calling.
 
-The SEC tool lists recent 10-K filings, 5 by default, with links. The agent does not download or ingest them. `download_filing_content` in `backend/tools/sec_edgar_tool.py` has no caller. As a result, stored KPIs for a company exist only after a user uploads its 10-K. Planned, not built yet: you type a company name in the dashboard search bar, and the app fetches that company's filing and shows its data on the dashboard. Also planned: 10-Q filings in the SEC search.
+The SEC tool lists recent 10-K filings, 5 by default, with links. The chat agent only lists them; it does not download or ingest them. The dashboard search box does: `POST /api/ingest/company` resolves the typed name, finds the newest 10-K, downloads its HTML and ingests it like an upload. If that company and fiscal year are already stored, it returns the stored figures without calling the LLM. It fetches only the newest 10-K; choosing a year, and 10-Q or 20-F filings, are not supported yet.
 
 ### KPI extraction reads the whole filing
 
