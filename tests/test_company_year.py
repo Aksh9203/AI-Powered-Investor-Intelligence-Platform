@@ -69,3 +69,13 @@ def test_pg_two_unlisted_companies_same_year_are_both_kept(pg, fake_llm, monkeyp
     fake_llm(kpis=dict(GOOD_KPIS, company="General Motors Company", revenue=171842000000))
     run_pipeline(monkeypatch, make_pdf("General Motors Company Form 10-K 2023"), "annual-report-2023.pdf")
     assert sorted(r["company"] for r in get_metrics()) == ["Ford Motor Company", "General Motors Company"]
+
+
+FILING_HTML = (b'<html><body><div style="display:none"><ix:header>us-gaap:HIDDEN</ix:header></div>'
+               b'<p>Apple Inc. Form 10-K fiscal 2024</p><p>Total net sales 391,035</p></body></html>')
+
+
+def test_html_filing_is_parsed_without_hidden_xbrl():
+    text, meta = DocumentParser.parse_document_bytes(FILING_HTML, "AAPL_2024_10k.htm")
+    assert "Total net sales" in text and "HIDDEN" not in text
+    assert (meta["company"], meta["year"]) == ("Apple", "2024")

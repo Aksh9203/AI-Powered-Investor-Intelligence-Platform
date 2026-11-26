@@ -54,7 +54,7 @@ def process_document_pipeline(
         report("parsing", 10, "Parsing financial document...")
 
         # 1. Parse PDF
-        full_text, meta = document_parser.parse_pdf_bytes(file_bytes, filename)
+        full_text, meta = document_parser.parse_document_bytes(file_bytes, filename)
 
         report("extracting_kpis", 30, "Extracting structured KPIs...")
 

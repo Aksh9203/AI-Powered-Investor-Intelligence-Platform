@@ -44,19 +44,20 @@ def resolve_company_and_year(llm_company, llm_year, metadata: Dict[str, Any]) ->
 
 class DocumentParser:
     """
-    Parses PDF financial reports (SEC Form 10-K/10-Q) into structured text and metadata.
+    Parses financial reports (SEC Form 10-K/10-Q), as PDF or EDGAR HTML, into structured text and metadata.
     """
 
     @staticmethod
-    def parse_pdf_bytes(pdf_bytes: bytes, filename: str = "") -> Tuple[str, Dict[str, Any]]:
+    def parse_document_bytes(file_bytes: bytes, filename: str = "") -> Tuple[str, Dict[str, Any]]:
         """
-        Parses raw PDF bytes into full text and extracted metadata.
+        Parses raw PDF or HTML (.htm/.html, as EDGAR serves 10-Ks) bytes into full text and extracted metadata.
         """
         full_text_pages = []
-        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        filetype = "html" if filename.lower().endswith((".htm", ".html")) else "pdf"
+        doc = fitz.open(stream=file_bytes, filetype=filetype)
 
         total_pages = len(doc)
-        logger.info(f"Parsing PDF ({filename}) containing {total_pages} pages...")
+        logger.info(f"Parsing {filetype.upper()} ({filename}) containing {total_pages} pages...")
 
         for page_num in range(total_pages):
             page = doc[page_num]
@@ -67,7 +68,7 @@ class DocumentParser:
         doc.close()
         combined_text = "\n\n".join(full_text_pages)
         if not combined_text:
-            raise ValueError("PDF has no extractable text (scanned or blank pages need OCR first)")
+            raise ValueError("Document has no extractable text (scanned or blank pages need OCR first)")
 
         # Extract company and year heuristics from filename or opening pages
         company, year = DocumentParser._detect_company_and_year(filename, combined_text[:3000])

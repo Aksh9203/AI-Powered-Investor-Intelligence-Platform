@@ -73,7 +73,7 @@ def _get(event, key):
 
 @_step
 def parse(event):
-    full_text, meta = document_parser.parse_pdf_bytes(_get(event, event["key"]), event["filename"])
+    full_text, meta = document_parser.parse_document_bytes(_get(event, event["key"]), event["filename"])
     parsed_key = _put_json(event, "parsed.json", {"text": full_text, "meta": meta})
     return {"task_id": event["task_id"], "bucket": event["bucket"], "filename": event["filename"], "parsed_key": parsed_key}
 
