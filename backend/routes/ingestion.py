@@ -22,7 +22,7 @@ logger = logging.getLogger("backend.routes.ingestion")
 router = APIRouter()
 
 MAX_UPLOAD_BYTES = 50 * 2**20  # the dashboard's upload modal promises 50MB
-TASK_STORE_UNAVAILABLE ="Task store unavailable: the database is unreachable, so documents cannot be ingested right now."
+TASK_STORE_UNAVAILABLE = "Task store unavailable: the database is unreachable, so documents cannot be ingested right now."
 
 
 def publish_status(task_id: str, status: str, progress: int, message: str, data: dict = None) -> None:
