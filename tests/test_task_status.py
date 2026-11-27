@@ -167,6 +167,23 @@ def test_pg_task_round_trip_is_json_safe(pg):
     assert tasks.get_task("missing") is None
 
 
+@pytest.mark.parametrize("status, age_minutes, shown", [
+    ("parsing", 180, "failed"), ("parsing", 5, "parsing"), ("completed", 180, "completed"),
+], ids=["stale", "fresh", "terminal"])
+def test_pg_unfinished_task_with_no_recent_update_reads_as_failed(pg, status, age_minutes, shown):
+    import backend.database.tasks as tasks
+    tasks.create_task("t1", "tesla-2023.pdf")
+    tasks.update_task("t1", status, 10, "Working")
+    with pg.begin() as conn:
+        conn.execute(text("UPDATE ingestion_tasks SET updated_at = now() - make_interval(mins => :m)"),
+                     {"m": age_minutes})
+    task = tasks.get_task("t1")
+    assert (task["status"], task["progress"]) == (shown, 10)
+    assert task["message"] == (tasks.ABANDONED if shown != status else "Working")
+    with pg.connect() as conn:  # reported, not written back
+        assert conn.execute(text("SELECT status FROM ingestion_tasks")).scalar_one() == status
+
+
 def test_pg_upload_then_query_and_subscribe(pg, fake_aws, fake_llm, monkeypatch):
     fake_llm()
     client = TestClient(app)

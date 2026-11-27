@@ -164,6 +164,40 @@ const r0 = {{midLabel}};
     assert len(polls) == 2, "polling continues after a terminal state"
 
 
+def poll_after_socket_drop(backend, tmp_path, answers):
+    """Drops the task socket, then answers each poll with the next of `answers` ([status, body]), repeating the last."""
+    up = backend.upload()
+    scenario = respond_once(200, up) + f"""
+await upload();
+__h.wsClose(__h.sockets[0], 1006);
+const answers = {json.dumps(answers)};
+__h.setFetch(() => __h.respond(...(answers.length > 1 ? answers.shift() : answers[0])));
+for (let i = 0; i < 12; i++) {{ __h.tick(60000); await __h.flush(); }}
+"""
+    res = run_upload(backend, tmp_path, scenario + STATE)
+    return res, len([c for c in res["calls"] if c["url"] == f"/api/tasks/{up['task_id']}"])
+
+
+def test_polling_rides_out_a_transient_server_error(backend, tmp_path):
+    done = {"task_id": "t", "status": "completed", "progress": 100, "message": "ok",
+            "data": {"company": "Tesla", "year": "2023"}}
+    res, polls = poll_after_socket_drop(backend, tmp_path, [[503, {"detail": "Task store unavailable"}], [200, done]])
+    assert "completed" in res["label"].lower() and res["percent"] == "100%", res["label"]
+    assert polls == 2
+
+
+def test_polling_gives_up_after_repeated_server_errors(backend, tmp_path):
+    res, polls = poll_after_socket_drop(backend, tmp_path, [[503, {"detail": "Task store unavailable"}]])
+    assert "Lost track of the task" in res["label"] and "503" in res["label"], res["label"]
+    assert polls == 5
+
+
+def test_polling_stops_at_once_on_a_404(backend, tmp_path):
+    res, polls = poll_after_socket_drop(backend, tmp_path, [[404, {"detail": "Unknown task"}]])
+    assert "Lost track of the task" in res["label"] and "Unknown task" in res["label"], res["label"]
+    assert polls == 1
+
+
 def test_closing_the_modal_mid_upload_keeps_the_outcome(backend, tmp_path):
     up = backend.upload()
     done = backend.task(up["task_id"], "completed", 100, "Document ingestion and KPI extraction completed successfully!",

@@ -1,7 +1,7 @@
 """The AWS-mode task store writes and reads the DynamoDB item the state machine also updates.
 Every call runs on a botocore Stubber with dummy credentials; nothing reaches AWS."""
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -34,13 +34,29 @@ def test_get_reads_consistently_and_returns_the_api_shape(dynamo):
     arn = "arn:aws:states:us-east-1:000000000000:execution:fake:x"
     dynamo.stub.add_response("get_item", {"Item": dynamo_item(
         status="completed", progress=100, message="Done", data={"company": "Tesla", "revenue": 1.5},
-        execution_arn=arn)})
+        execution_arn=arn, updated_at="2026-11-25T10:00:05+00:00")})
     task = dynamo.store.get_task("t1")
     assert dynamo.sent == [("GetItem", {"TableName": "tasks-test", "Key": KEY, "ConsistentRead": True})]
     assert task == {"task_id": "t1", "filename": "a.pdf", "status": "completed", "progress": 100,
                     "message": "Done", "data": {"company": "Tesla", "revenue": 1.5}, "mode": "aws",
                     "execution_arn": arn, "updated_at": "2026-11-25T10:00:05+00:00"}
     assert json.loads(json.dumps(task)) == task
+
+
+@pytest.mark.parametrize("status, age, shown", [
+    ("parsing", timedelta(hours=3), "failed"),
+    ("parsing", timedelta(minutes=5), "parsing"),
+    ("completed", timedelta(hours=3), "completed"),
+], ids=["stale", "fresh", "terminal"])
+def test_get_reports_an_unfinished_item_with_no_recent_update_as_failed(dynamo, status, age, shown):
+    # The state machine writes $$.State.EnteredTime: UTC with milliseconds and a Z suffix.
+    at = (datetime.now(timezone.utc) - age).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    dynamo.stub.add_response("get_item", {"Item": dynamo_item(status=status, progress=10, message="Working",
+                                                              updated_at=at)})
+    task = dynamo.store.get_task("t1")
+    assert (task["status"], task["progress"], task["updated_at"]) == (shown, 10, at)
+    assert task["message"] == (tasks.ABANDONED if shown != status else "Working")
+    assert [op for op, _ in dynamo.sent] == ["GetItem"]  # reported, not written back
 
 
 def test_get_of_a_queued_item_has_null_fields(dynamo):

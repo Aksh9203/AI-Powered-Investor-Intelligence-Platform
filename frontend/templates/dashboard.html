@@ -1761,6 +1761,7 @@
         let selectedUploadFile = null;
         let uploadInFlight = false;
         const TASK_POLL_MS = 1500;
+        const TASK_POLL_RETRIES = 4;  // backoff 3 + 6 + 12 + 24 s: rides out about 45 s of outage
 
         function openUploadModal() {
             document.getElementById('uploadModal').classList.remove('hidden');
@@ -1852,19 +1853,28 @@
                     report.progress(task.status, task.progress, task.message || task.status);
                 }
             };
+            let failures = 0;
             const poll = async () => {
+                let problem = null;
                 try {
                     const res = await fetch(`/api/tasks/${encodeURIComponent(upload.task_id)}`, { headers: authHeaders() });
                     const body = await res.json().catch(() => ({}));
-                    if (!res.ok) {
-                        finished = true;
-                        return report.finish('failed', 0, `Lost track of the task (${describeHttpError(res, body)})`);
+                    if (res.ok) {
+                        failures = 0;
+                        show(body);
+                    } else {
+                        problem = describeHttpError(res, body);
+                        if (res.status < 500) failures = TASK_POLL_RETRIES;  // a 4xx won't change on retry
                     }
-                    show(body);
                 } catch (err) {
-                    // Network blip: try again on the next tick.
+                    problem = err.message;
                 }
-                if (!finished) setTimeout(poll, TASK_POLL_MS);
+                // A 5xx or network error may pass (a restart, a database blip), so retry with backoff first.
+                if (problem !== null && ++failures > TASK_POLL_RETRIES) {
+                    finished = true;
+                    return report.finish('failed', 0, `Lost track of the task (${problem})`);
+                }
+                if (!finished) setTimeout(poll, TASK_POLL_MS * 2 ** failures);
             };
 
             const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
