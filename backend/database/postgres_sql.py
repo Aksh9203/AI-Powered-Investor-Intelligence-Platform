@@ -21,7 +21,10 @@ def get_engine():
     """The app's one engine and connection pool for DATABASE_URL. Its first successful connection creates the schema."""
     from backend.database.create_table import create_schema_on_first_connect  # create_table imports this module
 
-    engine = create_engine(_database_url())
+    settings = get_settings()
+    # pre_ping: pooled connections die when RDS stops or restarts; test each one before handing it out.
+    engine = create_engine(_database_url(), pool_pre_ping=True,
+                           pool_size=settings.DB_POOL_SIZE, max_overflow=settings.DB_MAX_OVERFLOW)
     event.listen(engine, "first_connect", create_schema_on_first_connect)
     return engine
 

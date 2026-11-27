@@ -67,8 +67,11 @@ def _chat_response(answer: Optional[str], sources: list, mode: str, provider: Op
 
 @router.post("/chat", dependencies=[Depends(verify_api_key)])
 @limiter.limit("20/minute")
-async def chat(request: Request, body: ChatRequest):
+def chat(request: Request, body: ChatRequest):
     """
+    A plain def: FastAPI runs it in its threadpool, so the blocking agent, search and Gemini
+    calls below never stall the event loop for other requests.
+
     Dual-mode Chat endpoint:
     1. Agentic Mode: Triggered for public company investigation ("Give me a report on...", "Fetch filings...")
        via Gemini function calling and SEC EDGAR.

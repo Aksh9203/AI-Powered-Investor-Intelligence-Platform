@@ -7,6 +7,10 @@ from backend.llm import get_llm_client
 # A full 10-K is about 200k characters (about 50k tokens) and its financial statements come late,
 # so the whole filing is sent. The cap only guards against unusually large documents.
 KPI_TEXT_LIMIT = 600_000
+# Gemini 2.5 counts thinking tokens against the output limit. The JSON is about 1k tokens, so a
+# capped budget leaves it ample room; unbounded thinking on a whole 10-K could use the entire limit.
+KPI_THINKING_BUDGET = 2048
+KPI_MAX_TOKENS = 8192
 
 
 class KPIExtractor:
@@ -70,12 +74,16 @@ Document:
 
 JSON Output:"""
 
-        raw_response = get_llm_client().generate_text(
+        result = get_llm_client().complete(
             prompt=prompt,
             system_prompt=self.SYSTEM_PROMPT,
-            max_tokens=2048,
-            temperature=0.0
+            max_tokens=KPI_MAX_TOKENS,
+            temperature=0.0,
+            thinking_budget=KPI_THINKING_BUDGET
         )
+        if result["degraded_reason"] == "llm_truncated":
+            raise ValueError("KPI extraction was cut off: Gemini reached its output token limit before finishing the JSON")
+        raw_response = result["text"]
 
         # Strip markdown fences if present
         cleaned_text = re.sub(r"^```json\s*", "", raw_response.strip())

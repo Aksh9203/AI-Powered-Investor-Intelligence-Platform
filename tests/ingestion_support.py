@@ -51,12 +51,13 @@ class FakeLLM:
         self.fail_generate, self.fail_embed, self.delay = fail_generate, fail_embed, delay
         self.generate_calls = 0
 
-    def generate_text(self, prompt, **kw):
+    def complete(self, prompt, **kw):
         self.generate_calls += 1
         time.sleep(self.delay)  # stands in for the blocking network call of the real SDKs
         if self.fail_generate:
             raise RuntimeError("LLM unavailable")
-        return self.raw if self.raw is not None else json.dumps(self.kpis)
+        text_ = self.raw if self.raw is not None else json.dumps(self.kpis)
+        return {"text": text_, "degraded_reason": None, "provider": "fake"}
 
     def get_embedding(self, text_):
         if self.fail_embed:
