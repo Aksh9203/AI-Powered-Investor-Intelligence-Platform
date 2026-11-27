@@ -1,8 +1,8 @@
 # AWS mode setup
 
-This guide deploys `infra/template.yaml` into your own AWS account in `us-east-1`. You run every step yourself. The template has passed `cfn-lint`, but it has not been deployed or tested on a real account yet.
+This guide deploys `infra/template.yaml` into your own AWS account in `us-east-1`. You run every step yourself. No `cfn-lint` run of the template is recorded, CI does not run `cfn-lint`, and the template has not been deployed or tested on a real account yet.
 
-The stack reuses what you already have: the RDS instance `investor-intelligence-db`, the S3 bucket `investor-intelligence-reports-aksh`, the ECR repository `investor-intelligence`, and the IAM user that the laptop app signs in as. It adds:
+The stack does not create the bucket, the ECR repository, the database or the laptop's IAM user. You create those first (see below) and pass their names in as template parameters. The stack adds:
 
 - a DynamoDB table for task status;
 - four worker Lambdas (Parse, Extract, Embed, Save) and an auto-stop Lambda, all from one worker image;
@@ -11,28 +11,41 @@ The stack reuses what you already have: the RDS instance `investor-intelligence-
 - an hourly EventBridge Scheduler schedule that stops the database after 60 idle minutes;
 - `AppPolicy` for the laptop user, and a GitHub OIDC role that can push to the ECR repository.
 
-Before you start, the AWS mode app code and the worker image stage of the `dockerfile` must be on `main`. You need AWS CLI v2 signed in as an admin of the account, Docker, and a bash shell (Git Bash or WSL on Windows). Never paste a key, password or database URL into a file in this repository.
+You need AWS CLI v2 signed in as an admin of the account, Docker, and a bash shell (Git Bash or WSL on Windows). Never paste a key, password or database URL into a file in this repository.
 
-## 1. Rotate the leaked access keys
+## Prerequisites you create first
 
-Every access key that has sat in `.env`, a chat or a screenshot counts as leaked.
+The names in this guide are the repository owner's. They are examples: use your own names, and pass them as the parameters below in step 5. Create everything in `us-east-1`.
 
-1. IAM console > **Users** > the laptop user > **Security credentials** > **Access keys** > **Create access key** > **Command Line Interface (CLI)**. Keep the new key ID and secret open for step 7.
-2. On each old key: **Actions** > **Deactivate**, then **Delete**.
-3. If an old key is also stored as a GitHub Actions secret, the image push in CI stops working until you replace that secret or move CI to the `GitHubRoleArn` role from step 6.
+| What you create | Example name in this guide | Where the name goes |
+|---|---|---|
+| An S3 bucket | `investor-intelligence-reports-aksh` | `ExistingBucketName`, the `package` command in step 5, and `S3_BUCKET_NAME` in step 7 |
+| A private ECR repository | `investor-intelligence` | `EcrRepositoryName`, and `REPO` in step 4 |
+| An Amazon RDS for PostgreSQL instance whose engine version offers the `vector` extension, publicly accessible, with a security group that allows inbound 5432 from your IP address and from the group itself | `investor-intelligence-db` | `RdsInstanceId`, and its network ids in step 2 |
+| The database URL for that instance, ending in `?sslmode=require` | none | `DatabaseUrl` in step 5, and `DATABASE_URL` in step 7 |
+| An IAM user with an access key, which the app on your laptop signs in as | "the laptop user" | no parameter; step 6 attaches `AppPolicy` to it |
+| Your GitHub repository, as `owner/name` | `Aksh9203/AI-Powered-Investor-Intelligence-Platform` | `GitHubRepository` |
 
-## 2. Free RDS changes that keep the bill down
+The Save Lambda attaches the RDS security group to reach the database, which is why that group must allow inbound 5432 from itself. A VPC's default security group allows all inbound traffic from itself.
 
-RDS console > **Databases** > `investor-intelligence-db` > **Modify**:
+To enable `vector` and create the tables, run `python backend/database/create_table.py` once from your machine with `DATABASE_URL` set to the instance's URL.
+
+`ExistingBucketName`, `EcrRepositoryName`, `RdsInstanceId`, `GeminiApiKeyParamName` and `GitHubRepository` have defaults in the template that match the owner's names. Pass your own values for them.
+
+Note: an access key that has ever sat in `.env`, a chat or a screenshot counts as leaked. Before you start, create a new access key for the laptop user (IAM console > **Users** > the user > **Security credentials** > **Create access key** > **Command Line Interface (CLI)**), then deactivate and delete the old one. Step 6 stores the new key in a named profile. If an old key is also a GitHub Actions secret, CI's image push stops working until you replace that secret or move CI to the `GitHubRoleArn` role from step 5.
+
+## 1. Free RDS changes that keep the bill down
+
+RDS console > **Databases** > your instance (`investor-intelligence-db` in this guide) > **Modify**:
 
 1. **Monitoring**: clear **Enable Enhanced Monitoring**. It bills CloudWatch Logs.
 2. **Storage autoscaling**: set **Maximum storage threshold** to `25` GiB.
 3. **Deletion protection**: check **Enable deletion protection**.
 4. **Continue** > **Apply immediately** > **Modify DB instance**.
 
-While you are there, check the **Connectivity & security** tab: **Publicly accessible** is `Yes`, and the security group allows inbound 5432 only from your own IP address.
+While you are there, check the **Connectivity & security** tab: **Publicly accessible** is `Yes`, and the security group allows inbound 5432 from your own IP address and from the group itself, and from nothing else.
 
-## 3. Find the network ids
+## 2. Find the network ids
 
 The template needs the RDS instance's VPC id, subnet ids, security group id and route table ids. This one command prints the first three:
 
@@ -52,7 +65,7 @@ Use two or three of the subnet ids for `SaveSubnetIds`. Lambda does not support 
 
 Check VPC console > **Endpoints** for an existing S3 gateway endpoint in this VPC. If one already serves these route tables, the stack's endpoint fails to create. Delete the old endpoint first, but only if nothing else uses it.
 
-## 4. Store the Gemini API key in SSM
+## 3. Store the Gemini API key in SSM
 
 Systems Manager console > **Parameter Store** > **Create parameter**:
 
@@ -61,9 +74,9 @@ Systems Manager console > **Parameter Store** > **Create parameter**:
 - **Type**: SecureString, **KMS key source**: My current account, `alias/aws/ssm` (the default)
 - **Value**: your Gemini API key from Google AI Studio
 
-Parse, Extract and Embed read it at cold start. Each can read only this one parameter.
+Extract and Embed read it at cold start. The template grants Parse, Extract and Embed read access to only this one parameter. Parse is granted it but does not use it.
 
-## 5. Push the worker image
+## 4. Push the worker image
 
 Run these from the repository root. Lambda runs the image on `x86_64`. `--provenance=false` keeps buildx from adding an attestation manifest, which Lambda rejects.
 
@@ -79,7 +92,7 @@ echo $TAG
 
 Keep the printed tag for `WorkerImageTag`.
 
-## 6. Package and deploy the stack
+## 5. Package and deploy the stack
 
 `package` uploads `infra/statemachine.asl.json` to the bucket under `cfn/` and writes `packaged.yaml` with the S3 location filled in:
 
@@ -95,7 +108,7 @@ Read the database URL without echoing it or saving it in shell history. It is th
 read -rs DBURL
 ```
 
-Deploy, with your values in place of the `<...>` parts:
+Deploy, with your values in place of the `<...>` parts and of the example names:
 
 ```bash
 aws cloudformation deploy --template-file packaged.yaml --stack-name investor-intelligence --capabilities CAPABILITY_IAM --parameter-overrides \
@@ -119,13 +132,13 @@ aws cloudformation deploy --template-file packaged.yaml --stack-name investor-in
 aws cloudformation describe-stacks --stack-name investor-intelligence --query "Stacks[0].Outputs" --output table
 ```
 
-To ship a new worker image later, push it as in step 5 and run the same `deploy` with the new `WorkerImageTag`.
+To ship a new worker image later, push it as in step 4 and run the same `deploy` with the new `WorkerImageTag`.
 
-## 7. Give the laptop user only AppPolicy, and move its keys into a profile
+## 6. Give the laptop user only AppPolicy, and move its keys into a profile
 
 1. IAM console > **Users** > the laptop user > **Permissions** > **Add permissions** > **Attach policies directly**. Search for `AppPolicy` (the name contains the stack name and `AppPolicy`; the `AppPolicyArn` output names it exactly), check it, then **Add permissions**.
 2. On the same tab, remove every other policy the user has.
-3. Store the new key from step 1 in a named profile, so it never sits in `.env`:
+3. Store the laptop user's new access key (see the note before step 1) in a named profile, so it never sits in `.env`:
 
 ```bash
 aws configure --profile investor-intelligence
@@ -137,7 +150,7 @@ AppPolicy allows exactly this: `s3:PutObject` on `raw_reports/*` in the bucket, 
 
 For GitHub Actions, the `GitHubRoleArn` output is the role that CI on `main` can assume to push images. Wiring CI to it is a separate change.
 
-## 8. Set `.env`
+## 7. Set `.env`
 
 ```
 STEP_FUNCTIONS_STATE_MACHINE_ARN=<StateMachineArn output>
@@ -150,15 +163,15 @@ AWS_PROFILE=investor-intelligence
 
 Delete the `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` lines. The app uses explicit keys when they are set and the profile otherwise.
 
-## 9. Add a $5 budget
+## 8. Add a $5 budget
 
 Billing and Cost Management console > **Budgets** > **Create budget** > **Use a template** > **Monthly cost budget**. Set the amount to `5.00`, add your email, and **Create budget**. The first two budgets in an account are free.
 
-## 10. Optional: expire the work files after 7 days
+## 9. Optional: expire the work files after 7 days
 
 Each upload leaves intermediate JSON under `work/<task_id>/`. To delete it automatically: S3 console > `investor-intelligence-reports-aksh` > **Management** > **Create lifecycle rule**. Name it `expire-work`, choose **Limit the scope**, prefix `work/`, check **Expire current versions of objects**, enter `7` days, then **Create rule**.
 
-## 11. Start and stop the database
+## 10. Start and stop the database
 
 The database stays stopped when nobody uses it. Start it before you work. It takes a few minutes:
 
@@ -172,15 +185,15 @@ aws rds wait db-instance-available --db-instance-identifier investor-intelligenc
 
 The auto-stop Lambda checks every hour and stops the instance once `DatabaseConnections` has been 0 for the last 60 minutes. The app holds pooled connections while it runs, so the database stops about an hour after you close the app. It also catches AWS's automatic restart after 7 days stopped. To stop it at once: RDS console > `investor-intelligence-db` > **Actions** > **Stop temporarily**. AppPolicy cannot stop the database, so this needs your admin sign-in.
 
-## 12. Smoke test
+## 11. Smoke test
 
-1. Start the database (step 11).
+1. Start the database (step 10).
 2. Start the app with the new `.env`: `uvicorn backend.app:app --port 8000`.
 3. Open `http://localhost:8000` and upload a 10-K PDF.
 4. Watch the status move through parsing, extracting_kpis, chunking_embedding and saving_database to completed. Embedding a long filing can take several minutes because of Gemini rate limits.
 5. Step Functions console > the state machine whose name starts with `IngestionStateMachine` > **Executions** shows each run's graph. If a run fails, the task's message gives the reason, and each function's log group in CloudWatch holds its logs for 7 days.
 
-## 13. Teardown
+## 12. Teardown
 
 1. Detach AppPolicy from the laptop user (IAM > **Users** > the user > **Permissions** > **Remove**). CloudFormation cannot delete a policy that is still attached.
 2. Delete the stack. This removes the table, functions, log groups, state machine, endpoint, schedule, roles and, if the stack created it, the OIDC provider:

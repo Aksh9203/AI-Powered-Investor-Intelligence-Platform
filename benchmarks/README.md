@@ -16,6 +16,8 @@ It is a Python script rather than a `docker compose` file because compose cannot
 4. Removes every `bench-*` container, the network and both images, whether the run succeeds, fails or is stopped with Ctrl+C.
 5. Writes `benchmarks/results/<date>-<short sha>.json` (every run and sample) and a `.md` summary next to it.
 
+The app container gets `RATE_LIMIT_PER_MINUTE=100000000/minute`. The load generator is one client address, so the default limit of 30 requests per minute would otherwise answer most `/api/metrics` requests with 429 (`/health` has no limit). The upload route's own limit of 10 per minute still applies. The app you run yourself keeps its limits. The committed results come from commit dd60290, before the app applied `RATE_LIMIT_PER_MINUTE` to `/api/metrics`, so they describe that route with no rate limit.
+
 Options: `--runs N` (default 5), `--seconds S` per HTTP load cell (default 5), `--sizes 1000,10000,100000`.
 
 The result file records the machine: CPU model, logical cores, RAM, host OS, Docker version with the CPUs and memory its VM has, the containers' Python and Postgres versions, the git SHA and whether the tree was dirty, the date, the Docker VM's load average at start and end, and how many other containers were running. Containers run without `--cpus` or `--memory` limits, so they share whatever the Docker VM has.
@@ -32,7 +34,7 @@ Every cell is the median of the runs, with the min to max range across runs in b
 
 ## What limits each number
 
-This section reads the committed run, [results/2026-11-23-dd60290.md](results/2026-11-23-dd60290.md). On another machine, the cores and sessions columns in your own result file show whether the same limiters apply.
+This section reads the committed run, [results/2026-11-23-dd60290.md](results/2026-11-23-dd60290.md), measured at commit dd60290 on an Intel Core Ultra 9 185H laptop with 22 logical cores. The search, upload and database code has changed since that commit, and the benchmark has not been run again. On another machine, the cores and sessions columns in your own result file show whether the same limiters apply.
 
 **Vector search: a sequential scan of every row, on Postgres CPU.** With no index, every query computes the cosine distance to all stored vectors. At 1,000 and 10,000 rows, one Postgres process does the work (0.74 and 0.94 cores busy), and the time grows with the row count: 9.7 ms, then 65 ms. At 100,000 rows the planner switches to a parallel scan with 2 workers, which is Postgres's default cap (`max_parallel_workers_per_gather = 2`). About 3 cores are busy and p50 is 189 ms, 2.9 times the 10,000-row time for 10 times the rows. The 100,000-row table is 0.95 GB, larger than the default 128 MB `shared_buffers`, so each query also reads about 115,000 blocks from outside Postgres's cache. At 0.9 GB in 0.19 s, those reads must come from the OS page cache, not disk (inferred). Postgres execution time in the EXPLAIN plan accounts for nearly all of the latency the app sees (8.1 ms in the plan against a 9.7 ms p50 at 1,000 rows, 190 ms against 189 ms at 100,000). These settings are untuned on purpose because they are what ships. An HNSW or IVFFlat index, or more parallel workers, would change these numbers, and none of them is measured here.
 
