@@ -43,7 +43,7 @@ RDS console > **Databases** > your instance (`investor-intelligence-db` in this 
 3. **Deletion protection**: check **Enable deletion protection**.
 4. **Continue** > **Apply immediately** > **Modify DB instance**.
 
-While you are there, check the **Connectivity & security** tab: **Publicly accessible** is `Yes`, and the security group allows inbound 5432 only from your own IP address.
+While you are there, check the **Connectivity & security** tab: **Publicly accessible** is `Yes`, and the security group allows inbound 5432 from your own IP address and from the group itself, and from nothing else.
 
 ## 2. Find the network ids
 
@@ -74,7 +74,7 @@ Systems Manager console > **Parameter Store** > **Create parameter**:
 - **Type**: SecureString, **KMS key source**: My current account, `alias/aws/ssm` (the default)
 - **Value**: your Gemini API key from Google AI Studio
 
-Extract and Embed read it at cold start. The template lets Parse, Extract and Embed read only this one parameter, but Parse never reads it.
+Extract and Embed read it at cold start. The template grants Parse, Extract and Embed read access to only this one parameter. Parse is granted it but does not use it.
 
 ## 4. Push the worker image
 

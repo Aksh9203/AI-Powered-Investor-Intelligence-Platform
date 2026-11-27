@@ -60,7 +60,7 @@ The SEC tool lists recent 10-K filings, 5 by default, with links. The chat agent
 
 ### Fallbacks for chat, not for ingestion
 
-When Gemini fails, the agent answers with a template report of its tool results. RAG chat answers from a template of the selected company's metrics when the app has them, and otherwise it returns no answer. The template says whether the metrics come from an uploaded 10-K or from sample data. The dashboard labels a template answer "Template fallback (no LLM)" and marks it as degraded. Ingestion has no fallback. Without a working LLM key, an upload task ends as `failed`. Chat stays usable in tests and demos without a key, and the database never receives invented KPIs.
+When Gemini fails, the agent answers with a template report of its tool results. RAG chat answers from a template of the selected company's metrics when the app has them, and otherwise it returns no answer. The template says whether the metrics come from a stored 10-K or from sample data. The dashboard labels a template answer "Template fallback (no LLM)" and marks it as degraded. Ingestion has no fallback. Without a working LLM key, an upload task ends as `failed`. Chat stays usable in tests and demos without a key, and the database never receives invented KPIs.
 
 ### Security defaults
 

@@ -93,7 +93,7 @@ Web app on your machine
   |
   +-- polls DynamoDB for the task status
   +-- reads chunks and metrics from Amazon RDS for PostgreSQL
-      (pgvector, public endpoint with SSL, security group allows only your IP)
+      (pgvector, public endpoint with SSL, security group allows your IP and itself)
 ```
 
 Step Functions retries Gemini rate-limit errors with backoff. If a step still fails, Step Functions marks the task `failed`.
@@ -133,8 +133,8 @@ Local mode needs no AWS account. The AWS mode column describes code and a templa
 | **Regulatory Filings** | **SEC EDGAR Submissions API** | **SEC EDGAR Submissions API** | Free, official source of 10-K annual reports. The agent lists filing links, and the dashboard search box downloads the newest 10-K as HTML. Requests send the `User-Agent` from `SEC_EDGAR_USER_AGENT`. Planned, not built yet: 10-Q filings in the agent's SEC search. |
 | **Object Storage** | Local disk (`data/raw_pdfs`) | **Amazon S3** | Stores the raw uploaded PDFs and the 10-K HTML files that the search box downloads. Today AWS mode writes them to `raw_reports/{id}/{file}` in S3. The Lambda step handlers pass the parsed text, KPIs and embeddings to each other through S3 under `work/{task_id}/`, untested on real AWS. Planned, not built yet: an immutable bucket setting. |
 | **Workflow Orchestration** | Background task in the API process | **AWS Step Functions** with **AWS Lambda** steps | Local mode runs the ingestion steps in this order: parse the PDF, extract KPIs with the LLM, chunk and embed the text, and save to the database. The four Lambda handlers (parse, extract, embed, save) and their worker image (the dockerfile's `worker` stage) exist, untested on real AWS. They raise `GeminiRateLimited` on a Gemini 429. The state machine (`infra/statemachine.asl.json`) runs them from **Amazon ECR** and retries `GeminiRateLimited` with backoff; it is tested only in AWS Step Functions Local. |
-| **Task Status** | PostgreSQL table `ingestion_tasks` | **Amazon DynamoDB** table named by `DYNAMODB_TASKS_TABLE` | Holds the status and progress of each upload. A read reports an unfinished task with no update for 2 hours as failed, since nothing is still working on it. When a status poll fails, the dashboard retries it 4 times with growing delays before it gives up. `GET /api/tasks/{task_id}` reads it, and `/ws/ingestion/{task_id}` polls it. In AWS mode the app writes the task to DynamoDB before it uploads the PDF, then stores the Step Functions execution ARN and the S3 key on the task. It reads the task with strongly consistent reads, and each task expires 30 days after it is created through the `expires_at` TTL attribute. AWS mode does not start without `DYNAMODB_TASKS_TABLE`. The template creates the table, and the state machine updates it after each step. The DynamoDB code is tested only against stubbed AWS clients and stays untested against a real AWS account until the stack is deployed. |
-| **Hybrid Database** | **PostgreSQL** with `pgvector` | **Amazon RDS for PostgreSQL** (PostgreSQL 18.3 with `pgvector`, db.t4g.micro) | Consolidates relational financial time-series metrics (`NUMERIC`, `VARCHAR`) and high-dimensional vector embeddings into a single PostgreSQL database, so there is one database to run instead of a separate vector database. The embeddings have no vector index yet, so every search scans every chunk. AWS mode uses an existing Amazon RDS for PostgreSQL instance. Only the Save Lambda step runs inside its VPC. The app on your machine connects over the public endpoint with SSL, and the security group allows only your IP address. The database stays stopped when idle, and an hourly auto-stop Lambda stops it after 60 minutes with no connections. The auto-stop handler (`backend/worker/autostop.py`) and its hourly schedule in the template are untested on real AWS. Today `DATABASE_URL` accepts any PostgreSQL URL, and the app has not been run against RDS. |
+| **Task Status** | PostgreSQL table `ingestion_tasks` | **Amazon DynamoDB** table named by `DYNAMODB_TASKS_TABLE` | Holds the status and progress of each ingestion task, from an upload or a search. A read reports an unfinished task with no update for 2 hours as failed, on the assumption that its worker died; a late update from a slow worker still lands. When a status poll gets a 5xx or network error, the dashboard retries 4 times, after 3, 6, 12 and 24 seconds, before it gives up. A 4xx stops it at once. `GET /api/tasks/{task_id}` reads it, and `/ws/ingestion/{task_id}` polls it. In AWS mode the app writes the task to DynamoDB before it uploads the PDF, then stores the Step Functions execution ARN and the S3 key on the task. It reads the task with strongly consistent reads, and each task expires 30 days after it is created through the `expires_at` TTL attribute. AWS mode does not start without `DYNAMODB_TASKS_TABLE`. The template creates the table, and the state machine updates it after each step. The DynamoDB code is tested only against stubbed AWS clients and stays untested against a real AWS account until the stack is deployed. |
+| **Hybrid Database** | **PostgreSQL** with `pgvector` | **Amazon RDS for PostgreSQL** (PostgreSQL 18.3 with `pgvector`, db.t4g.micro) | Consolidates relational financial time-series metrics (`NUMERIC`, `VARCHAR`) and high-dimensional vector embeddings into a single PostgreSQL database, so there is one database to run instead of a separate vector database. The embeddings have no vector index yet, so every search scans every chunk. AWS mode uses an existing Amazon RDS for PostgreSQL instance. Only the Save Lambda step runs inside its VPC. The app on your machine connects over the public endpoint with SSL, and the security group allows inbound 5432 only from your IP address and from itself, for the Save step. The database stays stopped when idle, and an hourly auto-stop Lambda stops it after 60 minutes with no connections. The auto-stop handler (`backend/worker/autostop.py`) and its hourly schedule in the template are untested on real AWS. Today `DATABASE_URL` accepts any PostgreSQL URL, and the app has not been run against RDS. |
 | **Security & Cost Protection** | `slowapi` + `X-API-Key` | `slowapi` + `X-API-Key` (same) | Limits how fast one client address can call the API: 20 requests per minute for chat, 10 for upload and for company search, and `RATE_LIMIT_PER_MINUTE` for the other API routes. Checks an API key when `API_KEY` is set. |
 | **Real-Time Messaging** | **FastAPI WebSockets** | **FastAPI WebSockets** | Sends the progress of each upload to the dashboard. `/ws/ingestion/{task_id}` checks the task status once a second and sends each change. |
 | **Application Layer** | **FastAPI** (Python 3.12, `uv`) | **FastAPI** on your machine (same) | Asynchronous REST & WebSocket gateway serving the dashboard, file uploads, agent routing, and health checks. The container runs 2 Uvicorn workers. The web app runs on your own machine in both modes. |
@@ -177,7 +177,7 @@ The autonomous research agent calls tools to answer a research question. It uses
                       +-------------------------------------------------+
                       |         Comprehensive Research Dossier          |
                       |  - Live Market Cap, P/E & Analyst Consensus     |
-                      |  - Stored KPIs from Uploaded 10-Ks              |
+                      |  - Stored KPIs from Ingested 10-Ks              |
                       |  - Stored Risks & Growth Drivers                |
                       |  - Direct SEC EDGAR Accession Links             |
                       +-------------------------------------------------+
@@ -241,7 +241,7 @@ CREATE TABLE financial_metrics (
 );
 ```
 
-Ingesting the same company and fiscal year again replaces its metrics row and its stored text chunks, so a repeat upload or search does not add duplicates.
+Ingesting the same file again (same file name, company and fiscal year) replaces its stored text chunks, so a repeat upload or search does not add duplicates. A different document for the same year, such as a 10-Q, keeps its own chunks. Each ingest adds a metrics row, and reads use the newest row for each company and year.
 
 ---
 
@@ -304,12 +304,12 @@ Because LLM API endpoints can incur heavy compute costs if abused, the applicati
 The production Docker container has these settings:
 
 * **Non-Root Execution:** The container creates the system user `appuser`, with its own group `appuser`, so the service never runs as root. Planned, not built yet: a fixed numeric UID and a CIS Docker Benchmark scan.
-* **Multi-Worker Concurrency:** Runs Uvicorn with `--workers 2`. In the benchmark at commit dd60290, with the API rate limit raised so it did not cap the load generator, two Uvicorn workers roughly doubled throughput on /health and /api/metrics at 10 concurrent clients (see benchmarks/). At 1 client, one and two workers measure the same. Each worker keeps its own `/ws/status` subscribers, so `/ws/status` reports only the uploads that its worker handles. The dashboard uses `/ws/ingestion/{task_id}` for each upload instead.
+* **Multi-Worker Concurrency:** Runs Uvicorn with `--workers 2`. In the benchmark at commit dd60290, before the app applied `RATE_LIMIT_PER_MINUTE` to `/api/metrics` (today's default of 30 per minute per client would cap this load), two Uvicorn workers roughly doubled throughput on /health and /api/metrics at 10 concurrent clients (see benchmarks/). At 1 client, one and two workers measure the same. Each worker keeps its own `/ws/status` subscribers, so `/ws/status` reports only the uploads that its worker handles. The dashboard uses `/ws/ingestion/{task_id}` for each upload instead.
 * **Logging & Sentry APM:** `backend/app.py` configures timestamped plain-text logs and initializes Sentry when `SENTRY_DSN` is set.
 
 ---
 
-## Production CI/CD pipeline (Tier 2)
+## CI pipeline (Tier 2)
 
 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) defines continuous integration. It runs the tests and builds both images on every pull request, whatever its base branch, and on every push to `main`. On a push to `main` it also pushes both images to Amazon ECR, but only when the `AWS_ROLE_ARN` secret is set. Nothing deploys the images or the AWS stack.
 
@@ -339,8 +339,8 @@ AWS ECR Push (push to main only)
 * **Gemini 2.5 Flash LLM:** Chat, the research agent, and KPI extraction use Google Gemini 2.5 Flash, which can run on Gemini's free tier. When Gemini fails, chat answers from a template where it has the data, and the dashboard labels that answer "Template fallback (no LLM)".
 * **360° Equity Analysis:** Combines figures extracted from 10-Ks, uploaded as PDFs or fetched by the search box, and links to recent SEC EDGAR 10-K filings with Yahoo Finance stock quotes, valuation multiples, and Wall Street analyst targets. Planned, not built yet: audited figures read directly from SEC EDGAR.
 * **Multi-Year Trend Analysis:** Compare revenue, profit margins, debt ratios, and operating cash flow across multi-year reporting cycles.
-* **Semantic Document Search:** Search uploaded filings with natural language queries. Search uses vector embeddings, so it needs a Gemini API key.
-* **Chat modes:** The dashboard chat starts in Auto mode. `/api/chat` then sends a question to the research agent when it asks for filings or compares companies, and otherwise answers from the selected company's stored filing text (RAG). The mode badge switches to Agent or RAG.
+* **Semantic Document Search:** Search stored filings with natural language queries. Search uses vector embeddings, so it needs a Gemini API key.
+* **Chat modes:** The dashboard chat starts in Auto mode. `/api/chat` then picks by keywords: questions that mention filings or comparisons, or name two companies, go to the research agent, and the rest are answered from the selected company's stored filing text (RAG), or from its stored metrics when no text matches. Click the mode badge to force Agent or RAG.
 * **Grounded RAG Q&A:** Ask financial questions. Each RAG answer from `/api/chat` includes the company, filing year, and chunk index of each source chunk. Planned, not built yet: showing these sources in the dashboard.
 * **Automated Risk & Growth Extraction:** The LLM extracts risk factors and growth drivers from up to the first 600,000 characters of each document. Planned, not built yet: finding Item 1A (Risk Factors) and Item 7 (MD&A) in the full filing.
 * **Executive Financial Dashboard:** A web interface with dynamic metric cards, comparative financial charts, and interactive document ingestion monitoring.
@@ -433,7 +433,7 @@ These steps run the platform locally without AWS. You need a valid Gemini API ke
 
 ### 1. Clone the repository & set up the environment
 
-`pyproject.toml` allows Python 3.11 or newer. CI and the Docker images use Python 3.12, so the commands below ask `uv` for 3.12.
+You need git, Docker (for PostgreSQL), and [uv](https://docs.astral.sh/uv/getting-started/installation/) (`pip install uv` works). `pyproject.toml` allows Python 3.11 or newer. CI and the Docker images use Python 3.12, so the commands below ask `uv` for 3.12, and `uv` downloads it if needed.
 
 ```bash
 git clone https://github.com/Aksh9203/AI-Powered-Investor-Intelligence-Platform.git
@@ -480,7 +480,7 @@ You need PostgreSQL with the `pgvector` extension available. One way is Docker, 
 docker run -d --name investor-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 pgvector/pgvector:pg16
 ```
 
-Then run:
+Wait a few seconds for PostgreSQL to start (`docker logs investor-pg` shows "ready to accept connections"), then run:
 ```bash
 python backend/database/create_table.py
 ```
@@ -562,10 +562,11 @@ Authenticate your Docker client against your cloud container registry, such as A
 aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin <account-id>.dkr.ecr.us-east-1.amazonaws.com
 
 # Tag the local image with the remote registry URI:
-docker tag invint:latest <registry-uri>/invint:v1
+docker tag invint:latest <registry-uri>/investor-intelligence:app-local
 
 # Push the container image:
-docker push <registry-uri>/invint:v1
+# The ECR repository must exist first. CI pushes to the same investor-intelligence repository with app-<sha> and worker-<sha> tags.
+docker push <registry-uri>/investor-intelligence:app-local
 ```
 
 ---

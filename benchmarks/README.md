@@ -16,7 +16,7 @@ It is a Python script rather than a `docker compose` file because compose cannot
 4. Removes every `bench-*` container, the network and both images, whether the run succeeds, fails or is stopped with Ctrl+C.
 5. Writes `benchmarks/results/<date>-<short sha>.json` (every run and sample) and a `.md` summary next to it.
 
-The app container gets `RATE_LIMIT_PER_MINUTE=100000000/minute`. The load generator is one client address, so the default limit of 30 requests per minute would otherwise answer most `/api/metrics` requests with 429 (`/health` has no limit). The upload route's own limit of 10 per minute still applies. The app you run yourself keeps its limits, so the `/api/metrics` figures describe the app with the default limit lifted.
+The app container gets `RATE_LIMIT_PER_MINUTE=100000000/minute`. The load generator is one client address, so the default limit of 30 requests per minute would otherwise answer most `/api/metrics` requests with 429 (`/health` has no limit). The upload route's own limit of 10 per minute still applies. The app you run yourself keeps its limits. The committed results come from commit dd60290, before the app applied `RATE_LIMIT_PER_MINUTE` to `/api/metrics`, so they describe that route with no rate limit.
 
 Options: `--runs N` (default 5), `--seconds S` per HTTP load cell (default 5), `--sizes 1000,10000,100000`.
 
