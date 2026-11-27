@@ -76,8 +76,9 @@ class PgVectorStore:
     def insert_rows(self, rows: List[Dict[str, str]]) -> int:
         """
         Inserts rows from embed_chunks in one transaction, without calling Gemini. The same
-        transaction first deletes the stored chunks of each company and year in the rows, so
-        re-ingesting a filing replaces it. All-or-nothing: returns the number of rows committed.
+        transaction first deletes the stored chunks with the same document name, company and year,
+        so re-ingesting a file replaces it while a 10-Q for the same year leaves the 10-K alone.
+        All-or-nothing: returns the number of rows committed.
         """
         if not rows:
             return 0
@@ -97,16 +98,19 @@ class PgVectorStore:
         # Exact match: an ILIKE here could delete another company's chunks.
         delete_query = text("""
         DELETE FROM document_embeddings
-        WHERE chunk_metadata->>'company' = :company AND chunk_metadata->>'year' = :year
+        WHERE document_name = :document_name
+          AND chunk_metadata->>'company' = :company AND chunk_metadata->>'year' = :year
         """)
-        metadata = [json.loads(r["chunk_metadata"]) for r in rows]
-        replaced = sorted({(m["company"], str(m["year"])) for m in metadata if m.get("company") and m.get("year")})
+        replaced = sorted({(r["document_name"], m["company"], str(m["year"]))
+                           for r, m in ((r, json.loads(r["chunk_metadata"])) for r in rows)
+                           if m.get("company") and m.get("year")})
 
         with engine.begin() as conn:
-            for company, year in replaced:
+            for document_name, company, year in replaced:
                 # Concurrent ingests of one filing take turns; otherwise neither delete sees the other's rows.
-                conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": f"chunks|{company}|{year}"})
-                conn.execute(delete_query, {"company": company, "year": year})
+                conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
+                             {"key": f"chunks|{document_name}|{company}|{year}"})
+                conn.execute(delete_query, {"document_name": document_name, "company": company, "year": year})
             for params in rows:
                 conn.execute(insert_query, params)
 

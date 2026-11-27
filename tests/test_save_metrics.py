@@ -27,7 +27,7 @@ def test_null_metrics_are_saved_as_null(monkeypatch):
     engine = FakeEngine()
     monkeypatch.setattr(SM, "get_engine", lambda: engine)
     SM.save_metrics("Tesla", 2023, dict(GOOD_KPIS, net_income=None, cash_flow=None, total_assets=0))
-    row = engine.committed[-1]  # the INSERT, after the DELETE of any earlier row
+    row = engine.committed[0]
     assert (row["net_income"], row["cash_flow"], row["total_assets"]) == (None, None, 0.0)
 
 

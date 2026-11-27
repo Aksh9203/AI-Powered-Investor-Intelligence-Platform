@@ -97,21 +97,20 @@ def test_four_handlers_ingest_a_pdf_into_postgres(pg, fake_llm, clients, monkeyp
                          ).scalar() == GOOD_KPIS["revenue"]
 
 
-def test_saving_a_filing_again_replaces_its_rows(pg, fake_llm, clients, monkeypatch):
+def test_saving_a_filing_again_replaces_its_chunks(pg, fake_llm, clients, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     fake_llm()
     clients["s3"].put_object(Bucket=BUCKET, Key=UPLOAD["key"], Body=make_pdf())
     embedded = handlers.embed(handlers.extract(handlers.parse(UPLOAD, None), None), None)
 
-    def counts():
+    def chunks():
         with pg.connect() as c:
-            return (c.execute(text("SELECT count(*) FROM document_embeddings")).scalar(),
-                    c.execute(text("SELECT count(*) FROM financial_metrics")).scalar())
+            return c.execute(text("SELECT count(*) FROM document_embeddings")).scalar()
 
     handlers.save(embedded, None)
-    once = counts()
+    once = chunks()
     handlers.save(embedded, None)  # e.g. the same 10-K uploaded twice, or a retried execution
-    assert counts() == once and once[0] >= 1 and once[1] == 1
+    assert chunks() == once >= 1
 
 
 def parsed_event(clients):

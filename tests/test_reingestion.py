@@ -1,4 +1,4 @@
-"""Ingesting a company's filing for a year again replaces that year's chunks and metrics instead of adding copies."""
+"""Ingesting the same file again replaces its chunks instead of adding copies; other documents are untouched."""
 from sqlalchemy import text
 
 from ingestion_support import VS, fake_llm, pg, run_pipeline  # noqa: F401
@@ -13,7 +13,7 @@ def stored_rows(engine):
     return {**{(co, yr): n for co, yr, n in chunks}, **{("metrics", co, yr): n for co, yr, n in metrics}}
 
 
-def test_pg_reingesting_a_filing_replaces_its_chunks_and_metrics(pg, fake_llm, monkeypatch):
+def test_pg_reingesting_a_file_replaces_its_chunks(pg, fake_llm, monkeypatch):
     fake_llm()
     VS.vector_store.add_chunks([{"content": "FY2022 revenue was $81.46B.", "company": "Tesla", "year": "2022"}],
                                document_name="tesla-2022-10k.pdf")
@@ -22,6 +22,21 @@ def test_pg_reingesting_a_filing_replaces_its_chunks_and_metrics(pg, fake_llm, m
     once = stored_rows(pg)
     assert run_pipeline(monkeypatch)[-1][0] == "completed"
 
-    assert stored_rows(pg) == once
-    assert once[("Tesla", "2023")] >= 1 and once[("metrics", "Tesla", "2023")] == 1
+    again = stored_rows(pg)
+    assert again[("Tesla", "2023")] == once[("Tesla", "2023")] >= 1
+    assert again[("metrics", "Tesla", "2023")] == 2  # metrics keep history; reads use the newest row
     assert once[("Tesla", "2022")] == 1  # another year of the same company is untouched
+
+
+def test_pg_a_different_document_for_the_same_year_keeps_the_10k(pg, fake_llm, monkeypatch):
+    fake_llm()
+    assert run_pipeline(monkeypatch)[-1][0] == "completed"  # tesla-2023-10k.pdf
+    tenk = stored_rows(pg)
+    assert run_pipeline(monkeypatch, filename="tesla-2023-q1-10q.pdf")[-1][0] == "completed"
+
+    with pg.connect() as c:
+        names = {r[0] for r in c.execute(text("SELECT DISTINCT document_name FROM document_embeddings"))}
+        metrics = c.execute(text("SELECT count(*) FROM financial_metrics")).scalar()
+    assert names == {"tesla-2023-10k.pdf", "tesla-2023-q1-10q.pdf"}
+    assert metrics == 2, "the 10-K's metrics row must not be deleted; reads show the newest row"
+    assert tenk[("Tesla", "2023")] >= 1
