@@ -231,11 +231,16 @@ def dynamo(monkeypatch):
         stub.assert_no_pending_responses()
 
 
-def dynamo_item(task_id="t1", status="queued", progress=0, message=None, data=None, execution_arn=None):
+TEST_RUN_STARTED = datetime.now(timezone.utc).isoformat()  # recent, so an unfinished item isn't stale
+
+
+def dynamo_item(task_id="t1", status="queued", progress=0, message=None, data=None, execution_arn=None,
+                updated_at=None):
     """A task item as DynamoDB returns it: what the app or the state machine wrote."""
     item = {"task_id": {"S": task_id}, "filename": {"S": "a.pdf"}, "mode": {"S": "aws"},
             "status": {"S": status}, "progress": {"N": str(progress)},
-            "created_at": {"S": "2026-11-25T10:00:00+00:00"}, "updated_at": {"S": "2026-11-25T10:00:05+00:00"},
+            "created_at": {"S": "2026-11-25T10:00:00+00:00"},
+            "updated_at": {"S": updated_at or TEST_RUN_STARTED},
             "expires_at": {"N": "1766656800"}}
     if message is not None:
         item["message"] = {"S": message}

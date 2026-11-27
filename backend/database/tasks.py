@@ -21,6 +21,10 @@ STATUSES = get_args(TaskStatus)
 TERMINAL_STATUSES = frozenset({"completed", "failed"})
 TaskMode = Literal["local", "aws"]
 TASK_TTL = timedelta(days=30)
+# Longer than the slowest healthy gap between two updates: AWS mode's Embed step can run six attempts
+# (five GeminiRateLimited retries) at its 900 s Lambda timeout plus 620 s of backoff, about 100 minutes.
+STALE_AFTER = timedelta(hours=2)
+ABANDONED = f"No progress for {STALE_AFTER // timedelta(minutes=1)} minutes; the task was abandoned. Try again."
 
 
 class TaskNotFound(LookupError):
@@ -34,6 +38,19 @@ class TaskAlreadyFinished(Exception):
 def _check_status(status: str) -> None:
     if status not in STATUSES:
         raise ValueError(f"Unknown task status: {status!r}")
+
+
+def _unless_abandoned(task: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Reports an unfinished task with no update for STALE_AFTER as failed: its worker died (a restart, or an
+    error while recording the failure), so nothing will finish it. Only the read changes, so a late update
+    from a worker that was merely slow still lands.
+    """
+    if task["status"] in TERMINAL_STATUSES or not task["updated_at"]:
+        return task
+    if datetime.now(timezone.utc) - datetime.fromisoformat(task["updated_at"]) <= STALE_AFTER:
+        return task
+    return dict(task, status="failed", message=ABANDONED)
 
 
 class PostgresTaskStore:
@@ -83,7 +100,7 @@ class PostgresTaskStore:
             ).mappings().first()
         if row is None:
             return None
-        return dict(row, updated_at=row["updated_at"].isoformat())
+        return _unless_abandoned(dict(row, updated_at=row["updated_at"].isoformat()))
 
 
 class DynamoDBTaskStore:
@@ -176,12 +193,12 @@ class DynamoDBTaskStore:
 
         def string(name):
             return item[name]["S"] if name in item else None
-        return {
+        return _unless_abandoned({
             "task_id": string("task_id"), "filename": string("filename"), "status": string("status"),
             "progress": int(item["progress"]["N"]), "message": string("message"),
             "data": json.loads(item["data"]["S"]) if "data" in item else None,
             "mode": string("mode"), "execution_arn": string("execution_arn"), "updated_at": string("updated_at"),
-        }
+        })
 
 
 def _pick_store():
