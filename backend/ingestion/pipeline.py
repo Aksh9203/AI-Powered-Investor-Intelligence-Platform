@@ -1,6 +1,6 @@
 """Ingestion steps shared by the local background task and the AWS Lambda handlers.
 
-Parse is document_parser.parse_pdf_bytes, embedding is vector_store.embed_chunks and saving is
+Parse is document_parser.parse_document_bytes, embedding is vector_store.embed_chunks and saving is
 vector_store.insert_rows plus save_metrics; the pieces with their own logic live here.
 """
 from typing import Any, Dict

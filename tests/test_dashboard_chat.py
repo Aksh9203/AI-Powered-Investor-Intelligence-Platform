@@ -76,7 +76,7 @@ def test_one_question_at_a_time(page, tmp_path):
 __h.byId('chatInput').value = 'first'; sendChatMessage();
 await __h.flush();
 const disabledWhilePending = __h.byId('btnSendChat').disabled;
-__h.byId('chatInput').value = 'second'; sendChatMessage(); runAgenticInquiry();
+__h.byId('chatInput').value = 'second'; sendChatMessage();
 await __h.flush();
 return {requests: __h.fetchCalls.filter(c => c.url === '/api/chat').length, disabledWhilePending, kept: __h.byId('chatInput').value};
 """
@@ -116,16 +116,6 @@ def test_network_failure_shows_as_an_error(page, tmp_path):
     res = run_chat(page, scenario, tmp_path)
     assert "Failed to fetch" in res["bubble"] and "chat-error" in res["html"]
     assert "Audited" not in res["bubble"] and "Synthesis" not in res["bubble"]
-
-
-def test_agentic_inquiry_error_is_not_reported_as_fetched_filings(page, tmp_path):
-    scenario = """
-__h.setFetch(() => __h.respond(500, {detail: 'boom'}));
-__h.byId('tickerInput').value = 'NVDA';
-await runAgenticInquiry();
-""" + STATE
-    res = run_chat(page, scenario, tmp_path)
-    assert "fetched official 10-K" not in res["bubble"] and "HTTP 500: boom" in res["bubble"], res["bubble"]
 
 
 def test_degraded_answer_carries_a_visible_warning(page, client, monkeypatch, tmp_path):
@@ -192,10 +182,11 @@ def test_page_pins_marked_to_an_exact_version(page):
 
 def test_typed_ticker_html_never_reaches_the_page(page, tmp_path):
     scenario = """
+__h.setFetch(() => __h.respond(404, {detail: 'Could not find a US-listed company called "<b>x</b>".'}));
 __h.byId('tickerInput').value = '<b>x</b>';
-runAgenticInquiry(); await __h.flush();
+await searchCompany(); await __h.flush();
 return {badge: __h.byId('activeCompanyBadge').innerHTML, pills: __h.byId('tickerPills').innerHTML, trace: __h.byId('traceItems').innerHTML,
-        bubbles: __h.bubbles().join(' ')};
+        bubbles: __h.bubbles().join(' '), status: __h.byId('searchStatus').innerHTML};
 """
     res = run_chat(page, scenario, tmp_path)
     assert all(not re.search(r"<b>x</b>", v, re.I) for v in res.values()), res

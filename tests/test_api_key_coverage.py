@@ -39,6 +39,11 @@ def test_metrics_and_task_status_accept_the_key(api_key, task_store):
     assert client.get("/api/tasks/t1", headers={"X-API-Key": KEY}).json()["status"] == "queued"
 
 
+@pytest.mark.parametrize("headers", [{}, {"X-API-Key": "wrong"}], ids=["missing", "wrong"])
+def test_company_search_needs_the_key(api_key, headers):
+    assert TestClient(app).post("/api/ingest/company", json={"company": "Apple"}, headers=headers).status_code == 401
+
+
 def test_dashboard_page_stays_public(api_key):
     assert TestClient(app).get("/").status_code == 200
 

@@ -107,7 +107,7 @@ def test_ticker_without_data_shows_no_numbers(page, api, tmp_path):
     res = run_data(page, tmp_path, 200, api([ZYXEL_2024]), """
 await __h.flush();
 __h.byId('tickerInput').value = 'NVDA';
-runAgenticInquiry(); await __h.flush();
+searchCompany(); await __h.flush();
 """)
     assert "Zyxel Holdings" in res["badge"] and res["revenue"] == "$12.34B", res
 

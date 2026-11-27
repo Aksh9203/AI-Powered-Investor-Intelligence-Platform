@@ -1,4 +1,5 @@
 """A failed ingestion step fails the task; nothing reports success or saves placeholder data."""
+import json
 import pytest
 from sqlalchemy import text
 
@@ -100,3 +101,17 @@ def test_pg_kpi_failure_keeps_earlier_good_row_latest(pg, fake_llm, monkeypatch)
     from backend.database.metrics import get_metrics
     latest = [r for r in get_metrics() if r["company"] == "Tesla" and r["year"] == "2023"][0]
     assert (events[-1][0], float(latest["revenue"])) == ("failed", 96773000000.0)
+
+
+def test_kpi_prompt_includes_text_past_15000_chars(monkeypatch):
+    sent = {}
+
+    class Recorder:
+        def generate_text(self, prompt, system_prompt=None, **kw):
+            sent.update(prompt=prompt, system_prompt=system_prompt)
+            return json.dumps(GOOD_KPIS)
+
+    monkeypatch.setattr(KX, "get_llm_client", lambda: Recorder())
+    KX.kpi_extractor.extract_kpis("a" * 20000 + "MARKER_REVENUE")
+    assert "MARKER_REVENUE" in sent["prompt"]
+    assert "try your best to estimate" not in sent["system_prompt"] and "Never estimate" in sent["system_prompt"]

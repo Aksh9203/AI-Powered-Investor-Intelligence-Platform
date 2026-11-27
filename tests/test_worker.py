@@ -59,6 +59,14 @@ def through_step_functions(output):
     return json.loads(payload)
 
 
+def test_parse_reads_an_htm_filing(clients):
+    event = {**UPLOAD, "key": "raw_reports/doc-1/AAPL_2024_10k.htm", "filename": "AAPL_2024_10k.htm"}
+    clients["s3"].put_object(Bucket=BUCKET, Key=event["key"], Body=b"<html><body><p>Apple Inc. 10-K 2024 Total net sales</p></body></html>")
+    parsed = through_step_functions(handlers.parse(event, None))
+    stored = json.loads(clients["s3"].objects[(BUCKET, parsed["parsed_key"])])
+    assert "Total net sales" in stored["text"] and stored["meta"]["year"] == "2024"
+
+
 def test_four_handlers_ingest_a_pdf_into_postgres(pg, fake_llm, clients, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     fake_llm()
