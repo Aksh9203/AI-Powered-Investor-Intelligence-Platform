@@ -22,6 +22,37 @@ def test_kpi_extraction_raises_on_invalid_json(fake_llm):
         KX.kpi_extractor.extract_kpis("Tesla revenue was $96.77B")
 
 
+@pytest.fixture
+def scripted_gemini(monkeypatch):
+    """The real Gemini client and SDK behind KPI extraction, answering with scripted replies."""
+    from backend.llm import gemini_client
+    from llm_fakes import ScriptedGemini
+
+    def install(*replies):
+        gemini = ScriptedGemini(*replies)
+        monkeypatch.setattr(gemini_client, "_client", gemini.client)
+        return gemini
+    return install
+
+
+def test_kpi_extraction_bounds_thinking_and_leaves_room_for_the_json(scripted_gemini):
+    from llm_fakes import gemini_reply
+    gemini = scripted_gemini(gemini_reply({"text": json.dumps(GOOD_KPIS)}))
+    assert KX.kpi_extractor.extract_kpis("Tesla revenue was $96.77B")["revenue"] == GOOD_KPIS["revenue"]
+    config = gemini.requests[0]["generationConfig"]
+    thinking = config["thinkingConfig"]
+    budget = thinking.get("thinkingBudget", thinking.get("thinking_budget"))  # google-genai 3.6 sends snake_case here
+    # Gemini 2.5 counts thinking tokens against maxOutputTokens: the budget must leave room for the answer.
+    assert config["maxOutputTokens"] - budget >= 4096
+
+
+def test_kpi_extraction_cut_off_at_the_token_limit_says_so(scripted_gemini):
+    from llm_fakes import gemini_reply
+    scripted_gemini(gemini_reply({"text": '{"company": "Tesla", "revenue": 967'}, finish="MAX_TOKENS"))
+    with pytest.raises(ValueError, match="cut off"):
+        KX.kpi_extractor.extract_kpis("Tesla revenue was $96.77B")
+
+
 def test_kpi_failure_fails_task_and_saves_no_metrics(fake_llm, stored, monkeypatch):
     fake_llm(fail_generate=True)
     events = run_pipeline(monkeypatch)
@@ -107,9 +138,9 @@ def test_kpi_prompt_includes_text_past_15000_chars(monkeypatch):
     sent = {}
 
     class Recorder:
-        def generate_text(self, prompt, system_prompt=None, **kw):
+        def complete(self, prompt, system_prompt=None, **kw):
             sent.update(prompt=prompt, system_prompt=system_prompt)
-            return json.dumps(GOOD_KPIS)
+            return {"text": json.dumps(GOOD_KPIS), "degraded_reason": None, "provider": "fake"}
 
     monkeypatch.setattr(KX, "get_llm_client", lambda: Recorder())
     KX.kpi_extractor.extract_kpis("a" * 20000 + "MARKER_REVENUE")

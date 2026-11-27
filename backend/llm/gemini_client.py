@@ -71,11 +71,13 @@ class GeminiClient:
         prompt: str,
         system_prompt: Optional[str] = None,
         max_tokens: int = 2048,
-        temperature: float = 0.0
+        temperature: float = 0.0,
+        thinking_budget: Optional[int] = None
     ) -> Dict[str, Any]:
         """
         Like generate_text, but returns {"text", "degraded_reason", "provider"} so callers can tell
-        a complete answer from a truncated, blocked or empty one.
+        a complete answer from a truncated, blocked or empty one. On 2.5 models thinking tokens count
+        against max_tokens; thinking_budget caps them (None leaves the model's dynamic default).
         """
         client = self.client
         if client is None:
@@ -90,6 +92,8 @@ class GeminiClient:
             )
             if system_prompt:
                 config.system_instruction = system_prompt
+            if thinking_budget is not None:
+                config.thinking_config = types.ThinkingConfig(thinking_budget=thinking_budget)
 
             response = client.models.generate_content(
                 model=self.model_id,
