@@ -64,11 +64,21 @@ def degraded_rag_answer(client, monkeypatch):
 
 def test_chat_sends_the_key_and_the_chosen_mode(page, client, tmp_path, monkeypatch):
     monkeypatch.setattr(get_settings(), "API_KEY", KEY)
-    agent = run_chat(page, ask_scenario(200, {}), tmp_path)["sent"][0]
-    rag = run_chat(page, ask_scenario(200, {}, setup="toggleAgentMode();"), tmp_path)["sent"][0]
-    assert (agent["body"]["mode"], rag["body"]["mode"]) == ("agent", "rag")
-    assert agent["headers"]["X-API-Key"] == KEY
-    assert client.post(agent["url"], json=rag["body"], headers=agent["headers"]).status_code == 200
+    pick = "currentCompany = 'Zyxel Holdings';"
+    sent = [run_chat(page, ask_scenario(200, {}, setup=pick + "toggleAgentMode();" * n), tmp_path)["sent"][0]
+            for n in range(4)]
+    assert [s["body"]["mode"] for s in sent] == ["auto", "agent", "rag", "auto"]
+    assert sent[0]["body"]["company"] == "Zyxel Holdings"
+    assert sent[0]["headers"]["X-API-Key"] == KEY
+    for s in (sent[0], sent[2]):  # agent mode would reach the live agent tools
+        assert client.post(s["url"], json=s["body"], headers=s["headers"]).status_code == 200
+
+
+def test_mode_badge_names_the_mode_it_sends(page, tmp_path):
+    labels = run_chat(page, "const l = [__h.text('agentModeText')];"
+                            "for (let i = 0; i < 3; i++) { toggleAgentMode(); l.push(__h.text('agentModeText')); }"
+                            "return l;", tmp_path)
+    assert labels == ["Auto", "Agent", "RAG", "Auto"], labels
 
 
 def test_one_question_at_a_time(page, tmp_path):

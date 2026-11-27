@@ -553,10 +553,10 @@
                     <button onclick="setSidebarWidth('25%')" class="px-1.5 py-0.5 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white text-[10px]">25%</button>
                     <button onclick="setSidebarWidth('45%')" class="px-1.5 py-0.5 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white text-[10px]">45%</button>
                     
-                    <!-- Autonomous Agent Toggle -->
+                    <!-- Chat mode toggle: Auto -> Agent -> RAG -->
                     <div id="agentModeBadge" onclick="toggleAgentMode()" class="cursor-pointer flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161922] border border-cyan-800/60 text-[#00e5ff] text-[10px] font-semibold">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-green"></span>
-                        <span id="agentModeText">Autonomous Agent</span>
+                        <span id="agentModeText">Auto</span>
                     </div>
                 </div>
             </div>
@@ -757,7 +757,9 @@
         let currentFiscalYear = null;
         let currentTab = 'growth';
         let currentTrajectoryMetric = 'revenue';
-        let isAutonomousMode = true;
+        // 'auto' lets /api/chat pick RAG over the stored filings or the agent per question; the badge can force either.
+        const CHAT_MODES = ['auto', 'agent', 'rag'];
+        let chatMode = 'auto';
 
         // The owner's API key: ?api_key= in the page URL (then remembered), else localStorage 'api_key'.
         const API_KEY = (() => {
@@ -1232,17 +1234,21 @@
         }
 
         function toggleAgentMode() {
-            isAutonomousMode = !isAutonomousMode;
+            chatMode = CHAT_MODES[(CHAT_MODES.indexOf(chatMode) + 1) % CHAT_MODES.length];
             const badge = document.getElementById('agentModeBadge');
             const text = document.getElementById('agentModeText');
-            if (isAutonomousMode) {
-                text.innerText = 'Autonomous Agent';
+            if (chatMode === 'auto') {
+                text.innerText = 'Auto';
                 badge.className = 'cursor-pointer flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161922] border border-cyan-800/60 text-[#00e5ff] text-[10px] font-semibold';
-                addExecutionTrace(`Agent mode set to: Autonomous Multi-Tool ReAct Loop`);
+                addExecutionTrace(`Chat mode set to: Auto (RAG over stored filings, or the agent for filings and comparisons)`);
+            } else if (chatMode === 'agent') {
+                text.innerText = 'Agent';
+                badge.className = 'cursor-pointer flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161922] border border-cyan-800/60 text-[#00e5ff] text-[10px] font-semibold';
+                addExecutionTrace(`Chat mode set to: Agent (SEC EDGAR, Yahoo Finance and stored metrics tools)`);
             } else {
-                text.innerText = 'Conversational RAG';
+                text.innerText = 'RAG';
                 badge.className = 'cursor-pointer flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161922] border border-gray-700 text-gray-300 text-[10px] font-semibold';
-                addExecutionTrace(`Agent mode set to: Direct pgvector Conversational RAG`);
+                addExecutionTrace(`Chat mode set to: RAG over stored filing text`);
             }
         }
 
@@ -1363,7 +1369,7 @@
                     res = await fetch('/api/chat', {
                         method: 'POST',
                         headers: authHeaders({ 'Content-Type': 'application/json' }),
-                        body: JSON.stringify({ question, company, mode: isAutonomousMode ? 'agent' : 'rag' })
+                        body: JSON.stringify({ question, company, mode: chatMode })
                     });
                     data = await res.json().catch(() => ({}));
                 } catch (err) {
