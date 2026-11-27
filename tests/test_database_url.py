@@ -68,6 +68,18 @@ def test_get_engine_returns_one_shared_engine():
     assert get_engine() is get_engine()
 
 
+def test_get_engine_pool_uses_the_settings_and_pings_before_use(monkeypatch):
+    monkeypatch.setattr(get_settings(), "DB_POOL_SIZE", 3)
+    monkeypatch.setattr(get_settings(), "DB_MAX_OVERFLOW", 7)
+    get_engine.cache_clear()
+    try:
+        pool = get_engine().pool
+        assert (pool.size(), pool._max_overflow, pool._pre_ping) == (3, 7, True)
+    finally:
+        get_engine().dispose()
+        get_engine.cache_clear()
+
+
 def test_create_database_uses_database_url_without_requiring_ssl(fake_postgres, monkeypatch):
     port, startups = fake_postgres
     # Patch the shared Settings object: modules keep a reference to it, so a fresh one would leak.
