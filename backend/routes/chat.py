@@ -33,7 +33,7 @@ COMPANY_MENTIONS = _whole_words([
 ])
 # Where a fetch_metrics row came from, as the LLM and the reader should see it.
 SOURCE_LABELS = {
-    "database": "Extracted from an uploaded 10-K",
+    "database": "Extracted from a stored 10-K",
     "sample": "Sample data, not from your filings",
 }
 

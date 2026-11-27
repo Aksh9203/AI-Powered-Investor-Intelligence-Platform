@@ -55,7 +55,7 @@ def test_rag_prompt_labels_sample_metrics_as_sample(rag_prompt):
 def test_rag_prompt_labels_stored_metrics_as_extracted_from_uploads(rag_prompt):
     prompt = rag_prompt(lambda: [dict(DB_ROW)])
     assert "Audited" not in prompt
-    assert "Extracted from an uploaded 10-K: Apple" in prompt
+    assert "Extracted from a stored 10-K: Apple" in prompt
 
 
 def test_offline_summary_of_sample_metrics_is_labelled_sample(monkeypatch):

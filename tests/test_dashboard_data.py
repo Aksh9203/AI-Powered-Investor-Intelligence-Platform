@@ -129,13 +129,13 @@ def test_benchmark_compares_the_companies_the_api_returns(page, api, tmp_path):
     assert res["count"] == "COMPARING 2 PEERS"
 
 
-def test_item7_ask_alex_survives_apostrophes(page, api, tmp_path):
+def test_ask_alex_survives_apostrophes(page, api, tmp_path):
     rows = api([db_row("O'Reilly Media", "2024", "1000000000")])
     asked = run_page(page, """
 await __h.flush(); switchTab('sec_items');
-const item7 = __h.byId('secItemsContainer').children.find(card => card.textContent.includes('Item 7'));
-item7.lastChild.lastChild.click(); await __h.flush();
+const card = __h.byId('secItemsContainer').children.find(c => c.textContent.includes('Growth Drivers'));
+card.lastChild.lastChild.click(); await __h.flush();
 return __h.fetchCalls.filter(c => c.url === '/api/chat').map(c => JSON.parse(c.opts.body).question);
 """, tmp_path, localStorage={"api_key": KEY}, routes={"/api/metrics": [200, rows]})
     assert len(asked) == 1, asked
-    assert "Item 7: Management's Discussion & Analysis" in asked[0] and "O'Reilly Media" in asked[0], asked
+    assert "Growth Drivers" in asked[0] and "O'Reilly Media" in asked[0], asked

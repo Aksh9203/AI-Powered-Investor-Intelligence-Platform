@@ -204,7 +204,7 @@
                             <div id="kpiRevenueBar" class="progress-fill bg-[#00e5ff]" style="width: 0%;"></div>
                         </div>
                         <div class="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-[#1f2430]/60">
-                            <span>Item 8</span>
+                            <span>Top Line</span>
                             <span id="kpiRevBaseline" class="text-gray-400">—</span>
                         </div>
                     </div>
@@ -368,16 +368,16 @@
                     <!-- Qualitative Tabs -->
                     <div class="flex items-center gap-1.5 bg-[#10131a] p-1 rounded border border-[#1f2430] text-xs flex-wrap">
                         <button onclick="switchTab('growth')" id="tabGrowth" class="tab-btn active px-3 py-1 rounded border border-transparent text-gray-400 flex items-center gap-1.5">
-                            <span>📈</span> Growth Drivers (Item 7)
+                            <span>📈</span> Growth Drivers
                         </button>
                         <button onclick="switchTab('risks')" id="tabRisks" class="tab-btn px-3 py-1 rounded border border-transparent text-gray-400 hover:text-gray-200 flex items-center gap-1.5">
-                            <span>⚠</span> Risk Factors (Item 1A)
+                            <span>⚠</span> Risk Factors
                         </button>
                         <button onclick="switchTab('health')" id="tabHealth" class="tab-btn px-3 py-1 rounded border border-transparent text-gray-400 hover:text-gray-200 flex items-center gap-1.5">
                             <span>🏛</span> Financial Health & Ratios
                         </button>
                         <button onclick="switchTab('sec_items')" id="tabSecItems" class="tab-btn px-3 py-1 rounded border border-transparent text-gray-400 hover:text-gray-200 flex items-center gap-1.5">
-                            <span>📄</span> SEC 10-K Explorer (Items 1A, 7, 8)
+                            <span>📄</span> 10-K Extraction Summary
                         </button>
                     </div>
                 </div>
@@ -388,7 +388,7 @@
 
                 </div>
 
-                <!-- SEC 10-K Section Explorer Grid (Items 1, 1A, 7, 8) (Phase 4) -->
+                <!-- 10-K extraction summary: LLM-extracted risks, growth drivers and metrics -->
                 <div id="secItemsContainer" class="hidden grid-cols-1 md:grid-cols-2 gap-3 flex-1 min-h-[220px]">
                     <!-- Populated dynamically via renderSecItems() -->
                 </div>
@@ -553,10 +553,10 @@
                     <button onclick="setSidebarWidth('25%')" class="px-1.5 py-0.5 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white text-[10px]">25%</button>
                     <button onclick="setSidebarWidth('45%')" class="px-1.5 py-0.5 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white text-[10px]">45%</button>
                     
-                    <!-- Autonomous Agent Toggle -->
+                    <!-- Chat mode toggle: Auto -> Agent -> RAG -->
                     <div id="agentModeBadge" onclick="toggleAgentMode()" class="cursor-pointer flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161922] border border-cyan-800/60 text-[#00e5ff] text-[10px] font-semibold">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-green"></span>
-                        <span id="agentModeText">Autonomous Agent</span>
+                        <span id="agentModeText">Auto</span>
                     </div>
                 </div>
             </div>
@@ -604,13 +604,13 @@
                         <p class="text-gray-200 font-medium">Ask any investment or corporate finance question:</p>
                         <div class="grid grid-cols-1 gap-1 text-gray-400 pl-1 text-[10.5px]">
                             <div class="flex items-center gap-1.5">
-                                <span class="text-[#00e5ff]">▪</span> <span><strong>SEC EDGAR Audits:</strong> Ingest 10-K / 10-Q filings with direct links</span>
+                                <span class="text-[#00e5ff]">▪</span> <span><strong>SEC EDGAR Filings:</strong> List recent 10-K filings with direct SEC links</span>
                             </div>
                             <div class="flex items-center gap-1.5">
                                 <span class="text-[#00e5ff]">▪</span> <span><strong>Multi-Company Benchmark:</strong> Compare margins, cash flows & multiples</span>
                             </div>
                             <div class="flex items-center gap-1.5">
-                                <span class="text-[#00e5ff]">▪</span> <span><strong>Qualitative Disclosures:</strong> Extract Item 1A risks & Item 7 catalysts</span>
+                                <span class="text-[#00e5ff]">▪</span> <span><strong>Qualitative Disclosures:</strong> Risks & growth drivers the LLM extracted from stored filings</span>
                             </div>
                             <div class="flex items-center gap-1.5">
                                 <span class="text-[#00e5ff]">▪</span> <span><strong>Live Valuations:</strong> Trailing/Forward P/E & Wall Street consensus</span>
@@ -629,8 +629,8 @@
                                 <span>📄 Fetch Google 10-K filings for the last 3 fiscal years</span>
                                 <span class="text-gray-500 group-hover:text-[#00e5ff] text-[10px]">↗</span>
                             </button>
-                            <button onclick="injectQuery('Audit Tesla Item 8 Operating Income and Cash Conversion')" class="text-left text-[11px] text-gray-300 hover:text-[#00e5ff] bg-[#10131a] hover:bg-[#1a1f2c] border border-[#1f2430] px-2.5 py-1.5 rounded transition-all flex items-center justify-between group">
-                                <span>🔍 Audit Tesla Item 8 Operating Income & Cash Flow</span>
+                            <button onclick="injectQuery('Audit Tesla operating income and cash conversion')" class="text-left text-[11px] text-gray-300 hover:text-[#00e5ff] bg-[#10131a] hover:bg-[#1a1f2c] border border-[#1f2430] px-2.5 py-1.5 rounded transition-all flex items-center justify-between group">
+                                <span>🔍 Audit Tesla operating income & cash flow</span>
                                 <span class="text-gray-500 group-hover:text-[#00e5ff] text-[10px]">↗</span>
                             </button>
                         </div>
@@ -657,7 +657,7 @@
             <!-- Interactive Input Bar -->
             <div class="p-3 pt-1 border-t border-[#1f2430] bg-[#0b0e15] flex-shrink-0">
                 <div class="flex items-center gap-2">
-                    <button onclick="openUploadModal()" class="w-8 h-8 rounded bg-[#10131a] border border-[#1f2430] hover:border-gray-500 text-gray-400 hover:text-white flex items-center justify-center flex-shrink-0 transition-colors" title="Attach confidential PDF">
+                    <button onclick="openUploadModal()" class="w-8 h-8 rounded bg-[#10131a] border border-[#1f2430] hover:border-gray-500 text-gray-400 hover:text-white flex items-center justify-center flex-shrink-0 transition-colors" title="Attach PDF">
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.37l-8.99 8.99a1.5 1.5 0 01-2.122-2.122l7.693-7.693"/>
                         </svg>
@@ -688,20 +688,20 @@
     </main>
 
     <!-- ========================================================================= -->
-    <!-- 4. UPLOAD DOCUMENT MODAL (Proprietary Document Intake)                    -->
+    <!-- 4. UPLOAD DOCUMENT MODAL (Document Intake)                                -->
     <!-- ========================================================================= -->
     <div id="uploadModal" class="fixed inset-0 modal-backdrop hidden items-center justify-center z-50 p-4">
         <div class="bg-[#10131a] border border-[#1f2430] rounded-lg max-w-md w-full p-5 shadow-2xl flex flex-col gap-4">
             <div class="flex items-center justify-between border-b border-[#1f2430] pb-3">
                 <div class="flex items-center gap-2">
                     <span class="w-2 h-2 rounded-full bg-[#00e5ff]"></span>
-                    <h3 class="font-bold text-sm text-white font-sans uppercase">Proprietary Document Intake</h3>
+                    <h3 class="font-bold text-sm text-white font-sans uppercase">Document Intake</h3>
                 </div>
                 <button onclick="closeUploadModal()" class="text-gray-400 hover:text-white text-lg">&times;</button>
             </div>
 
             <p class="text-xs text-gray-400 leading-relaxed font-sans">
-                Upload confidential investment memos, M&A pitch books, or private portfolio PDFs. Files are staged into Amazon S3 (AES-256) and parsed with PyMuPDF into <code>pgvector</code>.
+                Upload a financial PDF, such as a 10-K, 10-Q or investment memo. Files are saved locally, or to Amazon S3 in AWS mode, and parsed with PyMuPDF into <code>pgvector</code>.
             </p>
 
             <!-- Drop Zone -->
@@ -726,7 +726,7 @@
             <!-- Ingestion Progress Bar -->
             <div id="ingestProgressContainer" class="hidden flex-col gap-1">
                 <div class="flex items-center justify-between text-[10px] font-mono">
-                    <span id="ingestStatusLabel" class="text-[#00e5ff]">Uploading to S3 raw stage...</span>
+                    <span id="ingestStatusLabel" class="text-[#00e5ff]">Uploading...</span>
                     <span id="ingestPercent" class="text-gray-400">0%</span>
                 </div>
                 <div class="progress-track">
@@ -757,7 +757,9 @@
         let currentFiscalYear = null;
         let currentTab = 'growth';
         let currentTrajectoryMetric = 'revenue';
-        let isAutonomousMode = true;
+        // 'auto' lets /api/chat pick RAG over the stored filings or the agent per question; the badge can force either.
+        const CHAT_MODES = ['auto', 'agent', 'rag'];
+        let chatMode = 'auto';
 
         // The owner's API key: ?api_key= in the page URL (then remembered), else localStorage 'api_key'.
         const API_KEY = (() => {
@@ -785,7 +787,7 @@
         // 1. Metrics from the backend
         // ---------------------------------------------------------------------
         const METRIC_FIELDS = ['revenue', 'net_income', 'operating_income', 'cash_flow', 'total_assets', 'total_liabilities'];
-        const SOURCE_LABELS = { database: 'From your uploaded 10-K', sample: 'Sample data, not from your filings' };
+        const SOURCE_LABELS = { database: 'From your stored 10-K', sample: 'Sample data, not from your filings' };
 
         // A metric as a number, or null when it wasn't extracted. Sample rows carry display strings like "$96.77B".
         function toNumber(value) {
@@ -1034,9 +1036,9 @@
             if (!row) return;
             const list = items => (items || []).map(t => `• ${escapeHtml(t)}`).join('<br>') || 'Nothing extracted.';
             const items = [
-                { icon: '⚠', title: 'Item 1A: Risk Factors', details: list(row.risk_factors) },
-                { icon: '📊', title: "Item 7: Management's Discussion & Analysis", details: list(row.growth_drivers) },
-                { icon: '🏛', title: 'Item 8: Financial Statements', details: METRIC_FIELDS.map(f => `${f.replace(/_/g, ' ')}: ${formatMoney(row[f])}`).join('<br>') },
+                { icon: '⚠', title: 'Risk Factors', details: list(row.risk_factors) },
+                { icon: '📊', title: 'Growth Drivers', details: list(row.growth_drivers) },
+                { icon: '🏛', title: 'Financial Metrics', details: METRIC_FIELDS.map(f => `${f.replace(/_/g, ' ')}: ${formatMoney(row[f])}`).join('<br>') },
             ];
             const source = `FY${row.year} · ${SOURCE_LABELS[row.source] || row.source}`;
             items.forEach(s => {
@@ -1232,22 +1234,26 @@
         }
 
         function toggleAgentMode() {
-            isAutonomousMode = !isAutonomousMode;
+            chatMode = CHAT_MODES[(CHAT_MODES.indexOf(chatMode) + 1) % CHAT_MODES.length];
             const badge = document.getElementById('agentModeBadge');
             const text = document.getElementById('agentModeText');
-            if (isAutonomousMode) {
-                text.innerText = 'Autonomous Agent';
+            if (chatMode === 'auto') {
+                text.innerText = 'Auto';
                 badge.className = 'cursor-pointer flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161922] border border-cyan-800/60 text-[#00e5ff] text-[10px] font-semibold';
-                addExecutionTrace(`Agent mode set to: Autonomous Multi-Tool ReAct Loop`);
+                addExecutionTrace(`Chat mode set to: Auto (RAG over stored filings, or the agent for filings and comparisons)`);
+            } else if (chatMode === 'agent') {
+                text.innerText = 'Agent';
+                badge.className = 'cursor-pointer flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161922] border border-cyan-800/60 text-[#00e5ff] text-[10px] font-semibold';
+                addExecutionTrace(`Chat mode set to: Agent (SEC EDGAR, Yahoo Finance and stored metrics tools)`);
             } else {
-                text.innerText = 'Conversational RAG';
+                text.innerText = 'RAG';
                 badge.className = 'cursor-pointer flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161922] border border-gray-700 text-gray-300 text-[10px] font-semibold';
-                addExecutionTrace(`Agent mode set to: Direct pgvector Conversational RAG`);
+                addExecutionTrace(`Chat mode set to: RAG over stored filing text`);
             }
         }
 
         function inspectTools() {
-            alert("APEX INTELLIGENCE TERMINAL — ACTIVE TOOLS:\n\n1. lookup_company_ticker (SEC CIK & Symbol Resolver)\n2. fetch_sec_10k_filings (Official SEC EDGAR Submissions API - Up to 5 Yrs)\n3. fetch_live_market_data (Yahoo Finance Real-Time Quotes, P/E & Analyst Targets)\n4. query_processed_metrics (PostgreSQL pgvector Database & Item 8 Statement Cache)");
+            alert("APEX INTELLIGENCE TERMINAL — ACTIVE TOOLS:\n\n1. lookup_company_ticker (SEC CIK & Symbol Resolver)\n2. fetch_sec_10k_filings (Official SEC EDGAR Submissions API - Up to 5 Yrs)\n3. fetch_live_market_data (Yahoo Finance Quotes, P/E & Analyst Targets)\n4. query_processed_metrics (KPIs Stored in PostgreSQL)");
         }
 
         // ---------------------------------------------------------------------
@@ -1363,7 +1369,7 @@
                     res = await fetch('/api/chat', {
                         method: 'POST',
                         headers: authHeaders({ 'Content-Type': 'application/json' }),
-                        body: JSON.stringify({ question, company, mode: isAutonomousMode ? 'agent' : 'rag' })
+                        body: JSON.stringify({ question, company, mode: chatMode })
                     });
                     data = await res.json().catch(() => ({}));
                 } catch (err) {
