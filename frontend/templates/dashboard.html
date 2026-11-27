@@ -787,7 +787,7 @@
         // 1. Metrics from the backend
         // ---------------------------------------------------------------------
         const METRIC_FIELDS = ['revenue', 'net_income', 'operating_income', 'cash_flow', 'total_assets', 'total_liabilities'];
-        const SOURCE_LABELS = { database: 'From your uploaded 10-K', sample: 'Sample data, not from your filings' };
+        const SOURCE_LABELS = { database: 'From your stored 10-K', sample: 'Sample data, not from your filings' };
 
         // A metric as a number, or null when it wasn't extracted. Sample rows carry display strings like "$96.77B".
         function toNumber(value) {
