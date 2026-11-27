@@ -21,7 +21,8 @@ from backend.tools.ticker_tool import ticker_tool
 logger = logging.getLogger("backend.routes.ingestion")
 router = APIRouter()
 
-TASK_STORE_UNAVAILABLE = "Task store unavailable: the database is unreachable, so documents cannot be ingested right now."
+MAX_UPLOAD_BYTES = 50 * 2**20  # the dashboard's upload modal promises 50MB
+TASK_STORE_UNAVAILABLE ="Task store unavailable: the database is unreachable, so documents cannot be ingested right now."
 
 
 def publish_status(task_id: str, status: str, progress: int, message: str, data: dict = None) -> None:
@@ -99,7 +100,11 @@ async def upload_document(
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF documents are supported.")
 
-    file_bytes = await file.read()
+    # Starlette spools the upload to disk; reading one byte past the limit keeps memory bounded.
+    file_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(file_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413,
+                            detail=f"File is larger than the {MAX_UPLOAD_BYTES // 2**20} MB upload limit.")
     if not file_bytes:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 

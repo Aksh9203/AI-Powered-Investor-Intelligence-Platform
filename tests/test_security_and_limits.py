@@ -1,6 +1,9 @@
+import pytest
 from fastapi.testclient import TestClient
 from backend.app import app
 from backend.config.settings import get_settings
+from backend.routes import ingestion
+from ingestion_support import fake_aws, make_pdf, task_store  # noqa: F401
 
 client = TestClient(app)
 settings = get_settings()
@@ -64,3 +67,14 @@ def test_rate_limiting():
             break
 
     assert blocked, "Rate limit should have triggered 429 after 20 requests/minute"
+
+
+@pytest.mark.parametrize("over_by, status", [(0, 200), (1, 413)], ids=["at the limit", "one byte over"])
+def test_upload_size_limit(task_store, fake_aws, monkeypatch, over_by, status):
+    pdf = make_pdf()
+    monkeypatch.setattr(ingestion, "MAX_UPLOAD_BYTES", len(pdf) - over_by)
+    monkeypatch.setattr(ingestion, "process_document_pipeline", lambda **kw: None)
+    res = client.post("/api/upload", files={"file": ("tesla-2023-10k.pdf", pdf, "application/pdf")})
+    assert res.status_code == status, res.json()
+    if status == 413:
+        assert "limit" in res.json()["detail"] and task_store.rows == {}
