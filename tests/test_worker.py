@@ -97,6 +97,23 @@ def test_four_handlers_ingest_a_pdf_into_postgres(pg, fake_llm, clients, monkeyp
                          ).scalar() == GOOD_KPIS["revenue"]
 
 
+def test_saving_a_filing_again_replaces_its_rows(pg, fake_llm, clients, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    fake_llm()
+    clients["s3"].put_object(Bucket=BUCKET, Key=UPLOAD["key"], Body=make_pdf())
+    embedded = handlers.embed(handlers.extract(handlers.parse(UPLOAD, None), None), None)
+
+    def counts():
+        with pg.connect() as c:
+            return (c.execute(text("SELECT count(*) FROM document_embeddings")).scalar(),
+                    c.execute(text("SELECT count(*) FROM financial_metrics")).scalar())
+
+    handlers.save(embedded, None)
+    once = counts()
+    handlers.save(embedded, None)  # e.g. the same 10-K uploaded twice, or a retried execution
+    assert counts() == once and once[0] >= 1 and once[1] == 1
+
+
 def parsed_event(clients):
     clients["s3"].put_object(Bucket=BUCKET, Key="work/task-1/parsed.json", Body=json.dumps(
         {"text": "Tesla, Inc. Form 10-K 2023. Revenue was $96.77B.", "meta": {"company": "Tesla", "year": "2023"}}))

@@ -51,6 +51,9 @@ def save_metrics(company: str, year: int, metrics: dict) -> None:
     }
 
     with engine.begin() as connection:
+        # Re-ingesting a filing replaces its row rather than adding another.
+        connection.execute(text("DELETE FROM financial_metrics WHERE company = :company AND year = :year"),
+                           {"company": company, "year": str(year)})
         connection.execute(text(query), params)
 
     print(f"Successfully saved metrics for {company} {year}")

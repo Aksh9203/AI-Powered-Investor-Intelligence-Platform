@@ -61,7 +61,7 @@ def test_all_embeddings_failing_fails_task(fake_llm, monkeypatch):
 
 
 def test_add_chunks_raises_on_db_error_and_commits_nothing(fake_llm, monkeypatch):
-    engine = FakeEngine(fail_on=2)
+    engine = FakeEngine(fail_on=4)  # the second INSERT, after the lock and the DELETE
     monkeypatch.setattr(PG, "get_engine", lambda: engine)
     fake_llm()
     with pytest.raises(Exception):
