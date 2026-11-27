@@ -1,6 +1,6 @@
 # AWS mode setup
 
-This guide deploys `infra/template.yaml` into your own AWS account in `us-east-1`. You run every step yourself. The template passed `cfn-lint` on a local run when it was written. CI does not run `cfn-lint`, and the template has not been deployed or tested on a real account yet.
+This guide deploys `infra/template.yaml` into your own AWS account in `us-east-1`. You run every step yourself. No `cfn-lint` run of the template is recorded, CI does not run `cfn-lint`, and the template has not been deployed or tested on a real account yet.
 
 The stack does not create the bucket, the ECR repository, the database or the laptop's IAM user. You create those first (see below) and pass their names in as template parameters. The stack adds:
 

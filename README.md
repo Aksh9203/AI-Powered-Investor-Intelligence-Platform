@@ -98,7 +98,7 @@ Web app on your machine
 
 Step Functions retries Gemini rate-limit errors with backoff. If a step still fails, Step Functions marks the task `failed`.
 
-`infra/template.yaml` is the CloudFormation template for these AWS resources, and [docs/aws-setup.md](docs/aws-setup.md) walks through deploying it into your own account, starting with the bucket, ECR repository and database that you create first. The template passed `cfn-lint` on a local run when it was written. CI does not run `cfn-lint`, and the template has not been deployed or tested on a real AWS account.
+`infra/template.yaml` is the CloudFormation template for these AWS resources, and [docs/aws-setup.md](docs/aws-setup.md) walks through deploying it into your own account, starting with the bucket, ECR repository and database that you create first. No `cfn-lint` run of the template is recorded, CI does not run `cfn-lint`, and the template has not been deployed or tested on a real AWS account.
 
 ---
 
