@@ -25,7 +25,7 @@ A typical retrieval-augmented generation (RAG) tool answers questions about docu
 
 `document_embeddings` and `financial_metrics` live in the same PostgreSQL database. One SQL query in `backend/vectorstore/pgvector_store.py` filters chunks by company and year and orders them by cosine distance. There is one database to run and back up.
 
-The cost is that the schema has no vector index yet, so every search scans every chunk. On a 22-core laptop, a search takes about 10 ms at 1,000 chunks and about 190 ms at 100,000 (see benchmarks/). A dedicated vector database would ship an approximate-nearest-neighbour index. Planned, not built yet: an `ivfflat` index on `embedding`.
+The cost is that the schema has no vector index yet, so every search scans every chunk. On a laptop with an Intel Core Ultra 9 185H (22 logical cores), measured at commit dd60290, a search took about 10 ms at 1,000 chunks and about 190 ms at 100,000 (see benchmarks/). A dedicated vector database would ship an approximate-nearest-neighbour index. Planned, not built yet: an `ivfflat` index on `embedding`.
 
 ### One LLM: Gemini 2.5 Flash
 
@@ -44,7 +44,7 @@ The costs are these:
 * In local mode, a long upload holds work inside an API worker.
 * The container runs 2 Uvicorn workers, and each worker keeps its own `/ws/status` subscribers. A `/ws/status` client sees only the uploads that its worker handles. The dashboard uses the per-upload socket for that reason.
 
-### The agent looks things up, and ingestion stays manual
+### The agent looks things up, and the search box ingests
 
 The research agent has four tools: `lookup_company_ticker`, `fetch_sec_10k_filings`, `fetch_live_market_data`, and `query_processed_metrics`. It uses the Gemini SDK's automatic function calling.
 
@@ -71,7 +71,7 @@ When Gemini fails, the agent answers with a template report of its tool results.
 
 ### uv and Python 3.12
 
-The Docker build and CI install dependencies with `uv` on Python 3.12. The builds install `requirements.txt`, which uses `>=` ranges. `uv.lock` exists, but no build uses it, so two builds can resolve different versions.
+The Docker build and CI install dependencies with `uv` on Python 3.12. `pyproject.toml` allows Python 3.11 or newer. The builds install `requirements.txt`, which uses `>=` ranges. `uv.lock` exists, but no build uses it, so two builds can resolve different versions.
 
 ### Offline tests
 
@@ -86,7 +86,7 @@ The tests use fake LLM clients (`tests/llm_fakes.py`) and stub the SEC and Yahoo
 
 ## Not built yet
 
-* The dashboard search bar that takes a company name, fetches that company's filing, and shows its data.
+* Fetching a 10-K for a chosen year, or 10-Q and 20-F filings, from SEC EDGAR. The search box fetches only the newest 10-K.
 * 10-Q filings in the agent's SEC search.
 * A vector index on `document_embeddings`.
 * Beta and moving averages in the Yahoo Finance tool.
