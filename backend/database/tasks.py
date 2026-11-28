@@ -24,7 +24,10 @@ TASK_TTL = timedelta(days=30)
 # Longer than the slowest healthy gap between two updates: AWS mode's Embed step can run six attempts
 # (five GeminiRateLimited retries) at its 900 s Lambda timeout plus 620 s of backoff, about 100 minutes.
 STALE_AFTER = timedelta(hours=2)
-ABANDONED = f"No progress for {STALE_AFTER // timedelta(minutes=1)} minutes; the task was abandoned. Try again."
+# A local run touches its task every minute (routes/ingestion.py HEARTBEAT_SECONDS) until it ends, so
+# five quiet minutes mean the process running it is gone.
+LOCAL_STALE_AFTER = timedelta(minutes=5)
+ABANDONED = "The task stopped reporting progress, so whatever was running it has stopped. Try again."
 
 
 class TaskNotFound(LookupError):
@@ -42,13 +45,14 @@ def _check_status(status: str) -> None:
 
 def _unless_abandoned(task: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Reports an unfinished task with no update for STALE_AFTER as failed: its worker died (a restart, or an
-    error while recording the failure), so nothing will finish it. Only the read changes, so a late update
-    from a worker that was merely slow still lands.
+    Reports an unfinished task with no update for STALE_AFTER (LOCAL_STALE_AFTER in local mode) as failed:
+    its worker died (a restart, or an error while recording the failure), so nothing will finish it. Only
+    the read changes, so a late update from a worker that was merely slow still lands.
     """
     if task["status"] in TERMINAL_STATUSES or not task["updated_at"]:
         return task
-    if datetime.now(timezone.utc) - datetime.fromisoformat(task["updated_at"]) <= STALE_AFTER:
+    limit = LOCAL_STALE_AFTER if task.get("mode") == "local" else STALE_AFTER
+    if datetime.now(timezone.utc) - datetime.fromisoformat(task["updated_at"]) <= limit:
         return task
     return dict(task, status="failed", message=ABANDONED)
 
@@ -89,6 +93,13 @@ class PostgresTaskStore:
                 exists = conn.execute(text("SELECT 1 FROM ingestion_tasks WHERE task_id = :task_id"),
                                       {"task_id": task_id}).first()
                 raise TaskAlreadyFinished(task_id) if exists else TaskNotFound(task_id)
+
+    def touch(self, task_id: str) -> None:
+        """Records that a local run is still working on an unfinished task; a finished task never changes."""
+        with postgres_sql.get_engine().begin() as conn:
+            conn.execute(text("UPDATE ingestion_tasks SET updated_at = now() "
+                              "WHERE task_id = :task_id AND status <> ALL(:terminal)"),
+                         {"task_id": task_id, "terminal": list(TERMINAL_STATUSES)})
 
     def get_task(self, task_id: str) -> Optional[Dict[str, Any]]:
         """The task row as a JSON-safe dict, or None when unknown."""
@@ -213,3 +224,4 @@ create_task = _store.create_task
 update_task = _store.update_task
 get_task = _store.get_task
 set_execution = getattr(_store, "set_execution", None)  # AWS mode only: local mode never starts a run
+touch = getattr(_store, "touch", None)  # local mode only: the state machine reports AWS runs

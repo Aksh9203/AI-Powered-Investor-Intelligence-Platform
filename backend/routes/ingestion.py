@@ -1,4 +1,5 @@
 import logging
+import threading
 import uuid
 from anyio import from_thread
 from botocore.exceptions import BotoCoreError, ClientError
@@ -22,6 +23,7 @@ logger = logging.getLogger("backend.routes.ingestion")
 router = APIRouter()
 
 MAX_UPLOAD_BYTES = 50 * 2**20  # the dashboard's upload modal promises 50MB
+HEARTBEAT_SECONDS = 60  # well inside tasks.LOCAL_STALE_AFTER
 TASK_STORE_UNAVAILABLE = "Task store unavailable: the database is unreachable, so documents cannot be ingested right now."
 
 
@@ -48,6 +50,17 @@ def process_document_pipeline(
     blocking parser, LLM and database calls never stall the event loop.
     """
     progress = 0
+    stopped = threading.Event()
+
+    def heartbeat():
+        # Steps like a long Gemini call report nothing for minutes; this shows the run is still alive.
+        while not stopped.wait(HEARTBEAT_SECONDS):
+            try:
+                tasks.touch(task_id)
+            except Exception as exc:
+                logger.warning(f"Could not record a heartbeat for task {task_id}: {exc}")
+
+    threading.Thread(target=heartbeat, daemon=True).start()
 
     def report(status, new_progress, message, data=None):
         nonlocal progress
@@ -84,6 +97,8 @@ def process_document_pipeline(
     except Exception as exc:
         logger.exception(f"Ingestion task {task_id} failed")
         publish_status(task_id, "failed", progress, f"Ingestion failed: {pipeline.failure_reason(exc)}")
+    finally:
+        stopped.set()
 
 
 @router.post("/upload", dependencies=[Depends(verify_api_key)])
