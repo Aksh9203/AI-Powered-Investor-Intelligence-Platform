@@ -39,6 +39,12 @@ def _command(props):
     return command
 
 
+def test_account_specific_parameters_have_no_default():
+    # A default here would point a stranger's stack at the owner's bucket, and make their CI role trust the owner's repo.
+    params = yaml.load((INFRA / "template.yaml").read_text(), Loader=CfnLoader)["Parameters"]
+    assert {name for name in ("ExistingBucketName", "GitHubRepository") if "Default" in params[name]} == set()
+
+
 def test_state_machine_substitutions_fill_every_asl_placeholder():
     (machine,) = [r["Properties"] for r in RESOURCES.values() if r["Type"] == "AWS::StepFunctions::StateMachine"]
     asl_path = INFRA / machine["DefinitionS3Location"]

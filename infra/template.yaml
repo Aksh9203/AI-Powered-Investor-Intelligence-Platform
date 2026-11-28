@@ -7,7 +7,7 @@ Description: >-
 Parameters:
   ExistingBucketName:
     Type: String
-    Default: investor-intelligence-reports-aksh
+    Description: Your existing S3 bucket for uploads and intermediate work files.
   EcrRepositoryName:
     Type: String
     Default: investor-intelligence
@@ -40,7 +40,8 @@ Parameters:
     Description: SSM SecureString that holds the Gemini API key.
   GitHubRepository:
     Type: String
-    Default: Aksh9203/AI-Powered-Investor-Intelligence-Platform
+    AllowedPattern: ^[\w.-]+/[\w.-]+$
+    Description: Your GitHub repository as owner/name. Its main branch's CI may assume the ECR push role.
   CreateGitHubOidcProvider:
     Type: String
     AllowedValues: ["true", "false"]
