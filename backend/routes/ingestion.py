@@ -24,6 +24,8 @@ router = APIRouter()
 
 MAX_UPLOAD_BYTES = 50 * 2**20  # the dashboard's upload modal promises 50MB
 HEARTBEAT_SECONDS = 60  # well inside tasks.LOCAL_STALE_AFTER
+# 2 hours of beats, as tasks.STALE_AFTER: a run stuck longer, say on a Gemini call with no timeout, then reads as failed
+MAX_HEARTBEATS = 120
 TASK_STORE_UNAVAILABLE = "Task store unavailable: the database is unreachable, so documents cannot be ingested right now."
 
 
@@ -54,7 +56,9 @@ def process_document_pipeline(
 
     def heartbeat():
         # Steps like a long Gemini call report nothing for minutes; this shows the run is still alive.
-        while not stopped.wait(HEARTBEAT_SECONDS):
+        for _ in range(MAX_HEARTBEATS):
+            if stopped.wait(HEARTBEAT_SECONDS):
+                return
             try:
                 tasks.touch(task_id)
             except Exception as exc:

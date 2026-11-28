@@ -45,13 +45,13 @@ def _check_status(status: str) -> None:
 
 def _unless_abandoned(task: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Reports an unfinished task with no update for STALE_AFTER (LOCAL_STALE_AFTER in local mode) as failed:
-    its worker died (a restart, or an error while recording the failure), so nothing will finish it. Only
+    Reports an unfinished task with no update for STALE_AFTER as failed, or for LOCAL_STALE_AFTER once a
+    local run has started (a queued one may still be waiting for a free thread): its worker died (a restart, or an error while recording the failure), so nothing will finish it. Only
     the read changes, so a late update from a worker that was merely slow still lands.
     """
     if task["status"] in TERMINAL_STATUSES or not task["updated_at"]:
         return task
-    limit = LOCAL_STALE_AFTER if task.get("mode") == "local" else STALE_AFTER
+    limit = LOCAL_STALE_AFTER if task.get("mode") == "local" and task["status"] != "queued" else STALE_AFTER
     if datetime.now(timezone.utc) - datetime.fromisoformat(task["updated_at"]) <= limit:
         return task
     return dict(task, status="failed", message=ABANDONED)
