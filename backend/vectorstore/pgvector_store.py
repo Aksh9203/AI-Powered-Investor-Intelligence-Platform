@@ -117,6 +117,14 @@ class PgVectorStore:
         logger.info(f"Saved {len(rows)} chunks to document_embeddings.")
         return len(rows)
 
+    def label_for(self, document_name: str) -> Optional[tuple]:
+        """The (company, year) this document's chunks were saved under, or None if none are stored."""
+        with self._get_engine().connect() as conn:
+            row = conn.execute(text("SELECT chunk_metadata->>'company', chunk_metadata->>'year' "
+                                    "FROM document_embeddings WHERE document_name = :name LIMIT 1"),
+                               {"name": document_name}).first()
+        return tuple(row) if row else None
+
     def similarity_search(
         self,
         query: str,

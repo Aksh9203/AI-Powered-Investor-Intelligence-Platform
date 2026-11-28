@@ -168,8 +168,8 @@ def test_pg_task_round_trip_is_json_safe(pg):
 
 
 @pytest.mark.parametrize("status, age_minutes, shown", [
-    ("parsing", 180, "failed"), ("parsing", 5, "parsing"), ("completed", 180, "completed"),
-], ids=["stale", "fresh", "terminal"])
+    ("parsing", 10, "failed"), ("parsing", 2, "parsing"), ("completed", 180, "completed"), ("queued", 10, "queued"),
+], ids=["stale", "fresh", "terminal", "queued waits for a thread"])
 def test_pg_unfinished_task_with_no_recent_update_reads_as_failed(pg, status, age_minutes, shown):
     import backend.database.tasks as tasks
     tasks.create_task("t1", "tesla-2023.pdf")
@@ -182,6 +182,55 @@ def test_pg_unfinished_task_with_no_recent_update_reads_as_failed(pg, status, ag
     assert task["message"] == (tasks.ABANDONED if shown != status else "Working")
     with pg.connect() as conn:  # reported, not written back
         assert conn.execute(text("SELECT status FROM ingestion_tasks")).scalar_one() == status
+
+
+def test_pg_touch_keeps_an_unfinished_task_alive_but_never_a_finished_one(pg):
+    import backend.database.tasks as tasks
+    tasks.create_task("t1", "a.pdf")
+    tasks.create_task("t2", "b.pdf")
+    tasks.update_task("t1", "parsing", 10, "Working")
+    tasks.update_task("t2", "completed", 100, "Done")
+    with pg.begin() as conn:
+        conn.execute(text("UPDATE ingestion_tasks SET updated_at = now() - interval '1 hour'"))
+    tasks.touch("t1")
+    tasks.touch("t2")
+    assert tasks.get_task("t1")["status"] == "parsing"
+    with pg.connect() as conn:
+        fresh = dict(conn.execute(text("SELECT task_id, now() - updated_at < interval '1 minute' "
+                                       "FROM ingestion_tasks")).all())
+    assert fresh == {"t1": True, "t2": False}
+
+
+def test_local_pipeline_touches_its_task_while_it_runs(monkeypatch, fake_llm, stored):
+    from ingestion_support import install_task_store
+    fake_llm()
+    store = install_task_store(monkeypatch)
+    store.create_task("task-1", "tesla-2023-10k.pdf")
+    monkeypatch.setattr(ingestion, "HEARTBEAT_SECONDS", 0.01)
+    parse = ingestion.document_parser.parse_document_bytes
+    monkeypatch.setattr(ingestion.document_parser, "parse_document_bytes",
+                        lambda *a: (time.sleep(0.2), parse(*a))[1])  # a slow step, long enough for several beats
+    ingestion.process_document_pipeline("task-1", make_pdf(), "tesla-2023-10k.pdf", {"document_id": "doc-1"})
+    assert store.rows["task-1"]["status"] == "completed"
+    time.sleep(0.05)  # let a beat already under way finish
+    beats = len(store.touched)
+    assert beats >= 2
+    time.sleep(0.05)
+    assert len(store.touched) == beats, "the heartbeat stops when the run ends"
+
+
+def test_local_heartbeat_gives_up_after_its_cap(monkeypatch, fake_llm, stored):
+    from ingestion_support import install_task_store
+    fake_llm()
+    store = install_task_store(monkeypatch)
+    store.create_task("task-1", "tesla-2023-10k.pdf")
+    monkeypatch.setattr(ingestion, "HEARTBEAT_SECONDS", 0.01)
+    monkeypatch.setattr(ingestion, "MAX_HEARTBEATS", 3)  # a hung run must go stale eventually
+    parse = ingestion.document_parser.parse_document_bytes
+    monkeypatch.setattr(ingestion.document_parser, "parse_document_bytes",
+                        lambda *a: (time.sleep(0.2), parse(*a))[1])
+    ingestion.process_document_pipeline("task-1", make_pdf(), "tesla-2023-10k.pdf", {"document_id": "doc-1"})
+    assert store.touched == ["task-1"] * 3
 
 
 def test_pg_upload_then_query_and_subscribe(pg, fake_aws, fake_llm, monkeypatch):

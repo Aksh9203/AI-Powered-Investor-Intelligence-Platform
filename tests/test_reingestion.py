@@ -28,6 +28,15 @@ def test_pg_reingesting_a_file_replaces_its_chunks(pg, fake_llm, monkeypatch):
     assert once[("Tesla", "2022")] == 1  # another year of the same company is untouched
 
 
+
+def test_pg_label_for_names_the_company_and_year_a_file_was_saved_under(pg, fake_llm):
+    fake_llm()
+    VS.vector_store.add_chunks([{"content": "Revenue grew.", "company": "Target", "year": 2024}],
+                               document_name="TGT_2025_10k.htm")
+    assert VS.vector_store.label_for("TGT_2025_10k.htm") == ("Target", "2024")
+    assert VS.vector_store.label_for("TGT_2024_10k.htm") is None
+
+
 def test_pg_a_different_document_for_the_same_year_keeps_the_10k(pg, fake_llm, monkeypatch):
     fake_llm()
     assert run_pipeline(monkeypatch)[-1][0] == "completed"  # tesla-2023-10k.pdf

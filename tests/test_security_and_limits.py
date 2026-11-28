@@ -78,3 +78,11 @@ def test_upload_size_limit(task_store, fake_aws, monkeypatch, over_by, status):
     assert res.status_code == status, res.json()
     if status == 413:
         assert "limit" in res.json()["detail"] and task_store.rows == {}
+
+
+def test_oversized_upload_is_refused_before_its_body_is_parsed(task_store):
+    # Not a valid multipart body: only a check of Content-Length, before parsing, can answer 413 here.
+    body = b"0" * (ingestion.MAX_UPLOAD_BYTES + 2**20 + 1)
+    res = client.post("/api/upload", content=body, headers={"Content-Type": "multipart/form-data; boundary=x"})
+    assert res.status_code == 413, res.text
+    assert "limit" in res.json()["detail"] and task_store.rows == {}

@@ -165,8 +165,9 @@ Analyst Answer:"""
             result = get_llm_client().complete(
                 prompt=user_prompt,
                 system_prompt=system_prompt,
-                max_tokens=1024,
-                temperature=0.2
+                max_tokens=2048,
+                temperature=0.2,
+                thinking_budget=512  # thinking counts against max_tokens; 2.5 Pro can't turn it off, so not 0
             )
             provider, llm_reason = result["provider"], result["degraded_reason"]
             # A guardrail's canned refusal is not an analyst answer.

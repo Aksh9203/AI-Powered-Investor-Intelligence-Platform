@@ -177,7 +177,7 @@ class FakeTaskStore:
     """In-memory stand-in for backend.database.tasks with the same row shape."""
 
     def __init__(self):
-        self.rows, self.history = {}, []
+        self.rows, self.history, self.touched = {}, [], []
 
     def create_task(self, task_id, filename, mode="local"):
         self.rows[task_id] = {"task_id": task_id, "filename": filename, "status": "queued", "progress": 0,
@@ -194,6 +194,9 @@ class FakeTaskStore:
                                   updated_at=datetime.now(timezone.utc).isoformat())
         self.history.append((status, message))
 
+    def touch(self, task_id):
+        self.touched.append(task_id)
+
     def get_task(self, task_id):
         row = self.rows.get(task_id)
         return dict(row) if row else None
@@ -203,7 +206,7 @@ def install_task_store(monkeypatch, store=None):
     """Makes `store` (default: a fresh FakeTaskStore) back backend.database.tasks."""
     import backend.database.tasks as tasks
     store = store or FakeTaskStore()
-    for name in ("create_task", "update_task", "set_execution", "get_task"):
+    for name in ("create_task", "update_task", "set_execution", "get_task", "touch"):
         monkeypatch.setattr(tasks, name, getattr(store, name, None))
     return store
 
