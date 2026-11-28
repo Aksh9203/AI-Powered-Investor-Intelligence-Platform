@@ -28,7 +28,7 @@ logging.basicConfig(
 logger = logging.getLogger("backend.app")
 settings = get_settings()
 
-# Initialize centralized observability (Sentry / CloudWatch integration - Tier 4)
+# Optional error reporting to Sentry when SENTRY_DSN is set (Tier 4)
 if getattr(settings, "SENTRY_DSN", None):
     try:
         import sentry_sdk
@@ -166,7 +166,7 @@ async def lifespan(app: FastAPI):
     Application startup and shutdown events.
     The engine's first successful connection creates the tables, now or whenever the database comes up.
     """
-    logger.info("Initializing AWS Investor Intelligence Platform...")
+    logger.info("Initializing Investor Intelligence Platform...")
     logger.info(f"Target AWS Region: {settings.AWS_REGION}")
     logger.info(f"Gemini Text Model: {settings.GEMINI_MODEL_ID}")
     logger.info(f"Gemini Embedding Model: {settings.GEMINI_EMBEDDING_MODEL_ID}")
@@ -181,12 +181,12 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    logger.info("Shutting down AWS Investor Intelligence Platform...")
+    logger.info("Shutting down Investor Intelligence Platform...")
 
 
 app = FastAPI(
     title=settings.APP_NAME,
-    description="Event-Driven Financial Document Intelligence Platform powered by AWS",
+    description="Ingests 10-K filings, extracts KPIs and answers questions over them. Runs locally, or with an AWS Step Functions pipeline for ingestion.",
     version="1.0.0",
     lifespan=lifespan,
     dependencies=[Depends(apply_default_rate_limit)]
@@ -196,7 +196,24 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-# CORS configuration (Tier 3 security)
+
+
+@app.middleware("http")
+async def refuse_oversized_uploads(request: Request, call_next):
+    """
+    Starlette writes a whole multipart body to a temporary file before /api/upload can check its size,
+    so refuse one whose Content-Length is already over the limit. The 1 MB margin covers the multipart
+    framing; the route still enforces the exact limit, including for a body sent without Content-Length.
+    """
+    from backend.routes.ingestion import MAX_UPLOAD_BYTES
+    length = request.headers.get("content-length", "")
+    if request.url.path == "/api/upload" and length.isdigit() and int(length) > MAX_UPLOAD_BYTES + 2**20:
+        return JSONResponse(status_code=413,
+                            content={"detail": f"File is larger than the {MAX_UPLOAD_BYTES // 2**20} MB upload limit."})
+    return await call_next(request)
+
+
+# CORS configuration (Tier 3 security), added last so it also wraps the 413 above
 cors_origins = settings.get_cors_origins()
 app.add_middleware(
     CORSMiddleware,
