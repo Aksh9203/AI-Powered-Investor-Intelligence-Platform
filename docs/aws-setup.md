@@ -15,16 +15,16 @@ You need AWS CLI v2 signed in as an admin of the account, Docker, and a bash she
 
 ## Prerequisites you create first
 
-The names in this guide are the repository owner's. They are examples: use your own names, and pass them as the parameters below in step 5. Create everything in `us-east-1`.
+Choose your own S3 bucket name, since bucket names are global, and use your own GitHub repository; the guide writes them as `<your-bucket>` and `<owner>/<repo>`. The other names are suggestions that you can keep or change, as long as you pass the same names as the parameters in step 5. The ECR repository name must match the `ECR_REPOSITORY` repository variable that CI pushes to, which defaults to `investor-intelligence`. Create everything in `us-east-1`.
 
-| What you create | Example name in this guide | Where the name goes |
+| What you create | Name used in this guide | Where the name goes |
 |---|---|---|
-| An S3 bucket | `investor-intelligence-reports-aksh` | `ExistingBucketName`, the `package` command in step 5, and `S3_BUCKET_NAME` in step 7 |
+| An S3 bucket | `<your-bucket>` | `ExistingBucketName`, the `package` command in step 5, and `S3_BUCKET_NAME` in step 7 |
 | A private ECR repository | `investor-intelligence` | `EcrRepositoryName`, and `REPO` in step 4 |
 | An Amazon RDS for PostgreSQL instance whose engine version offers the `vector` extension, publicly accessible, with a security group that allows inbound 5432 from your IP address and from the group itself | `investor-intelligence-db` | `RdsInstanceId`, and its network ids in step 2 |
 | The database URL for that instance, ending in `?sslmode=require` | none | `DatabaseUrl` in step 5, and `DATABASE_URL` in step 7 |
 | An IAM user with an access key, which the app on your laptop signs in as | "the laptop user" | no parameter; step 6 attaches `AppPolicy` to it |
-| Your GitHub repository, as `owner/name` | `Aksh9203/AI-Powered-Investor-Intelligence-Platform` | `GitHubRepository` |
+| Your GitHub repository, as `owner/name` | `<owner>/<repo>` | `GitHubRepository` |
 
 The Save Lambda attaches the RDS security group to reach the database, which is why that group must allow inbound 5432 from itself. A VPC's default security group allows all inbound traffic from itself.
 
@@ -97,7 +97,7 @@ Keep the printed tag for `WorkerImageTag`.
 `package` uploads `infra/statemachine.asl.json` to the bucket under `cfn/` and writes `packaged.yaml` with the S3 location filled in:
 
 ```bash
-aws cloudformation package --template-file infra/template.yaml --s3-bucket investor-intelligence-reports-aksh --s3-prefix cfn --output-template-file packaged.yaml
+aws cloudformation package --template-file infra/template.yaml --s3-bucket <your-bucket> --s3-prefix cfn --output-template-file packaged.yaml
 ```
 
 Set `CreateGitHubOidcProvider` to `false` if IAM console > **Identity providers** already lists `token.actions.githubusercontent.com`, and `true` otherwise.
@@ -108,11 +108,11 @@ Read the database URL without echoing it or saving it in shell history. It is th
 read -rs DBURL
 ```
 
-Deploy, with your values in place of the `<...>` parts and of the example names:
+Deploy, with your values in place of the `<...>` parts and of any names you changed:
 
 ```bash
 aws cloudformation deploy --template-file packaged.yaml --stack-name investor-intelligence --capabilities CAPABILITY_IAM --parameter-overrides \
-  ExistingBucketName=investor-intelligence-reports-aksh \
+  ExistingBucketName=<your-bucket> \
   EcrRepositoryName=investor-intelligence \
   WorkerImageTag=<worker-tag> \
   VpcId=<vpc-id> \
@@ -122,7 +122,7 @@ aws cloudformation deploy --template-file packaged.yaml --stack-name investor-in
   "DatabaseUrl=$DBURL" \
   RdsInstanceId=investor-intelligence-db \
   GeminiApiKeyParamName=/investor-intel/gemini-api-key \
-  GitHubRepository=Aksh9203/AI-Powered-Investor-Intelligence-Platform \
+  GitHubRepository=<owner>/<repo> \
   CreateGitHubOidcProvider=<true-or-false>
 ```
 
@@ -155,7 +155,7 @@ For GitHub Actions, the `GitHubRoleArn` output is the role that CI on `main` can
 ```
 STEP_FUNCTIONS_STATE_MACHINE_ARN=<StateMachineArn output>
 DYNAMODB_TASKS_TABLE=<TasksTableName output>
-S3_BUCKET_NAME=investor-intelligence-reports-aksh
+S3_BUCKET_NAME=<your-bucket>
 DATABASE_URL=postgresql://<user>:<password>@<rds-endpoint>:5432/<db>?sslmode=require
 AWS_REGION=us-east-1
 AWS_PROFILE=investor-intelligence
@@ -169,7 +169,7 @@ Billing and Cost Management console > **Budgets** > **Create budget** > **Use a 
 
 ## 9. Optional: expire the work files after 7 days
 
-Each upload leaves intermediate JSON under `work/<task_id>/`. To delete it automatically: S3 console > `investor-intelligence-reports-aksh` > **Management** > **Create lifecycle rule**. Name it `expire-work`, choose **Limit the scope**, prefix `work/`, check **Expire current versions of objects**, enter `7` days, then **Create rule**.
+Each upload leaves intermediate JSON under `work/<task_id>/`. To delete it automatically: S3 console > `<your-bucket>` > **Management** > **Create lifecycle rule**. Name it `expire-work`, choose **Limit the scope**, prefix `work/`, check **Expire current versions of objects**, enter `7` days, then **Create rule**.
 
 ## 10. Start and stop the database
 
