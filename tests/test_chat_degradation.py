@@ -55,6 +55,19 @@ def test_grounded_rag_answer_is_not_degraded(chunks, gemini):
         f"gemini:{get_settings().GEMINI_MODEL_ID}", False, None)
 
 
+def test_rag_chat_bounds_thinking_and_leaves_room_for_the_answer(chunks, monkeypatch):
+    from llm_fakes import ScriptedGemini, gemini_reply
+    scripted = ScriptedGemini(gemini_reply({"text": "Q3 revenue was $94.9B."}))
+    monkeypatch.setattr(gemini_client, "_client", scripted.client)
+    chunks([CHUNK])
+    assert rag()["answer"] == "Q3 revenue was $94.9B."
+    config = scripted.requests[0]["generationConfig"]
+    thinking = config["thinkingConfig"]
+    budget = thinking.get("thinkingBudget", thinking.get("thinking_budget"))  # google-genai 3.6 sends snake_case here
+    # Gemini 2.5 counts thinking tokens against maxOutputTokens: the budget must leave room for the answer.
+    assert config["maxOutputTokens"] - budget >= 1024
+
+
 def test_rag_llm_failure_is_flagged_not_answered(chunks, gemini):
     chunks([CHUNK])
     gemini(failing_gemini(RuntimeError("503 UNAVAILABLE")))
