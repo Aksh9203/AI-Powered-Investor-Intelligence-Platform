@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from backend.app import app
 from backend.tools.sec_edgar_tool import sec_edgar_tool
 from backend.tools.ticker_tool import ticker_tool
+from backend.vectorstore.pgvector_store import vector_store
 from ingestion_support import dynamo, fake_aws, fake_llm, stored, task_store  # noqa: F401
 from test_aws_mode import aws_mode  # noqa: F401
 
@@ -21,7 +22,7 @@ FILING_HTML = (b"<html><body><p>Apple Inc. Annual Report on Form 10-K for fiscal
 def sec(monkeypatch):
     """Canned SEC EDGAR answers for Apple; tests change the fields they need. `calls` records each SEC call."""
     state = {"resolve": APPLE, "tickers": {"0": {}}, "filings": {"success": True, "count": 1, "filings": [FILING],
-             "company": "Apple Inc.", "ticker": "AAPL"}, "content": FILING_HTML, "saved": [], "calls": []}
+             "company": "Apple Inc.", "ticker": "AAPL"}, "content": FILING_HTML, "saved": [], "chunks": {}, "calls": []}
 
     def record(name, value):
         state["calls"].append(name)
@@ -33,6 +34,7 @@ def sec(monkeypatch):
                         lambda c, limit_years=5: record("filings", state["filings"]))
     monkeypatch.setattr(sec_edgar_tool, "download_filing_content", lambda url: record("download", state["content"]))
     monkeypatch.setattr("backend.database.metrics.get_metrics", lambda: state["saved"])
+    monkeypatch.setattr(vector_store, "label_for", lambda name: state["chunks"].get(name))
     return state
 
 
@@ -89,6 +91,24 @@ def test_saved_company_and_year_returns_exists_without_download(sec, task_store,
 def test_a_different_saved_year_still_ingests(sec, task_store, fake_aws, fake_llm, stored):
     fake_llm()
     sec["saved"] = [{"company": "Apple Inc.", "year": "2023"}]
+    assert search("Apple").json()["status"] == "started"
+
+
+def test_a_saved_filing_labelled_with_another_fiscal_year_returns_exists(sec, task_store, fake_llm):
+    # Retailers name a fiscal year by when it starts: the 10-K for the year ending February 2025 says "fiscal 2024",
+    # so EDGAR's report-date year (2025) never matches the year Gemini saved (2024).
+    llm = fake_llm()
+    sec["filings"]["filings"] = [{**FILING, "year": "2025", "report_date": "2025-02-01"}]
+    sec["saved"] = [{"company": "Apple Inc.", "year": "2024"}]
+    sec["chunks"] = {"AAPL_2025_10k.htm": ("Apple Inc.", "2024")}
+    res = search("Apple")
+    assert res.json() == {"status": "exists", "company": "Apple Inc.", "year": 2024}
+    assert "download" not in sec["calls"] and task_store.rows == {} and llm.generate_calls == 0
+
+
+def test_a_saved_filing_whose_metrics_are_missing_is_ingested_again(sec, task_store, fake_aws, fake_llm, stored):
+    fake_llm()
+    sec["chunks"] = {"AAPL_2024_10k.htm": ("Apple Inc.", "2024")}  # its metrics row never saved
     assert search("Apple").json()["status"] == "started"
 
 

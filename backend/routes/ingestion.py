@@ -186,29 +186,36 @@ async def ingest_company(request: Request, background_tasks: BackgroundTasks, bo
                                                     "Foreign companies file a 20-F, which this app can't read yet.")
     filing = found["filings"][0]
     year = int(filing["year"])
+    filename = f"{resolution['ticker']}_{year}_10k.htm"
 
-    saved = await run_in_threadpool(saved_metrics_for, resolution, year)
+    saved = await run_in_threadpool(saved_metrics_for, resolution, year, filename)
     if saved:
-        return {"status": "exists", "company": saved["company"], "year": year}
+        return {"status": "exists", "company": saved["company"], "year": int(saved["year"])}
 
     content = await run_in_threadpool(sec_edgar_tool.download_filing_content, filing["url"])
     if not content:
         raise HTTPException(status_code=502, detail="Could not download the 10-K from SEC EDGAR.")
 
-    filename = f"{resolution['ticker']}_{year}_10k.htm"
     started = await start_ingestion(background_tasks, content, filename)
     return {**started, "status": "started", "company": resolution["company"], "year": year}
 
 
-def saved_metrics_for(resolution: dict, year: int):
-    """The saved metrics row for this company and fiscal year, or None. A database outage counts as not saved."""
+def saved_metrics_for(resolution: dict, year: int, filename: str):
+    """
+    The saved metrics row for this filing, or None. A database outage counts as not saved. Matches the
+    company and EDGAR's report-date year, or else the company and year this filing's chunks were saved
+    under: Gemini reads the fiscal year off the 10-K, and retailers name it by the year it starts.
+    """
     try:
         from backend.database.metrics import get_metrics
         rows = get_metrics()
+        label = vector_store.label_for(filename)
     except Exception as exc:
         logger.warning(f"Could not check saved metrics, ingesting anyway: {exc}")
         return None
-    return next((r for r in ticker_tool.rows_for_company(resolution, rows) if str(r.get("year")) == str(year)), None)  # year is VARCHAR(10)
+    by_year = (r for r in ticker_tool.rows_for_company(resolution, rows) if str(r.get("year")) == str(year))  # year is VARCHAR(10)
+    by_file = (r for r in rows if label and (r.get("company"), str(r.get("year"))) == label)
+    return next(by_year, None) or next(by_file, None)
 
 
 async def run_aws_step(task_id: str, step: str, func, *args):
