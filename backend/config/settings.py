@@ -30,8 +30,10 @@ class Settings(BaseSettings):
 
     # AWS Step Functions
     STEP_FUNCTIONS_STATE_MACHINE_ARN: Optional[str] = None
-    # Amazon DynamoDB table holding task status in AWS mode (required when the ARN above is set)
+    # Amazon DynamoDB tables used in AWS mode (all three required when the ARN above is set)
     DYNAMODB_TASKS_TABLE: Optional[str] = None
+    DYNAMODB_METRICS_TABLE: Optional[str] = None
+    DYNAMODB_CHUNKS_TABLE: Optional[str] = None
 
     # Google Gemini (Free Google AI Studio), the only LLM
     GEMINI_API_KEY: Optional[str] = None
@@ -41,7 +43,7 @@ class Settings(BaseSettings):
     # SEC EDGAR User-Agent (Free official SEC access requirement)
     SEC_EDGAR_USER_AGENT: str = "InvestorIntelligencePlatform research@investor-intelligence.com"
 
-    # Amazon RDS PostgreSQL (with pgvector)
+    # Local PostgreSQL (with pgvector; unused when DYNAMODB_METRICS_TABLE and DYNAMODB_CHUNKS_TABLE are set)
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/investor_intelligence"
     DB_POOL_SIZE: int = 5
     DB_MAX_OVERFLOW: int = 10
@@ -58,10 +60,17 @@ class Settings(BaseSettings):
     SENTRY_DSN: Optional[str] = None
 
     @model_validator(mode="after")
-    def _aws_mode_has_a_tasks_table(self) -> "Settings":
-        if self.STEP_FUNCTIONS_STATE_MACHINE_ARN and not self.DYNAMODB_TASKS_TABLE:
-            raise ValueError("DYNAMODB_TASKS_TABLE must be set when STEP_FUNCTIONS_STATE_MACHINE_ARN is set: "
-                             "AWS mode keeps task status in that DynamoDB table.")
+    def _aws_mode_has_dynamodb_tables(self) -> "Settings":
+        if self.STEP_FUNCTIONS_STATE_MACHINE_ARN:
+            missing = [
+                name for name in ("DYNAMODB_TASKS_TABLE", "DYNAMODB_METRICS_TABLE", "DYNAMODB_CHUNKS_TABLE")
+                if not getattr(self, name)
+            ]
+            if missing:
+                raise ValueError(
+                    f"{', '.join(missing)} must be set when STEP_FUNCTIONS_STATE_MACHINE_ARN is set: "
+                    "AWS mode stores tasks, metrics, and document chunks in DynamoDB."
+                )
         return self
 
     def get_cors_origins(self) -> list[str]:

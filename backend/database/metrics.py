@@ -1,7 +1,14 @@
 from sqlalchemy import text
+from backend.config.settings import get_settings
 from backend.database.postgres_sql import get_engine
 
+
 def get_metrics():
+    table = get_settings().DYNAMODB_METRICS_TABLE
+    if table:
+        from backend.database.dynamodb_metrics import get_metrics_store
+        return get_metrics_store(table).get_metrics()
+
     engine = get_engine()
 
     query = """

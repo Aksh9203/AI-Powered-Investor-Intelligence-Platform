@@ -2,6 +2,7 @@ import json
 import re
 from decimal import Decimal, InvalidOperation
 from sqlalchemy import text
+from backend.config.settings import get_settings
 from backend.database.postgres_sql import get_engine
 
 SCALE_SUFFIXES = {"K": 10**3, "M": 10**6, "B": 10**9, "T": 10**12}
@@ -24,6 +25,12 @@ def parse_currency(val_str) -> float | None:
     return float(value) if value.is_finite() else None
 
 def save_metrics(company: str, year: int, metrics: dict) -> None:
+    table = get_settings().DYNAMODB_METRICS_TABLE
+    if table:
+        from backend.database.dynamodb_metrics import get_metrics_store
+        get_metrics_store(table).save_metrics(company=company, year=year, metrics=metrics)
+        return
+
     engine = get_engine()
 
     query = """

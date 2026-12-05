@@ -165,8 +165,8 @@ PROGRESS_WRITES = [
     ("MarkParsing", {"status": "parsing", "progress": "10", "message": "Parsing financial document..."}),
     ("MarkExtracting", {"status": "extracting_kpis", "progress": "30", "message": "Extracting structured KPIs..."}),
     ("MarkEmbedding", {"status": "chunking_embedding", "progress": "55",
-                       "message": "Generating embeddings & indexing in pgvector for Apple (2024)..."}),
-    ("MarkSaving", {"status": "saving_database", "progress": "90", "message": "Persisting metrics to PostgreSQL..."}),
+                       "message": "Generating embeddings for Apple (2024)..."}),
+    ("MarkSaving", {"status": "saving_database", "progress": "90", "message": "Saving metrics and chunks to DynamoDB..."}),
 ]
 COMPLETED_WRITE = ("MarkCompleted", {
     "status": "completed", "progress": "100",

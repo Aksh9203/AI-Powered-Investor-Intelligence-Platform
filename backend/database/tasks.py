@@ -7,10 +7,10 @@ import json
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Literal, Optional, get_args
 
-import boto3
 from botocore.exceptions import ClientError
 from sqlalchemy import text
 
+from backend.database.dynamodb_client import create_dynamodb_client
 import backend.database.postgres_sql as postgres_sql
 from backend.config.settings import get_settings
 
@@ -127,14 +127,7 @@ class DynamoDBTaskStore:
     @property
     def client(self):
         if self._client is None:
-            settings = get_settings()
-            kwargs = {"region_name": settings.AWS_REGION}
-            if settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY:
-                kwargs["aws_access_key_id"] = settings.AWS_ACCESS_KEY_ID
-                kwargs["aws_secret_access_key"] = settings.AWS_SECRET_ACCESS_KEY
-                if settings.AWS_SESSION_TOKEN:
-                    kwargs["aws_session_token"] = settings.AWS_SESSION_TOKEN
-            self._client = boto3.client("dynamodb", **kwargs)
+            self._client = create_dynamodb_client()
         return self._client
 
     def create_task(self, task_id: str, filename: str, mode: TaskMode = "aws") -> None:

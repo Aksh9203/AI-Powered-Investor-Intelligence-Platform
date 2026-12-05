@@ -1,20 +1,24 @@
-"""The AWS Lambda worker: the four ingestion handlers and the RDS auto-stop handler.
+"""The AWS Lambda worker: the four ingestion handlers (Parse -> Extract -> Embed -> Save).
 
-No client here can reach AWS: S3 is an in-memory fake and SSM, RDS and CloudWatch are
-botocore Stubbers, which raise on any call that has no queued response.
+No client here can reach AWS: S3 is an in-memory fake, SSM is a botocore Stubber, and DynamoDB
+runs on an in-memory fake client.
 """
 import io
 import json
 
 import boto3
 import pytest
-from botocore.stub import ANY, Stubber
+from botocore.stub import Stubber
 from sqlalchemy import text
 
+from backend.config.settings import get_settings
+from backend.database.dynamodb_metrics import DynamoDBMetricsStore, get_metrics_store
+from backend.database.metrics import get_metrics
+from backend.vectorstore.dynamodb_store import DynamoDBVectorStore, get_chunks_store
 from ingestion_support import GOOD_KPIS, KX, VS, fake_llm, make_pdf, pg  # noqa: F401
 from llm_fakes import ScriptedGemini
 from backend.llm import gemini_client
-from backend.worker import autostop, handlers
+from backend.worker import handlers
 
 BUCKET = "reports"
 UPLOAD = {"task_id": "task-1", "bucket": BUCKET, "key": "raw_reports/doc-1/tesla-2023-10k.pdf",
@@ -47,7 +51,6 @@ def clients(monkeypatch):
     available = {"s3": MemoryS3()}
     handlers._load_gemini_key.cache_clear()
     monkeypatch.setattr(handlers, "_client", lambda service: available[service])
-    monkeypatch.setattr(autostop, "_client", lambda service: available[service])
     yield available
     handlers._load_gemini_key.cache_clear()
 
@@ -159,58 +162,109 @@ def test_gemini_key_from_env_skips_ssm(clients, fake_llm, monkeypatch):
     handlers.extract(parsed_event(clients), None)
 
 
-# ---------------------------------------------------------------- auto-stop
+# ---------------------------------------------------------------- DynamoDB save path
+
+class _InMemoryDynamoDB:
+    """Minimal in-memory DynamoDB client supporting put_item, batch_write_item, query and scan."""
+
+    def __init__(self):
+        self.tables = {}
+
+    def _table(self, name):
+        return self.tables.setdefault(name, {})
+
+    def _key(self, item):
+        if "company" in item and "year" in item and "chunk_id" not in item:
+            return (item["company"]["S"], item["year"]["S"])
+        return (item["document_name"]["S"], item["chunk_id"]["S"])
+
+    def put_item(self, TableName, Item):
+        self._table(TableName)[self._key(Item)] = dict(Item)
+        return {}
+
+    def batch_write_item(self, RequestItems):
+        for table, reqs in RequestItems.items():
+            store = self._table(table)
+            for req in reqs:
+                if "PutRequest" in req:
+                    item = req["PutRequest"]["Item"]
+                    store[self._key(item)] = dict(item)
+                elif "DeleteRequest" in req:
+                    key = req["DeleteRequest"]["Key"]
+                    store.pop(self._key(key), None)
+        return {"UnprocessedItems": {}}
+
+    def query(self, TableName, ExpressionAttributeValues, **kw):
+        doc = ExpressionAttributeValues[":d"]["S"]
+        company = ExpressionAttributeValues.get(":c", {}).get("S")
+        year = ExpressionAttributeValues.get(":y", {}).get("S")
+        items = [
+            dict(item) for item in self._table(TableName).values()
+            if item.get("document_name", {}).get("S") == doc
+            and (company is None or item.get("company", {}).get("S") == company)
+            and (year is None or item.get("year", {}).get("S") == year)
+        ]
+        if "Limit" in kw:
+            items = items[:kw["Limit"]]
+        return {"Items": items}
+
+    def scan(self, TableName, **kw):
+        return {"Items": [dict(item) for item in self._table(TableName).values()]}
+
 
 @pytest.fixture
-def rds_and_cloudwatch(clients, monkeypatch):
-    monkeypatch.setenv("RDS_INSTANCE_ID", "investor-intelligence-db")
-    monkeypatch.setenv("IDLE_MINUTES", "60")
-    clients["rds"], rds = stubbed("rds")
-    clients["cloudwatch"], cloudwatch = stubbed("cloudwatch")
-    return rds, cloudwatch
+def dynamo_worker(monkeypatch):
+    fake_db = _InMemoryDynamoDB()
+    settings = get_settings()
+    monkeypatch.setattr(settings, "DYNAMODB_METRICS_TABLE", "metrics-test")
+    monkeypatch.setattr(settings, "DYNAMODB_CHUNKS_TABLE", "chunks-test")
+    get_metrics_store.cache_clear()
+    get_chunks_store.cache_clear()
+    monkeypatch.setattr("backend.database.dynamodb_metrics.get_metrics_store",
+                        lambda table: DynamoDBMetricsStore(table, client=fake_db))
+    monkeypatch.setattr("backend.vectorstore.dynamodb_store.get_chunks_store",
+                        lambda table: DynamoDBVectorStore(table, client=fake_db))
+    yield fake_db
+    get_metrics_store.cache_clear()
+    get_chunks_store.cache_clear()
 
 
-DB = {"DBInstanceIdentifier": "investor-intelligence-db"}
+def test_four_handlers_ingest_a_pdf_into_dynamodb(dynamo_worker, fake_llm, clients, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    fake_llm()
+    clients["s3"].put_object(Bucket=BUCKET, Key=UPLOAD["key"], Body=make_pdf())
+
+    parsed = through_step_functions(handlers.parse(UPLOAD, None))
+    extracted = through_step_functions(handlers.extract(parsed, None))
+    embedded = through_step_functions(handlers.embed(extracted, None))
+
+    # Save never calls SSM or Gemini: only S3 and DynamoDB.
+    monkeypatch.delenv("GEMINI_API_KEY")
+    clients.pop("ssm", None)
+
+    def no_gemini():
+        raise AssertionError("Save called Gemini")
+
+    monkeypatch.setattr(KX, "get_llm_client", no_gemini)
+    monkeypatch.setattr(VS, "get_llm_client", no_gemini)
+    saved = through_step_functions(handlers.save(embedded, None))
+
+    assert (extracted["company"], extracted["year"]) == ("Tesla", "2023")
+    assert json.loads(saved["data_json"])["revenue"] == GOOD_KPIS["revenue"]
+    assert len(dynamo_worker.tables["chunks-test"]) >= 1
+    rows = get_metrics()
+    assert len(rows) == 1
+    assert rows[0]["company"] == "Tesla" and rows[0]["revenue"] == str(GOOD_KPIS["revenue"])
 
 
-def instance_is(rds, status):
-    rds.add_response("describe_db_instances",
-                     {"DBInstances": [{"DBInstanceIdentifier": DB["DBInstanceIdentifier"], "DBInstanceStatus": status}]},
-                     DB)
+def test_saving_a_filing_again_replaces_its_chunks_in_dynamodb(dynamo_worker, fake_llm, clients, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    fake_llm()
+    clients["s3"].put_object(Bucket=BUCKET, Key=UPLOAD["key"], Body=make_pdf())
+    embedded = handlers.embed(handlers.extract(handlers.parse(UPLOAD, None), None), None)
 
-
-def connections_were(cloudwatch, values):
-    cloudwatch.add_response("get_metric_data", {"MetricDataResults": [{"Id": "connections", "Values": values}]}, {
-        "MetricDataQueries": [{"Id": "connections", "MetricStat": {
-            "Metric": {"Namespace": "AWS/RDS", "MetricName": "DatabaseConnections",
-                       "Dimensions": [{"Name": "DBInstanceIdentifier", "Value": DB["DBInstanceIdentifier"]}]},
-            "Period": 300, "Stat": "Maximum"}}],
-        "StartTime": ANY, "EndTime": ANY})
-
-
-def test_autostop_stops_an_idle_instance(rds_and_cloudwatch):
-    rds, cloudwatch = rds_and_cloudwatch
-    instance_is(rds, "available")
-    connections_were(cloudwatch, [0.0] * 12)
-    rds.add_response("stop_db_instance", {}, DB)
-
-    assert autostop.handler({}, None)["stopped"] is True
-    rds.assert_no_pending_responses()
-
-
-@pytest.mark.parametrize("values", [[0.0, 2.0, 0.0], []], ids=["recent connection", "no datapoints"])
-def test_autostop_keeps_running_without_proof_of_idleness(rds_and_cloudwatch, values):
-    rds, cloudwatch = rds_and_cloudwatch
-    instance_is(rds, "available")
-    connections_were(cloudwatch, values)  # no stop_db_instance queued: a stop call would raise
-
-    assert autostop.handler({}, None)["stopped"] is False
-    cloudwatch.assert_no_pending_responses()
-
-
-def test_autostop_leaves_an_instance_that_is_not_available(rds_and_cloudwatch):
-    rds, cloudwatch = rds_and_cloudwatch
-    instance_is(rds, "stopped")  # no metric query or stop queued
-
-    assert autostop.handler({}, None)["stopped"] is False
-    rds.assert_no_pending_responses()
+    handlers.save(embedded, None)
+    once = len(dynamo_worker.tables["chunks-test"])
+    handlers.save(embedded, None)
+    assert len(dynamo_worker.tables["chunks-test"]) == once >= 1
+    assert len(dynamo_worker.tables["metrics-test"]) == 1

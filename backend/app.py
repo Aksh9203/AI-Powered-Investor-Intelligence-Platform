@@ -126,8 +126,18 @@ SAMPLE_METRICS = [
 
 
 def check_database_connection() -> bool:
-    """Safe check for database connectivity using user's postgres_sql engine."""
+    """Safe check for database connectivity: DynamoDB tables when configured, else Postgres."""
     try:
+        current = get_settings()
+        if current.DYNAMODB_METRICS_TABLE or current.DYNAMODB_CHUNKS_TABLE:
+            if current.DYNAMODB_METRICS_TABLE:
+                from backend.database.dynamodb_metrics import get_metrics_store
+                get_metrics_store(current.DYNAMODB_METRICS_TABLE).check_connection()
+            if current.DYNAMODB_CHUNKS_TABLE:
+                from backend.vectorstore.dynamodb_store import get_chunks_store
+                get_chunks_store(current.DYNAMODB_CHUNKS_TABLE).check_connection()
+            return True
+
         from backend.database.postgres_sql import get_engine
         engine = get_engine()
         with engine.connect() as conn:
