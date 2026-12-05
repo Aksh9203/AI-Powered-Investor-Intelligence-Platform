@@ -10,7 +10,6 @@ HANDLERS = {
     "backend.worker.handlers.extract",
     "backend.worker.handlers.embed",
     "backend.worker.handlers.save",
-    "backend.worker.autostop.handler",
 }
 
 
@@ -56,9 +55,24 @@ def test_each_worker_handler_runs_in_exactly_one_function():
     assert sorted(_command(p) for p in FUNCTIONS.values()) == sorted(HANDLERS)
 
 
-def test_only_save_runs_inside_the_vpc():
-    in_vpc = {_command(p) for p in FUNCTIONS.values() if "VpcConfig" in p}
-    assert in_vpc == {"backend.worker.handlers.save"}
+def test_no_function_runs_inside_a_vpc_and_dynamodb_tables_replace_rds():
+    template = yaml.load((INFRA / "template.yaml").read_text(), Loader=CfnLoader)
+    assert {_command(p) for p in FUNCTIONS.values() if "VpcConfig" in p} == set()
+    assert not any(r["Type"] in ("AWS::EC2::VPCEndpoint", "AWS::Scheduler::Schedule") for r in RESOURCES.values())
+    assert "RdsInstanceId" not in template["Parameters"]
+    assert "DatabaseUrl" not in template["Parameters"]
+
+    for table_name in ("TasksTable", "MetricsTable", "ChunksTable"):
+        table = RESOURCES[table_name]
+        assert table["Type"] == "AWS::DynamoDB::Table"
+        assert table["Properties"]["BillingMode"] == "PAY_PER_REQUEST"
+
+    save_env = FUNCTIONS["SaveFunction"]["Environment"]["Variables"]
+    assert save_env == {
+        "DYNAMODB_METRICS_TABLE": {"Ref": "MetricsTable"},
+        "DYNAMODB_CHUNKS_TABLE": {"Ref": "ChunksTable"},
+    }
+    assert {"MetricsTableName", "ChunksTableName"} <= set(template["Outputs"])
 
 
 def test_every_function_logs_to_a_seven_day_log_group():

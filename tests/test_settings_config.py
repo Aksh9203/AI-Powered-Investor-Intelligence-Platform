@@ -16,14 +16,27 @@ def docker_env_file(path):
     return dict(line.split("=", 1) for line in lines if line and not line.startswith("#"))
 
 
-def test_aws_mode_without_a_dynamodb_table_fails_at_startup(monkeypatch):
+def test_aws_mode_without_dynamodb_tables_fails_at_startup(monkeypatch):
     monkeypatch.setenv("STEP_FUNCTIONS_STATE_MACHINE_ARN", "arn:aws:states:us-east-1:000000000000:stateMachine:x")
-    monkeypatch.delenv("DYNAMODB_TASKS_TABLE", raising=False)
+    for var in ("DYNAMODB_TASKS_TABLE", "DYNAMODB_METRICS_TABLE", "DYNAMODB_CHUNKS_TABLE"):
+        monkeypatch.delenv(var, raising=False)
     with pytest.raises(ValidationError) as exc:
         Settings(_env_file=None)
-    assert "DYNAMODB_TASKS_TABLE" in str(exc.value)
+    for var in ("DYNAMODB_TASKS_TABLE", "DYNAMODB_METRICS_TABLE", "DYNAMODB_CHUNKS_TABLE"):
+        assert var in str(exc.value)
+
     monkeypatch.setenv("DYNAMODB_TASKS_TABLE", "ingestion-tasks")
-    assert Settings(_env_file=None).DYNAMODB_TASKS_TABLE == "ingestion-tasks"
+    with pytest.raises(ValidationError) as exc:
+        Settings(_env_file=None)
+    assert "DYNAMODB_METRICS_TABLE" in str(exc.value)
+    assert "DYNAMODB_CHUNKS_TABLE" in str(exc.value)
+
+    monkeypatch.setenv("DYNAMODB_METRICS_TABLE", "financial-metrics")
+    monkeypatch.setenv("DYNAMODB_CHUNKS_TABLE", "document-chunks")
+    loaded = Settings(_env_file=None)
+    assert loaded.DYNAMODB_TASKS_TABLE == "ingestion-tasks"
+    assert loaded.DYNAMODB_METRICS_TABLE == "financial-metrics"
+    assert loaded.DYNAMODB_CHUNKS_TABLE == "document-chunks"
 
 
 def test_env_example_has_no_quotes_docker_would_keep():
@@ -32,6 +45,8 @@ def test_env_example_has_no_quotes_docker_would_keep():
     assert quoted == {}
     assert values["API_KEY"] == ""
     assert values["DYNAMODB_TASKS_TABLE"] == ""
+    assert values["DYNAMODB_METRICS_TABLE"] == ""
+    assert values["DYNAMODB_CHUNKS_TABLE"] == ""
 
 
 def test_env_example_parses_the_same_in_dotenv_and_docker():

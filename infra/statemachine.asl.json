@@ -75,7 +75,7 @@
         "ExpressionAttributeValues": {
           ":status": {"S": "chunking_embedding"},
           ":progress": {"N": "55"},
-          ":message": {"S.$": "States.Format('Generating embeddings & indexing in pgvector for {} ({})...', $.company, $.year)"},
+          ":message": {"S.$": "States.Format('Generating embeddings for {} ({})...', $.company, $.year)"},
           ":updated_at": {"S.$": "$$.State.EnteredTime"}
         }
       },
@@ -106,7 +106,7 @@
         "ExpressionAttributeValues": {
           ":status": {"S": "saving_database"},
           ":progress": {"N": "90"},
-          ":message": {"S": "Persisting metrics to PostgreSQL..."},
+          ":message": {"S": "Saving metrics and chunks to DynamoDB..."},
           ":updated_at": {"S.$": "$$.State.EnteredTime"}
         }
       },

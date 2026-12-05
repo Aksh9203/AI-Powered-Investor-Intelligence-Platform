@@ -74,13 +74,13 @@ In local mode, an upload request returned in about 10 ms in the benchmark (measu
 
 The diagram shows local mode, which needs no AWS account. The web app runs on your own machine in both modes. The project has no hosted deployment.
 
-AWS mode turns on when `STEP_FUNCTIONS_STATE_MACHINE_ARN` is set. Its code is in the repository but has not been deployed or run on a real AWS account: the four Lambda step handlers and their worker image (`backend/worker/`, `docker build --target worker .`), the state machine (`infra/statemachine.asl.json`), and the CloudFormation template (`infra/template.yaml`). Tests run the handlers with fakes for S3 and Gemini against a local PostgreSQL, and run the state machine in AWS Step Functions Local with mocked steps. This diagram shows the design:
+AWS mode turns on when `STEP_FUNCTIONS_STATE_MACHINE_ARN` is set (together with `DYNAMODB_TASKS_TABLE`, `DYNAMODB_METRICS_TABLE`, and `DYNAMODB_CHUNKS_TABLE`). Its code is in the repository but has not been deployed or run on a real AWS account: the four Lambda step handlers and their worker image (`backend/worker/`, `docker build --target worker .`), the state machine (`infra/statemachine.asl.json`), and the CloudFormation template (`infra/template.yaml`). Tests run the handlers with fakes for S3 and Gemini against local PostgreSQL and stubbed DynamoDB clients, and run the state machine in AWS Step Functions Local with mocked steps. This diagram shows the design:
 
 ```
 Web app on your machine
   |
   +-- uploads the PDF -------------> Amazon S3
-  +-- writes the task (queued) ----> DynamoDB table ingestion_tasks
+  +-- writes the task (queued) ----> DynamoDB table (TasksTable)
   +-- starts a run ----------------> AWS Step Functions
   |                                      |
   |                                      v
@@ -88,17 +88,16 @@ Web app on your machine
   |                        Each step is an AWS Lambda function from one
   |                        worker image in Amazon ECR. After each step,
   |                        Step Functions updates the task in DynamoDB.
-  |                        Only the Save step runs inside the RDS VPC.
-  |                        It writes chunks and metrics to RDS.
+  |                        Save writes metrics and binary float32 chunks
+  |                        to DynamoDB (no VPC or RDS required).
   |
   +-- polls DynamoDB for the task status
-  +-- reads chunks and metrics from Amazon RDS for PostgreSQL
-      (pgvector, public endpoint with SSL, security group allows your IP and itself)
+  +-- reads metrics and chunks from DynamoDB (cosine similarity in Python)
 ```
 
 Step Functions retries Gemini rate-limit errors with backoff. If a step still fails, Step Functions marks the task `failed`.
 
-`infra/template.yaml` is the CloudFormation template for these AWS resources, and [docs/aws-setup.md](docs/aws-setup.md) walks through deploying it into your own account, starting with the bucket, ECR repository and database that you create first. No `cfn-lint` run of the template is recorded, CI does not run `cfn-lint`, and the template has not been deployed or tested on a real AWS account.
+`infra/template.yaml` is the CloudFormation template for these AWS resources, and [docs/aws-setup.md](docs/aws-setup.md) walks through deploying it into your own account, starting with the bucket and ECR repository that you create first. No `cfn-lint` run of the template is recorded, CI does not run `cfn-lint`, and the template has not been deployed or tested on a real AWS account.
 
 ---
 
@@ -133,8 +132,8 @@ Local mode needs no AWS account. The AWS mode column describes code and a templa
 | **Regulatory Filings** | **SEC EDGAR Submissions API** | **SEC EDGAR Submissions API** | Free, official source of 10-K annual reports. The agent lists filing links, and the dashboard search box downloads the newest 10-K as HTML. Requests send the `User-Agent` from `SEC_EDGAR_USER_AGENT`. Planned, not built yet: 10-Q filings in the agent's SEC search. |
 | **Object Storage** | Local disk (`data/raw_pdfs`) | **Amazon S3** | Stores the raw uploaded PDFs and the 10-K HTML files that the search box downloads. Today AWS mode writes them to `raw_reports/{id}/{file}` in S3. The Lambda step handlers pass the parsed text, KPIs and embeddings to each other through S3 under `work/{task_id}/`, untested on real AWS. Planned, not built yet: an immutable bucket setting. |
 | **Workflow Orchestration** | Background task in the API process | **AWS Step Functions** with **AWS Lambda** steps | Local mode runs the ingestion steps in this order: parse the PDF, extract KPIs with the LLM, chunk and embed the text, and save to the database. The four Lambda handlers (parse, extract, embed, save) and their worker image (the dockerfile's `worker` stage) exist, untested on real AWS. They raise `GeminiRateLimited` on a Gemini 429. The state machine (`infra/statemachine.asl.json`) runs them from **Amazon ECR** and retries `GeminiRateLimited` with backoff; it is tested only in AWS Step Functions Local. |
-| **Task Status** | PostgreSQL table `ingestion_tasks` | **Amazon DynamoDB** table named by `DYNAMODB_TASKS_TABLE` | Holds the status and progress of each ingestion task, from an upload or a search. A read reports an unfinished task as failed, on the assumption that its worker died, when it has had no update for 2 hours in AWS mode or 5 minutes in local mode. A local run touches its task every minute while it works, for up to 2 hours, so after a restart its task shows as failed within 5 minutes. A local task still queued for a free thread keeps the 2-hour limit. A late update from a slow worker still lands. When a status poll gets a 5xx or network error, the dashboard retries 4 times, after 3, 6, 12 and 24 seconds, before it gives up. A 4xx stops it at once. `GET /api/tasks/{task_id}` reads it, and `/ws/ingestion/{task_id}` polls it. In AWS mode the app writes the task to DynamoDB before it uploads the PDF, then stores the Step Functions execution ARN and the S3 key on the task. It reads the task with strongly consistent reads, and each task expires 30 days after it is created through the `expires_at` TTL attribute. AWS mode does not start without `DYNAMODB_TASKS_TABLE`. The template creates the table, and the state machine updates it after each step. The DynamoDB code is tested only against stubbed AWS clients and stays untested against a real AWS account until the stack is deployed. |
-| **Hybrid Database** | **PostgreSQL** with `pgvector` | **Amazon RDS for PostgreSQL** (PostgreSQL 18.3 with `pgvector`, db.t4g.micro) | Consolidates relational financial time-series metrics (`NUMERIC`, `VARCHAR`) and high-dimensional vector embeddings into a single PostgreSQL database, so there is one database to run instead of a separate vector database. The embeddings have no vector index yet, so every search scans every chunk. AWS mode uses an existing Amazon RDS for PostgreSQL instance. Only the Save Lambda step runs inside its VPC. The app on your machine connects over the public endpoint with SSL, and the security group allows inbound 5432 only from your IP address and from itself, for the Save step. The database stays stopped when idle, and an hourly auto-stop Lambda stops it after 60 minutes with no connections. The auto-stop handler (`backend/worker/autostop.py`) and its hourly schedule in the template are untested on real AWS. Today `DATABASE_URL` accepts any PostgreSQL URL, and the app has not been run against RDS. |
+| **Task Status** | PostgreSQL table `ingestion_tasks` | **Amazon DynamoDB** table named by `DYNAMODB_TASKS_TABLE` | Holds the status and progress of each ingestion task, from an upload or a search. A read reports an unfinished task as failed, on the assumption that its worker died, when it has had no update for 2 hours in AWS mode or 5 minutes in local mode. A local run touches its task every minute while it works, for up to 2 hours, so after a restart its task shows as failed within 5 minutes. A local task still queued for a free thread keeps the 2-hour limit. A late update from a slow worker still lands. When a status poll gets a 5xx or network error, the dashboard retries 4 times, after 3, 6, 12 and 24 seconds, before it gives up. A 4xx stops it at once. `GET /api/tasks/{task_id}` reads it, and `/ws/ingestion/{task_id}` polls it. In AWS mode the app writes the task to DynamoDB before it uploads the PDF, then stores the Step Functions execution ARN and the S3 key on the task. It reads the task with strongly consistent reads, and each task expires 30 days after it is created through the `expires_at` TTL attribute. AWS mode does not start without `DYNAMODB_TASKS_TABLE`, `DYNAMODB_METRICS_TABLE`, and `DYNAMODB_CHUNKS_TABLE`. The template creates all three tables, and the state machine updates the task table after each step. The DynamoDB code is tested only against stubbed AWS clients and stays untested against a real AWS account until the stack is deployed. |
+| **Metrics & Vector Storage** | **PostgreSQL** with `pgvector` | **Amazon DynamoDB** (`DYNAMODB_METRICS_TABLE` + `DYNAMODB_CHUNKS_TABLE`, `PAY_PER_REQUEST`) | Local mode consolidates relational financial time-series metrics (`NUMERIC`, `VARCHAR`) and high-dimensional vector embeddings into a single PostgreSQL database (no vector index yet, so every search scans every chunk). AWS mode replaces RDS with two on-demand DynamoDB tables to avoid hourly RDS, IPv4, and gp2 storage bills: `MetricsTable` stores the latest KPIs per `(company, year)`, and `ChunksTable` stores document chunks with compact binary `float32` embeddings (6 KB per 1536-dim vector). Because DynamoDB has no native vector index, AWS-mode similarity search scans matching chunks and computes cosine distance in Python—fast and practically free for dozens of filings, but not designed for hundreds of thousands of chunks. Tested only against stubbed DynamoDB clients until the stack is deployed. |
 | **Security & Cost Protection** | `slowapi` + `X-API-Key` | `slowapi` + `X-API-Key` (same) | Limits how fast one client address can call the API: 20 requests per minute for chat, 10 for upload and for company search, and `RATE_LIMIT_PER_MINUTE` for the other API routes. Checks an API key when `API_KEY` is set. |
 | **Real-Time Messaging** | **FastAPI WebSockets** | **FastAPI WebSockets** | Sends the progress of each upload to the dashboard. `/ws/ingestion/{task_id}` checks the task status once a second and sends each change. |
 | **Application Layer** | **FastAPI** (Python 3.12, `uv`) | **FastAPI** on your machine (same) | Asynchronous REST & WebSocket gateway serving the dashboard, file uploads, agent routing, and health checks. The container runs 2 Uvicorn workers. The web app runs on your own machine in both modes. |
@@ -376,13 +375,15 @@ The tree shows the files that `git ls-files` lists, with the `tests/` and `front
 │   │   ├── __init__.py
 │   │   ├── security.py            # API key check & rate limiter
 │   │   └── settings.py            # Pydantic BaseSettings management
-│   ├── database/                  # PostgreSQL & pgvector data layer
+│   ├── database/                  # PostgreSQL (local) & DynamoDB (AWS) data layer
 │   │   ├── __init__.py
 │   │   ├── create_table.py        # Table initialization & pgvector extension setup
+│   │   ├── dynamodb_client.py     # Shared boto3 DynamoDB client factory
+│   │   ├── dynamodb_metrics.py    # AWS-mode DynamoDB metrics store
 │   │   ├── metrics.py             # Structured financial metrics query service
 │   │   ├── postgres_sql.py        # SQLAlchemy engine & session factory
 │   │   ├── save_metrics.py        # KPI persistence & metric parsing
-│   │   └── tasks.py               # Ingestion task state
+│   │   └── tasks.py               # Ingestion task state (Postgres / DynamoDB)
 │   ├── ingestion/                 # Document intake & cloud triggers
 │   │   ├── __init__.py
 │   │   ├── document_parser.py     # PDF text extraction with PyMuPDF
@@ -408,10 +409,10 @@ The tree shows the files that `git ls-files` lists, with the `tests/` and `front
 │   │   └── yahoo_finance_tool.py  # Live stock quotes, P/E & analyst consensus tool
 │   ├── vectorstore/               # High-dimensional similarity search
 │   │   ├── __init__.py
-│   │   └── pgvector_store.py      # pgvector similarity search & chunk indexing
+│   │   ├── dynamodb_store.py      # AWS-mode DynamoDB chunk store & Python cosine search
+│   │   └── pgvector_store.py      # Local pgvector similarity search & chunk indexing
 │   ├── worker/                    # AWS Lambda worker image (untested on real AWS)
 │   │   ├── __init__.py
-│   │   ├── autostop.py            # Stops the RDS instance after an idle hour
 │   │   └── handlers.py            # Parse, Extract, Embed and Save step handlers
 │   └── app.py                     # FastAPI application factory & dashboard mounting
 ├── frontend/                      # Presentation layer
@@ -582,5 +583,5 @@ The web app runs on your own machine, and the project sets up no hosting for it.
 1. **CI and image push:** On each push to `main`, the GitHub Actions pipeline (`deploy.yml`) runs tests, builds the app and worker images, and pushes them to ECR through GitHub OIDC when the `AWS_ROLE_ARN` secret is set. Nothing deploys them.
 2. **Denial-of-Wallet Protection:** Rate limits of 20 requests per minute on chat and 10 on upload slow down a runaway client. They count requests per client address, so they are not a spend cap.
 3. **Non-Root Container Security:** The service runs under the unprivileged system user `appuser`.
-4. **Secrets Security:** Never store credentials in source code. The Extract and Embed Lambda handlers read the Gemini API key from the AWS Systems Manager Parameter Store SecureString named in `GEMINI_API_KEY_PARAM`. The Save handler never calls SSM or Gemini and reads the database URL from its environment, so it can run inside the RDS VPC with no internet access. This is untested on real AWS. The template creates the functions and the encrypted environment variable; you create the SSM parameter yourself (see docs/aws-setup.md).
+4. **Secrets Security:** Never store credentials in source code. The Extract and Embed Lambda handlers read the Gemini API key from the AWS Systems Manager Parameter Store SecureString named in `GEMINI_API_KEY_PARAM`. The Save handler never calls SSM or Gemini and writes only to the DynamoDB tables named in its environment variables via its IAM execution role. This is untested on real AWS. The template creates the functions and tables; you create the SSM parameter yourself (see docs/aws-setup.md).
 

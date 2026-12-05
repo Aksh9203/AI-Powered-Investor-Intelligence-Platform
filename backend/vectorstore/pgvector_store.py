@@ -3,6 +3,7 @@ import logging
 from typing import Any, Dict, List, Optional
 from sqlalchemy import text
 
+from backend.config.settings import get_settings
 from backend.llm import get_llm_client
 
 logger = logging.getLogger("backend.vectorstore.pgvector")
@@ -16,6 +17,13 @@ class PgVectorStore:
 
     def __init__(self):
         pass
+
+    def _dynamodb_store(self):
+        table = get_settings().DYNAMODB_CHUNKS_TABLE
+        if not table:
+            return None
+        from backend.vectorstore.dynamodb_store import get_chunks_store
+        return get_chunks_store(table)
 
     def _get_engine(self):
         try:
@@ -83,6 +91,10 @@ class PgVectorStore:
         if not rows:
             return 0
 
+        dynamo = self._dynamodb_store()
+        if dynamo is not None:
+            return dynamo.insert_rows(rows)
+
         engine = self._get_engine()
         if not engine:
             raise RuntimeError("Database unavailable: could not store document chunks")
@@ -119,6 +131,10 @@ class PgVectorStore:
 
     def label_for(self, document_name: str) -> Optional[tuple]:
         """The (company, year) this document's chunks were saved under, or None if none are stored."""
+        dynamo = self._dynamodb_store()
+        if dynamo is not None:
+            return dynamo.label_for(document_name)
+
         with self._get_engine().connect() as conn:
             row = conn.execute(text("SELECT chunk_metadata->>'company', chunk_metadata->>'year' "
                                     "FROM document_embeddings WHERE document_name = :name LIMIT 1"),
@@ -134,8 +150,13 @@ class PgVectorStore:
     ) -> List[Dict[str, Any]]:
         """
         Performs cosine similarity search using pgvector (<=> operator)
-        on document_embeddings. Raises RuntimeError when no search can run at all.
+        on document_embeddings, or DynamoDB + Python cosine search when DYNAMODB_CHUNKS_TABLE is set.
+        Raises RuntimeError when no search can run at all.
         """
+        dynamo = self._dynamodb_store()
+        if dynamo is not None:
+            return dynamo.similarity_search(query=query, company=company, year=year, k=k)
+
         engine = self._get_engine()
         if not engine:
             raise RuntimeError("Database engine unavailable for similarity search.")

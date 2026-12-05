@@ -37,7 +37,7 @@ The cost is that no other LLM takes over when Gemini fails. Uploads fail, and ch
 
 By default, `POST /api/upload` saves the PDF to local disk and runs the pipeline in a FastAPI background task inside the API process. The steps run in this order: parse, extract KPIs, chunk and embed, and save. The task state lives in the `ingestion_tasks` table, and `/ws/ingestion/{task_id}` polls that table to send progress to the dashboard.
 
-AWS mode is written but not yet deployed or run on a real AWS account. In this design, the app writes the task to a DynamoDB table and starts a Step Functions run. Step Functions runs parse, extract, embed, and save as four AWS Lambda steps from one worker image in Amazon ECR. After each step, Step Functions updates the task status in DynamoDB, and the app polls DynamoDB for progress. Only the save step runs inside the VPC of an existing Amazon RDS for PostgreSQL instance (PostgreSQL 18.3 with `pgvector`, db.t4g.micro), and it writes chunks and metrics there. The web app keeps running on your own machine and reaches the database over its public endpoint with SSL. The security group allows only your IP address. The database stays stopped when idle, and an hourly auto-stop Lambda stops it after 60 minutes with no connections.
+AWS mode is written but not yet deployed or run on a real AWS account. In this design, the app writes the task to a DynamoDB table and starts a Step Functions run. Step Functions runs parse, extract, embed, and save as four AWS Lambda steps from one worker image in Amazon ECR. After each step, Step Functions updates the task status in DynamoDB, and the app polls DynamoDB for progress. The save step writes extracted metrics to a DynamoDB `MetricsTable` and document chunks with compact binary `float32` embeddings to a DynamoDB `ChunksTable` (no RDS instance or VPC needed). The web app keeps running on your own machine, reads metrics and chunks directly from DynamoDB, and computes cosine similarity in Python. That eliminates hourly RDS, public IPv4, and gp2 storage costs at the trade-off of scanning matching chunks in Python rather than using a vector index.
 
 The costs are these:
 
@@ -81,7 +81,7 @@ The tests use fake LLM clients (`tests/llm_fakes.py`) and stub the SEC and Yahoo
 
 ## Written, not yet deployed
 
-* AWS mode: S3 for uploads, Step Functions with four Lambda steps from one worker image in Amazon ECR, task status in DynamoDB, and an existing Amazon RDS for PostgreSQL instance that an hourly auto-stop Lambda stops after 60 minutes with no connections. The CloudFormation template and `docs/aws-setup.md` exist; nothing has run on a real AWS account.
+* AWS mode: S3 for uploads, Step Functions with four Lambda steps from one worker image in Amazon ECR, and three on-demand DynamoDB tables for task status, financial metrics, and document chunk embeddings (with Python cosine similarity). The CloudFormation template and `docs/aws-setup.md` exist; nothing has run on a real AWS account.
 * CI builds the app and worker images and pushes them to ECR through a GitHub OIDC role, with no static AWS keys. The push runs only on main once `AWS_ROLE_ARN` is set.
 
 ## Not built yet

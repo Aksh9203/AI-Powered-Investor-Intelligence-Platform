@@ -97,7 +97,7 @@ def embed(event):
 
 @_step
 def save(event):
-    """Runs in the RDS VPC with no internet: S3 and Postgres (DATABASE_URL) only."""
+    """Writes embedded chunks and extracted KPIs to DynamoDB (AWS mode) or Postgres (when DATABASE_URL is used)."""
     kpis = json.loads(_get(event, event["kpis_key"]))
     vector_store.insert_rows(json.loads(_get(event, event["chunks_key"])))
     save_metrics(company=kpis["company"], year=int(kpis["year"]), metrics=kpis)

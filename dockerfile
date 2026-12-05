@@ -1,5 +1,5 @@
 # AWS Lambda worker: docker build --target worker .
-# Each function picks its handler by command, e.g. backend.worker.handlers.parse or backend.worker.autostop.handler.
+# Each function picks its handler by command, e.g. backend.worker.handlers.parse or backend.worker.handlers.save.
 FROM public.ecr.aws/lambda/python:3.12 AS worker
 COPY requirements.txt ${LAMBDA_TASK_ROOT}/
 # shortcut: installs the app's full requirements (FastAPI, yfinance...) the handlers never import; split a worker list if image size or cold starts matter

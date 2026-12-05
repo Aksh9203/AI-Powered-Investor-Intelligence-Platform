@@ -16,6 +16,10 @@ os.environ.update({
     "AWS_SHARED_CREDENTIALS_FILE": os.path.join(os.path.dirname(__file__), "no-such-aws-credentials"),
     "AWS_CONFIG_FILE": os.path.join(os.path.dirname(__file__), "no-such-aws-config"),
     "AWS_EC2_METADATA_DISABLED": "true",
+    "STEP_FUNCTIONS_STATE_MACHINE_ARN": "",
+    "DYNAMODB_TASKS_TABLE": "",
+    "DYNAMODB_METRICS_TABLE": "",
+    "DYNAMODB_CHUNKS_TABLE": "",
     # psycopg2 connects from C, so the socket guard below can't see it.
     "DATABASE_URL": "postgresql://postgres:postgres@127.0.0.1:5432/investor_intelligence",
 })
