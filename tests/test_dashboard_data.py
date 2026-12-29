@@ -139,3 +139,24 @@ return __h.fetchCalls.filter(c => c.url === '/api/chat').map(c => JSON.parse(c.o
 """, tmp_path, localStorage={"api_key": KEY}, routes={"/api/metrics": [200, rows]})
     assert len(asked) == 1, asked
     assert "Growth Drivers" in asked[0] and "O'Reilly Media" in asked[0], asked
+
+
+def test_trend_header_and_takeaway_edge_cases(page, api, tmp_path):
+    no_rev = api([db_row("Beta Co", "2024", None, net_income="1000000000", cash_flow="1200000000")])
+    res = run_page(page, """
+await __h.flush();
+const noRevTakeaway = __h.text('revenueTakeaway');
+setAnalyticsView('trend');
+const trendTitle = __h.text('revenueCardTitle');
+const trendSub = __h.text('revenueCardSubtitle');
+selectFiscalYear('2024');
+return {noRevTakeaway, trendTitle, trendSub, titleAfterYear: __h.text('revenueCardTitle')};
+""", tmp_path, localStorage={"api_key": KEY}, routes={"/api/metrics": [200, no_rev]})
+    assert "Takeaway: Beta Co turns 120% of profit into operating cash." == res["noRevTakeaway"], res
+    assert "Trend Over Time" in res["trendTitle"] and "Trend Over Time" in res["titleAfterYear"], res
+    assert "across fiscal years" in res["trendSub"], res
+
+    loss = api([db_row("Loss Co", "2024", "10000000000", net_income="-1000000000", cash_flow="500000000")])
+    loss_takeaway = run_page(page, "await __h.flush(); return __h.text('revenueTakeaway');", tmp_path,
+                             localStorage={"api_key": KEY}, routes={"/api/metrics": [200, loss]})
+    assert "net loss of $1.00B" in loss_takeaway and "-50%" not in loss_takeaway, loss_takeaway

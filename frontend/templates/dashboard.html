@@ -3,765 +3,511 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Apex Intelligence Terminal - AI-Powered Investor Intelligence Platform</title>
-    <!-- Tailwind CSS CDN for utility tokens matching specifications -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        canvas: '#0b0e15',
-                        surface: '#10131a',
-                        elevated: '#161922',
-                        panel: '#1e222e',
-                        border: '#1f2430',
-                        cyan: {
-                            400: '#22d3ee',
-                            500: '#00e5ff',
-                            950: '#083344',
-                        },
-                        emerald: {
-                            400: '#34d399',
-                            500: '#10b981',
-                        }
-                    },
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'Roboto Mono', 'monospace'],
-                    }
-                }
-            }
-        }
-    </script>
-    <!-- Marked.js for Institutional Markdown & Table Rendering -->
+    <title>Investor Intelligence — AI-Powered Investor Intelligence Platform</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='Arial,sans-serif' font-size='14' font-weight='800' fill='white'%3EII%3C/text%3E%3C/svg%3E">
+    <!-- Pinned Marked.js build for safe Markdown & table rendering in Ask AI -->
     <script src="https://cdn.jsdelivr.net/npm/marked@18.0.14/lib/marked.umd.js"></script>
-    <!-- Custom Terminal CSS -->
     <link rel="stylesheet" href="/static/style.css">
 </head>
-<body class="h-screen max-h-screen overflow-hidden flex flex-col bg-[#0b0e15] text-[#f3f4f6] font-sans antialiased select-none">
+<body data-theme="light">
 
-    <!-- ========================================================================= -->
-    <!-- 1. TOP NAVIGATION & GLOBAL TELEMETRY BAR (Fixed ~40px)                    -->
-    <!-- ========================================================================= -->
-    <header class="h-10 border-b border-[#1f2430] bg-[#0b0e15] px-4 flex items-center justify-between flex-shrink-0 z-20">
-        <!-- Left Identity -->
-        <div class="flex items-center gap-2.5">
-            <div class="w-5 h-5 rounded flex items-center justify-center bg-cyan-950/80 border border-cyan-500/50 text-[#00e5ff] shadow-[0_0_8px_rgba(0,229,255,0.4)]">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2L2 19.5h20L12 2zm0 4l6.5 11.5h-13L12 6z"/>
-                </svg>
+    <!-- ===================================================================== -->
+    <!-- TOP NAVIGATION BAR                                                    -->
+    <!-- ===================================================================== -->
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <div class="brand-logo" aria-hidden="true">II</div>
+                <span class="brand-name">Investor Intelligence</span>
+                <span id="dataSourceBadge" class="source-pill">Loading...</span>
             </div>
-            <span class="font-bold tracking-wider text-xs text-white uppercase font-sans">APEX INTELLIGENCE</span>
-            <span class="bg-cyan-950/60 text-[#00e5ff] border border-cyan-800/60 rounded px-2 py-0.5 text-[10px] font-mono tracking-tight">
-                v2.5 Hybrid Agentic
-            </span>
-            <div class="flex items-center gap-1 ml-1">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#00e5ff]/80"></span>
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500/80"></span>
-            </div>
-        </div>
 
-        <!-- Right Global Indicators & Utilities -->
-        <div class="flex items-center gap-3">
-            <div class="flex items-center gap-2 bg-[#10131a] border border-[#1f2430] rounded px-2.5 py-1 text-[11px] font-mono">
-                <span class="w-2 h-2 rounded-full bg-gray-500"></span>
-                <span id="llmProviderBadge" class="text-gray-300">Not connected yet</span>
+            <nav class="nav-tabs" aria-label="Workspace views">
+                <button id="modeDeepDive" type="button" onclick="setMode('deepdive')" class="nav-tab active">Overview</button>
+                <button id="modeBenchmark" type="button" onclick="setMode('benchmark')" class="nav-tab">Compare Companies</button>
+            </nav>
+
+            <div class="topbar-actions">
+                <button id="themeToggle" type="button" onclick="toggleTheme()" class="btn btn-icon" title="Switch light / dark theme" aria-label="Toggle light or dark theme">
+                    <span id="themeToggleIcon">🌙</span>
+                </button>
+                <button type="button" onclick="exportCSV()" class="btn">↓ Export CSV</button>
+                <button id="btnOpenUploadModal" type="button" onclick="openUploadModal()" class="btn">+ Upload PDF</button>
+                <button id="btnToggleAi" type="button" onclick="openAiDrawer()" class="btn btn-primary" aria-controls="aiDrawer" aria-expanded="false">Ask AI</button>
             </div>
-            <button class="w-6 h-6 rounded-full bg-[#1e222e] border border-[#1f2430] flex items-center justify-center text-gray-300 hover:text-white hover:border-gray-500 transition-colors">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-                </svg>
-            </button>
         </div>
     </header>
 
-    <!-- ========================================================================= -->
-    <!-- 2. COMMAND & PIPELINE RIBBON (Fixed ~48px)                                -->
-    <!-- ========================================================================= -->
-    <div class="h-12 border-b border-[#1f2430] bg-[#10131a] px-4 flex items-center justify-between gap-3 flex-shrink-0 z-10">
-        <!-- Left Search & Agent Actions -->
-        <div class="flex items-center gap-2.5 flex-1 max-w-2xl">
-            <!-- Search Input Box -->
-            <div class="relative flex items-center flex-1 max-w-sm">
-                <span class="absolute left-3 text-[#00e5ff] text-xs">✦</span>
-                <input 
-                    type="text" 
-                    id="tickerInput" 
-                    value="" 
-                    aria-label="Company or ticker"
-                    placeholder="Company or ticker (e.g. Nvidia, MSFT)..."
-                    onkeydown="if(event.key === 'Enter') searchCompany()"
-                    class="w-full h-8 pl-8 pr-3 bg-[#0b0e15] border border-[#1f2430] focus:border-[#00e5ff] rounded text-xs font-mono text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00e5ff] transition-all"
-                />
-            </div>
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+    <!-- ===================================================================== -->
+    <!-- MAIN PAGE CONTENT                                                     -->
+    <!-- ===================================================================== -->
+    <main class="page-shell">
 
-            <!-- Primary Agentic Button -->
-            <button 
-                id="btnFetchInternet" 
-                onclick="searchCompany()"
-                class="h-8 px-3.5 bg-[#00e5ff] hover:bg-[#38bdf8] text-[#0b0e15] font-bold text-xs rounded flex items-center gap-1.5 shadow-[0_0_12px_rgba(0,229,255,0.35)] hover:shadow-[0_0_16px_rgba(0,229,255,0.55)] transition-all flex-shrink-0">
-                <span>►</span>
-                <span>GET DOCS FROM INTERNET</span>
-            </button>
+        <!-- Live status bar for 10-K search/ingestion -->
+        <div id="searchStatus" role="status" aria-live="polite" class="status-banner hidden"></div>
 
-            <!-- Upload Document Button -->
-            <button 
-                id="btnOpenUploadModal" 
-                onclick="openUploadModal()"
-                class="h-8 px-3 bg-[#161922] hover:bg-[#1e222e] border border-[#1f2430] hover:border-gray-500 text-gray-200 text-xs rounded flex items-center gap-1.5 transition-all flex-shrink-0">
-                <svg class="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
-                </svg>
-                <span>Upload Document</span>
-            </button>
-        </div>
+        <!-- ================================================================= -->
+        <!-- VIEW 1: OVERVIEW (SINGLE COMPANY ANALYTICS)                       -->
+        <!-- ================================================================= -->
+        <div id="singleCompanyView" class="view-stack">
 
-        <!-- Right Monitored Tickers & Mode Switcher -->
-        <div class="flex items-center gap-4 flex-shrink-0">
-            <!-- Ticker Pills -->
-            <div class="flex items-center gap-1.5 font-mono text-xs" id="tickerPillsContainer">
-                <div id="tickerPills" class="flex items-center gap-1.5"></div>
-                <button onclick="promptAddTicker()" class="px-2 py-1 rounded bg-[#0b0e15] border border-dashed border-[#1f2430] text-gray-500 hover:text-gray-300 hover:border-gray-500 transition-colors">
-                    + Add
-                </button>
-            </div>
-
-            <div class="h-4 w-[1px] bg-[#1f2430]"></div>
-
-            <!-- Segmented Mode Switcher -->
-            <div class="flex items-center bg-[#0b0e15] p-0.5 rounded border border-[#1f2430] text-xs">
-                <button id="modeDeepDive" onclick="setMode('deepdive')" class="px-2.5 py-1 rounded bg-[#161922] text-[#00e5ff] font-medium flex items-center gap-1 shadow-sm">
-                    <svg class="w-3 h-3 text-[#00e5ff]" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-                    </svg>
-                    Single Deep-Dive
-                </button>
-                <button id="modeBenchmark" onclick="setMode('benchmark')" class="px-2.5 py-1 rounded text-gray-400 hover:text-gray-200">
-                    Multi-Benchmark
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Company search status: progress, saved data or the error, shown under the search box -->
-    <div id="searchStatus" role="status" aria-live="polite" class="hidden px-4 py-1 border-b border-[#1f2430] bg-[#10131a] text-[11px] font-mono flex-shrink-0"></div>
-
-    <!-- ========================================================================= -->
-    <!-- 3. MAIN WORKSPACE GRID (flex-1 min-h-0 flex overflow-hidden)              -->
-    <!-- ========================================================================= -->
-    <main class="flex-1 min-h-0 flex overflow-hidden relative">
-
-        <!-- --------------------------------------------------------------------- -->
-        <!-- LEFT ANALYTICAL PANE (Flexible width: flex-1)                         -->
-        <!-- --------------------------------------------------------------------- -->
-        <section id="leftPane" class="flex-1 min-w-[500px] flex flex-col overflow-y-auto p-4 gap-4 bg-[#0b0e15]">
-            
-            <!-- ================================================================= -->
-            <!-- VIEW A: SINGLE COMPANY DEEP-DIVE VIEW                             -->
-            <!-- ================================================================= -->
-            <div id="singleCompanyView" class="flex flex-col gap-4">
-                
-                <!-- SECTION A: FINANCIAL KPI EXTRACTION MATRIX -->
-                <div class="flex flex-col gap-2.5">
-                <!-- Header row -->
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-2">
-                        <span class="w-1 h-3.5 bg-[#00e5ff] rounded-full shadow-[0_0_8px_#00e5ff]"></span>
-                        <h2 class="text-xs font-bold tracking-wider text-gray-200 uppercase font-sans">
-                            FINANCIAL KPI EXTRACTION MATRIX
-                        </h2>
-                        <span id="activeCompanyBadge" class="bg-[#161922] text-gray-300 border border-[#1f2430] rounded px-2 py-0.5 text-[10px] font-mono">
-                            Loading metrics...
-                        </span>
-                        <span id="dataSourceBadge"></span>
-                    </div>
-
-                    <div class="flex items-center gap-2.5 text-[11px] font-mono text-gray-400">
-                        <div id="yearPills" class="flex items-center bg-[#0b0e15] p-0.5 rounded border border-[#1f2430]"></div>
-                        <button onclick="exportCSV()" class="hover:text-[#00e5ff] text-gray-400 flex items-center gap-1 transition-colors pl-1">
-                            <span>↓</span> CSV
-                        </button>
+            <!-- Company Heading & Search -->
+            <div class="company-toolbar">
+                <div>
+                    <div class="company-heading">
+                        <h1 id="companyTitle" class="company-title">Investor Overview</h1>
+                        <span id="companyTickerTag" class="ticker-tag hidden"></span>
+                        <span id="activeCompanyBadge" class="company-subtitle">Loading metrics...</span>
                     </div>
                 </div>
 
-                <!-- 6-Column Bento KPI Cards Grid -->
-                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                    
-                    <!-- KPI 1: Revenue -->
-                    <div class="card-hover bg-[#10131a] border border-[#1f2430] rounded p-3 flex flex-col justify-between gap-1.5">
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-mono">
-                            <span>01 / REVENUE</span>
-                            <span id="kpiYoY" class="bg-emerald-950/70 text-emerald-400 border border-emerald-800/60 rounded px-1.5 py-0.2 text-[9px] font-bold">
-                                —
-                            </span>
-                        </div>
-                        <div id="kpiRevenue" class="text-xl font-bold text-white font-mono tabular-nums tracking-tight">
-                            —
-                        </div>
-                        <div class="progress-track mt-0.5">
-                            <div id="kpiRevenueBar" class="progress-fill bg-[#00e5ff]" style="width: 0%;"></div>
-                        </div>
-                        <div class="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-[#1f2430]/60">
-                            <span>Top Line</span>
-                            <span id="kpiRevBaseline" class="text-gray-400">—</span>
-                        </div>
-                    </div>
-
-                    <!-- KPI 2: Net Income -->
-                    <div class="card-hover bg-[#10131a] border border-[#1f2430] rounded p-3 flex flex-col justify-between gap-1.5">
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-mono">
-                            <span>02 / NET INCOME</span>
-                            <span id="kpiNetMargin" class="bg-emerald-950/70 text-emerald-400 border border-emerald-800/60 rounded px-1.5 py-0.2 text-[9px] font-bold">
-                                —
-                            </span>
-                        </div>
-                        <div id="kpiNetIncome" class="text-xl font-bold text-emerald-400 font-mono tabular-nums tracking-tight">
-                            —
-                        </div>
-                        <div class="progress-track mt-0.5">
-                            <div id="kpiNetIncomeBar" class="progress-fill bg-emerald-400" style="width: 0%;"></div>
-                        </div>
-                        <div class="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-[#1f2430]/60">
-                            <span>GAAP Net</span>
-                            <span id="kpiNetBaseline" class="text-gray-400">—</span>
-                        </div>
-                    </div>
-
-                    <!-- KPI 3: Operating Income -->
-                    <div class="card-hover bg-[#10131a] border border-[#1f2430] rounded p-3 flex flex-col justify-between gap-1.5">
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-mono">
-                            <span>03 / OP INCOME</span>
-                            <span id="kpiOpMargin" class="bg-cyan-950/70 text-[#00e5ff] border border-cyan-800/60 rounded px-1.5 py-0.2 text-[9px] font-bold">
-                                —
-                            </span>
-                        </div>
-                        <div id="kpiOpIncome" class="text-xl font-bold text-white font-mono tabular-nums tracking-tight">
-                            —
-                        </div>
-                        <div class="progress-track mt-0.5">
-                            <div id="kpiOpIncomeBar" class="progress-fill bg-[#00e5ff]" style="width: 0%;"></div>
-                        </div>
-                        <div class="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-[#1f2430]/60">
-                            <span>EBIT</span>
-                            <span id="kpiOpBaseline" class="text-gray-400">—</span>
-                        </div>
-                    </div>
-
-                    <!-- KPI 4: Cash Flow -->
-                    <div class="card-hover bg-[#10131a] border border-[#1f2430] rounded p-3 flex flex-col justify-between gap-1.5">
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-mono">
-                            <span>04 / CASH FLOW</span>
-                            <span id="kpiCashConv" class="bg-emerald-950/70 text-emerald-400 border border-emerald-800/60 rounded px-1.5 py-0.2 text-[9px] font-bold">
-                                —
-                            </span>
-                        </div>
-                        <div id="kpiCashFlow" class="text-xl font-bold text-emerald-400 font-mono tabular-nums tracking-tight">
-                            —
-                        </div>
-                        <div class="progress-track mt-0.5">
-                            <div id="kpiCashFlowBar" class="progress-fill bg-emerald-400" style="width: 0%;"></div>
-                        </div>
-                        <div class="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-[#1f2430]/60">
-                            <span>Operating</span>
-                            <span id="kpiCashBaseline" class="text-gray-400">—</span>
-                        </div>
-                    </div>
-
-                    <!-- KPI 5: Total Assets -->
-                    <div class="card-hover bg-[#10131a] border border-[#1f2430] rounded p-3 flex flex-col justify-between gap-1.5">
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-mono">
-                            <span>05 / ASSETS</span>
-                            <span id="kpiAssetTag" class="bg-gray-800/70 text-gray-300 border border-gray-700/60 rounded px-1.5 py-0.2 text-[9px]">
-                                —
-                            </span>
-                        </div>
-                        <div id="kpiAssets" class="text-xl font-bold text-white font-mono tabular-nums tracking-tight">
-                            —
-                        </div>
-                        <div class="progress-track mt-0.5">
-                            <div id="kpiAssetsBar" class="progress-fill bg-[#00e5ff]" style="width: 0%;"></div>
-                        </div>
-                        <div class="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-[#1f2430]/60">
-                            <span>Balance Sheet</span>
-                            <span id="kpiAssetsBaseline" class="text-gray-400">—</span>
-                        </div>
-                    </div>
-
-                    <!-- KPI 6: Liabilities & Solvency -->
-                    <div class="card-hover bg-[#10131a] border border-[#1f2430] rounded p-3 flex flex-col justify-between gap-1.5">
-                        <div class="flex items-center justify-between text-[10px] text-gray-400 font-mono">
-                            <span>06 / LIABILITIES</span>
-                            <span id="kpiSolvencyTag" class="bg-emerald-950/70 text-emerald-400 border border-emerald-800/60 rounded px-1.5 py-0.2 text-[9px] font-bold">
-                                —
-                            </span>
-                        </div>
-                        <div id="kpiLiabilities" class="text-xl font-bold text-emerald-400 font-mono tabular-nums tracking-tight">
-                            —
-                        </div>
-                        <div class="progress-track mt-0.5">
-                            <div id="kpiLiabilitiesBar" class="progress-fill bg-emerald-400" style="width: 0%;"></div>
-                        </div>
-                        <div class="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-[#1f2430]/60">
-                            <span>Leverage</span>
-                            <span id="kpiLiabBaseline" class="text-gray-400">—</span>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-
-            <!-- SECTION A.2: MULTI-YEAR TRAJECTORY & OPERATING SEGMENT ENGINE (Phase 3) -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-                
-                <!-- Left: Multi-Year Trajectory Performance Chart (7 cols) -->
-                <div class="lg:col-span-12 bg-[#10131a] border border-[#1f2430] rounded-md p-3.5 flex flex-col justify-between gap-2.5">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-2">
-                            <span class="w-1.5 h-1.5 rounded-full bg-[#00e5ff]"></span>
-                            <span class="text-xs font-bold text-white uppercase tracking-wider font-sans">
-                                MULTI-YEAR PERFORMANCE TRAJECTORY
-                            </span>
-                            <span id="cagrBadge" class="bg-[#161922] text-emerald-400 border border-emerald-800/60 rounded px-1.5 py-0.2 text-[9.5px] font-mono font-bold">
-                                CAGR: n/a
-                            </span>
-                        </div>
-                        <!-- Trajectory Metric Mode Switcher -->
-                        <div class="flex items-center bg-[#0b0e15] p-0.5 rounded border border-[#1f2430] text-[10px] font-mono">
-                            <button onclick="setTrajectoryMetric('revenue')" id="trajBtnRev" class="px-2 py-0.5 rounded bg-[#161922] text-[#00e5ff] font-bold">Revenue & Net</button>
-                            <button onclick="setTrajectoryMetric('margin')" id="trajBtnMargin" class="px-2 py-0.5 rounded text-gray-400 hover:text-white">Margin Trend (%)</button>
-                        </div>
-                    </div>
-
-                    <!-- Interactive SVG Chart Area -->
-                    <div class="relative w-full h-[155px] bg-[#0b0e15] border border-[#1f2430]/70 rounded p-2 flex flex-col justify-between">
-                        <div id="trajectorySvgContainer" class="w-full h-full">
-                            <!-- Populated dynamically via renderTrajectoryChart() -->
-                        </div>
-                    </div>
-
-                    <!-- Legend & Stat Bar -->
-                    <div class="flex items-center justify-between text-[10.5px] font-mono text-gray-400 pt-1 border-t border-[#1f2430]/60">
-                        <div class="flex items-center gap-3" id="trajLegend">
-                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-[#00e5ff] rounded"></span> Top-Line Revenue</span>
-                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-emerald-400 rounded"></span> GAAP Net Income</span>
-                        </div>
-                        <span id="chartAuditTag" class="text-gray-500 text-[10px]">Source: —</span>
-                    </div>
-                </div>
-
-
-            </div>
-
-            <!-- SECTION B: QUALITATIVE INTELLIGENCE & SEC ITEM SYNTHESIS -->
-            <div class="flex flex-col gap-2.5 min-h-[300px]">
-                <!-- Tabbed Sub-Navigation Header -->
-                <div class="flex items-center justify-between flex-wrap gap-2">
-                    <div class="flex items-center gap-2">
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#00e5ff]"></span>
-                        <h3 class="text-xs font-bold tracking-wider text-gray-200 uppercase font-sans">
-                            SINGLE COMPANY DEEP-DIVE DOSSIER
-                        </h3>
-                    </div>
-
-                    <!-- Qualitative Tabs -->
-                    <div class="flex items-center gap-1.5 bg-[#10131a] p-1 rounded border border-[#1f2430] text-xs flex-wrap">
-                        <button onclick="switchTab('growth')" id="tabGrowth" class="tab-btn active px-3 py-1 rounded border border-transparent text-gray-400 flex items-center gap-1.5">
-                            <span>📈</span> Growth Drivers
-                        </button>
-                        <button onclick="switchTab('risks')" id="tabRisks" class="tab-btn px-3 py-1 rounded border border-transparent text-gray-400 hover:text-gray-200 flex items-center gap-1.5">
-                            <span>⚠</span> Risk Factors
-                        </button>
-                        <button onclick="switchTab('health')" id="tabHealth" class="tab-btn px-3 py-1 rounded border border-transparent text-gray-400 hover:text-gray-200 flex items-center gap-1.5">
-                            <span>🏛</span> Financial Health & Ratios
-                        </button>
-                        <button onclick="switchTab('sec_items')" id="tabSecItems" class="tab-btn px-3 py-1 rounded border border-transparent text-gray-400 hover:text-gray-200 flex items-center gap-1.5">
-                            <span>📄</span> 10-K Extraction Summary
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Catalyst Card Deck (3-Card Horizontal Grid) -->
-                <div id="catalystDeck" class="grid grid-cols-1 md:grid-cols-3 gap-3 flex-1 min-h-[220px]">
-                    
-
-                </div>
-
-                <!-- 10-K extraction summary: LLM-extracted risks, growth drivers and metrics -->
-                <div id="secItemsContainer" class="hidden grid-cols-1 md:grid-cols-2 gap-3 flex-1 min-h-[220px]">
-                    <!-- Populated dynamically via renderSecItems() -->
-                </div>
-            </div>
-            </div>
-
-            <!-- END VIEW A: SINGLE COMPANY DEEP-DIVE VIEW -->
-
-            <!-- ================================================================= -->
-            <!-- VIEW B: MULTI-COMPANY COMPARATIVE BENCHMARK MATRIX                -->
-            <!-- ================================================================= -->
-            <div id="benchmarkView" class="hidden flex-col gap-3.5">
-                <!-- Benchmark Header Row -->
-                <div class="flex items-center justify-between border-b border-[#1f2430] pb-2.5">
-                    <div class="flex items-center gap-2">
-                        <span class="w-1 h-3.5 bg-[#00e5ff] rounded-full shadow-[0_0_8px_#00e5ff]"></span>
-                        <h2 class="text-xs font-bold tracking-wider text-white uppercase font-sans">
-                            MULTI-COMPANY COMPARATIVE BENCHMARK MATRIX
-                        </h2>
-                        <span id="benchmarkCountBadge" class="bg-[#161922] text-[#00e5ff] border border-cyan-800/60 rounded px-2 py-0.5 text-[10px] font-mono">
-                            COMPARING 0 PEERS
-                        </span>
-                    </div>
-
-                    <div class="flex items-center gap-3 text-[11px] font-mono text-gray-400">
-                        <span id="benchmarkSourceLabel" class="text-gray-300"></span>
-                        <button onclick="exportBenchmarkCSV()" class="hover:text-[#00e5ff] text-gray-200 bg-[#161922] border border-[#1f2430] hover:border-cyan-800 px-2.5 py-1 rounded flex items-center gap-1 transition-all">
-                            <span>↓</span> Export Benchmark CSV
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Peer Selection Controls Ribbon inside Benchmark View -->
-                <div class="flex items-center justify-between bg-[#10131a] border border-[#1f2430] p-2 rounded-md">
-                    <div class="flex items-center gap-2">
-                        <span class="text-[10px] font-mono text-gray-400 uppercase tracking-wider font-semibold">Active Peer Set:</span>
-                        <div id="benchmarkPeerChips" class="flex items-center gap-1.5 flex-wrap">
-                            <!-- Populated dynamically: TSLA, AAPL, MSFT, GOOGL -->
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-2 text-[10.5px] font-mono">
-                        <button onclick="promptAddTicker()" class="px-2 py-0.5 rounded bg-[#161922] border border-dashed border-[#1f2430] text-gray-300 hover:text-[#00e5ff] hover:border-[#00e5ff] transition-all">
-                            + Add Peer
-                        </button>
-                        <button onclick="toggleAllBenchmarkPeers(true)" class="px-2 py-0.5 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white transition-colors">
-                            Select All
-                        </button>
-                        <button onclick="resetBenchmarkPeers()" class="px-2 py-0.5 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white transition-colors">
-                            Reset
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Comparative Financial Performance Table -->
-                <div class="bg-[#10131a] border border-[#1f2430] rounded-md overflow-hidden shadow-sm">
-                    <div class="px-3 py-2 bg-[#161922] border-b border-[#1f2430] flex items-center justify-between">
-                        <span class="text-xs font-semibold text-white font-sans flex items-center gap-1.5">
-                            <span>📊</span> Cross-Company Financial Metrics
-                        </span>
-                        <span class="text-[10px] text-gray-400 font-mono">Latest fiscal year per company</span>
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left font-mono text-xs border-collapse">
-                            <thead>
-                                <tr class="bg-[#0b0e15]/80 text-[#00e5ff] text-[10.5px] uppercase border-b border-[#1f2430]">
-                                    <th class="py-2.5 px-3 font-semibold">Company / Ticker</th>
-                                    <th class="py-2.5 px-3 font-semibold">Revenue (YoY)</th>
-                                    <th class="py-2.5 px-3 font-semibold">Operating Margin</th>
-                                    <th class="py-2.5 px-3 font-semibold">GAAP Net Income</th>
-                                    <th class="py-2.5 px-3 font-semibold">Cash Flow (OCF)</th>
-                                    <th class="py-2.5 px-3 font-semibold">Balance Sheet (Assets / Liab)</th>
-                                    <th class="py-2.5 px-3 font-semibold">Solvency (D/A)</th>
-                                    <th class="py-2.5 px-3 font-semibold">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="benchmarkTableBody" class="divide-y divide-[#1f2430]/70">
-                                <!-- Rendered dynamically by renderBenchmarkTable() -->
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Side-by-Side Relative Visual Benchmark Grid (3 Cards) -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <!-- Card 1: Revenue Scale Comparison -->
-                    <div class="bg-[#10131a] border border-[#1f2430] rounded-md p-3 flex flex-col gap-2">
-                        <div class="flex items-center justify-between border-b border-[#1f2430]/60 pb-1.5">
-                            <span class="text-xs font-bold text-white">01 / REVENUE SCALE ($B)</span>
-                            <span class="text-[9.5px] font-mono text-gray-500">Latest FY</span>
-                        </div>
-                        <div id="chartRevBars" class="flex flex-col gap-2 pt-1 font-mono text-[11px]">
-                            <!-- Dynamic bars -->
-                        </div>
-                    </div>
-
-                    <!-- Card 2: Operating Margin Efficiency -->
-                    <div class="bg-[#10131a] border border-[#1f2430] rounded-md p-3 flex flex-col gap-2">
-                        <div class="flex items-center justify-between border-b border-[#1f2430]/60 pb-1.5">
-                            <span class="text-xs font-bold text-white">02 / OPERATING MARGIN (%)</span>
-                            <span class="text-[9.5px] font-mono text-gray-500">EBIT Efficiency</span>
-                        </div>
-                        <div id="chartMarginBars" class="flex flex-col gap-2 pt-1 font-mono text-[11px]">
-                            <!-- Dynamic bars -->
-                        </div>
-                    </div>
-
-                    <!-- Card 3: Operating Cash Flow -->
-                    <div class="bg-[#10131a] border border-[#1f2430] rounded-md p-3 flex flex-col gap-2">
-                        <div class="flex items-center justify-between border-b border-[#1f2430]/60 pb-1.5">
-                            <span class="text-xs font-bold text-white">03 / CASH FLOW ($B)</span>
-                            <span class="text-[9.5px] font-mono text-gray-500">OCF Generation</span>
-                        </div>
-                        <div id="chartCashBars" class="flex flex-col gap-2 pt-1 font-mono text-[11px]">
-                            <!-- Dynamic bars -->
-                        </div>
-                    </div>
-                </div>
-
-                <!-- AI Benchmark Peer Synthesis Card -->
-                <div class="bg-[#161922] border border-cyan-800/40 rounded-md p-3 flex flex-col gap-2">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-1.5">
-                            <span class="w-4 h-4 rounded bg-[#00e5ff] text-[#0b0e15] font-bold text-[10px] flex items-center justify-center">⚡</span>
-                            <span class="font-bold text-white text-xs">Peer Leaders</span>
-                        </div>
-                    </div>
-
-                    <div id="benchmarkSynthesisText" class="text-gray-300 leading-relaxed text-xs space-y-1.5 font-sans">
-                        <!-- Populated dynamically based on comparison -->
-                    </div>
-                </div>
-            </div>
-            <!-- END VIEW B: MULTI-COMPANY COMPARATIVE BENCHMARK MATRIX -->
-
-        </section>
-
-        <!-- --------------------------------------------------------------------- -->
-        <!-- RESIZABLE SPLITTER (Vertical Draggable Divider)                        -->
-        <!-- --------------------------------------------------------------------- -->
-        <div id="dragSplitter" class="splitter" title="Drag to resize AI sidebar">
-            <div class="splitter-handle">
-                <span></span>
-                <span></span>
-                <span></span>
-            </div>
-        </div>
-
-        <!-- --------------------------------------------------------------------- -->
-        <!-- RIGHT AI FINANCIAL ANALYST SIDEBAR (Clamped width: 320px - 620px)      -->
-        <!-- --------------------------------------------------------------------- -->
-        <aside id="aiSidebar" style="width: 440px;" class="min-w-[320px] max-w-[620px] flex flex-col bg-[#10131a] border-l border-[#1f2430] flex-shrink-0">
-            
-            <!-- Sidebar Header -->
-            <div class="h-10 border-b border-[#1f2430] px-3 flex items-center justify-between flex-shrink-0">
-                <div class="flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-[#00e5ff] shadow-[0_0_8px_#00e5ff]"></span>
-                    <span class="font-bold tracking-wider text-xs text-white uppercase font-sans">AI FINANCIAL ANALYST</span>
-                </div>
-
-                <div class="flex items-center gap-2 font-mono text-[11px]">
-                    <!-- Preset width buttons -->
-                    <button onclick="setSidebarWidth('25%')" class="px-1.5 py-0.5 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white text-[10px]">25%</button>
-                    <button onclick="setSidebarWidth('45%')" class="px-1.5 py-0.5 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white text-[10px]">45%</button>
-                    
-                    <!-- Chat mode toggle: Auto -> Agent -> RAG -->
-                    <div id="agentModeBadge" onclick="toggleAgentMode()" class="cursor-pointer flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161922] border border-cyan-800/60 text-[#00e5ff] text-[10px] font-semibold">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-green"></span>
-                        <span id="agentModeText">Auto</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Collapsible Agent Execution Trace Bar -->
-            <div class="px-3 py-1.5 border-b border-[#1f2430] bg-[#0b0e15] flex-shrink-0">
-                <div class="flex items-center justify-between text-[11px] font-mono">
-                    <button onclick="toggleTraceAccordion()" class="flex items-center gap-1.5 text-gray-300 hover:text-white transition-colors">
-                        <span id="traceArrow" class="text-xs text-[#00e5ff] transition-transform">▸</span>
-                        <span class="font-semibold text-gray-200">⚡ Agent Trace</span>
-                    </button>
-                    <div class="flex items-center gap-2">
-                        <button onclick="inspectTools()" class="text-[#00e5ff] hover:underline text-[10px]">[Inspect]</button>
-                        <button onclick="clearChatFeed()" class="text-gray-500 hover:text-gray-300 text-[10px]" title="Reset chat history">Reset</button>
-                    </div>
-                </div>
-                <!-- Collapsible Trace Content -->
-                <div id="traceAccordionContent" class="hidden mt-2 p-2 bg-[#10131a] border border-[#1f2430] rounded text-[10px] font-mono space-y-1">
-                    <div id="traceItems" class="space-y-1">
-                    </div>
-                </div>
-            </div>
-
-            <!-- Chat & Synthesis Message Feed -->
-            <div id="chatFeed" class="flex-1 overflow-y-auto p-3 space-y-3 font-sans text-xs">
-                
-                <!-- ALEX Co-Pilot Capabilities Card -->
-                <div id="copilotWelcomeCard" class="bg-[#161922] border border-cyan-800/40 rounded-md p-3 flex flex-col gap-2.5 shadow-sm">
-                    <div class="flex items-center justify-between border-b border-[#1f2430] pb-2">
-                        <div class="flex items-center gap-2">
-                            <div class="w-6 h-6 rounded bg-gradient-to-br from-cyan-500 to-blue-600 text-black font-bold flex items-center justify-center text-xs shadow-[0_0_8px_rgba(0,229,255,0.4)]">
-                                ⚡
-                            </div>
-                            <div>
-                                <h3 class="text-xs font-bold text-white tracking-wide">ALEX Co-Pilot</h3>
-                                <p class="text-[10px] text-gray-400 font-mono">Autonomous SEC & Financial Intelligence</p>
-                            </div>
-                        </div>
-                        <span class="text-[10px] text-emerald-400 font-mono bg-emerald-950/70 border border-emerald-800/60 rounded px-1.5 py-0.5">
-                            Ready
-                        </span>
-                    </div>
-
-                    <div class="text-[11px] text-gray-300 space-y-1.5 leading-relaxed">
-                        <p class="text-gray-200 font-medium">Ask any investment or corporate finance question:</p>
-                        <div class="grid grid-cols-1 gap-1 text-gray-400 pl-1 text-[10.5px]">
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-[#00e5ff]">▪</span> <span><strong>SEC EDGAR Filings:</strong> List recent 10-K filings with direct SEC links</span>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-[#00e5ff]">▪</span> <span><strong>Multi-Company Benchmark:</strong> Compare margins, cash flows & multiples</span>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-[#00e5ff]">▪</span> <span><strong>Qualitative Disclosures:</strong> Risks & growth drivers the LLM extracted from stored filings</span>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-[#00e5ff]">▪</span> <span><strong>Live Valuations:</strong> Trailing/Forward P/E & Wall Street consensus</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="pt-2 border-t border-[#1f2430]/70 flex flex-col gap-1.5">
-                        <span class="text-[9.5px] font-mono text-gray-400 uppercase tracking-wider font-semibold">Suggested Prompts:</span>
-                        <div class="grid grid-cols-1 gap-1">
-                            <button onclick="injectQuery('Compare Google, Apple, and Tesla profitability and cash flow')" class="text-left text-[11px] text-gray-300 hover:text-[#00e5ff] bg-[#10131a] hover:bg-[#1a1f2c] border border-[#1f2430] px-2.5 py-1.5 rounded transition-all flex items-center justify-between group">
-                                <span>⚖️ Compare Google, Apple, and Tesla profitability</span>
-                                <span class="text-gray-500 group-hover:text-[#00e5ff] text-[10px]">↗</span>
-                            </button>
-                            <button onclick="injectQuery('Retrieve Google 10-K annual filings for the last 3 fiscal years')" class="text-left text-[11px] text-gray-300 hover:text-[#00e5ff] bg-[#10131a] hover:bg-[#1a1f2c] border border-[#1f2430] px-2.5 py-1.5 rounded transition-all flex items-center justify-between group">
-                                <span>📄 Fetch Google 10-K filings for the last 3 fiscal years</span>
-                                <span class="text-gray-500 group-hover:text-[#00e5ff] text-[10px]">↗</span>
-                            </button>
-                            <button onclick="injectQuery('Audit Tesla operating income and cash conversion')" class="text-left text-[11px] text-gray-300 hover:text-[#00e5ff] bg-[#10131a] hover:bg-[#1a1f2c] border border-[#1f2430] px-2.5 py-1.5 rounded transition-all flex items-center justify-between group">
-                                <span>🔍 Audit Tesla operating income & cash flow</span>
-                                <span class="text-gray-500 group-hover:text-[#00e5ff] text-[10px]">↗</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Live Chat Conversation History will append here -->
-                <div id="dynamicChatContainer" class="space-y-2.5"></div>
-            </div>
-
-            <!-- Quick Query Chips -->
-            <div class="p-3 pt-1 pb-2 flex-shrink-0 flex flex-col gap-1 border-t border-[#1f2430]/60">
-                <span class="text-[10px] font-mono text-gray-500 uppercase tracking-wider">QUICK QUERIES:</span>
-                <button onclick="injectQuery('Compare TSLA vs AAPL Cash Flow conversion')" class="text-left text-[11px] font-sans text-gray-400 hover:text-[#00e5ff] hover:bg-[#161922] p-1 rounded transition-colors flex items-center justify-between">
-                    <span>→ Compare TSLA vs AAPL Cash Flow conversion</span>
-                    <span class="text-gray-600 text-[10px]">↗</span>
-                </button>
-                <button onclick="injectQuery('Extract Cybertruck FY2024 CapEx guidance')" class="text-left text-[11px] font-sans text-gray-400 hover:text-[#00e5ff] hover:bg-[#161922] p-1 rounded transition-colors flex items-center justify-between">
-                    <span>→ Extract Cybertruck FY2024 CapEx guidance</span>
-                    <span class="text-gray-600 text-[10px]">↗</span>
-                </button>
-            </div>
-
-            <!-- Interactive Input Bar -->
-            <div class="p-3 pt-1 border-t border-[#1f2430] bg-[#0b0e15] flex-shrink-0">
-                <div class="flex items-center gap-2">
-                    <button onclick="openUploadModal()" class="w-8 h-8 rounded bg-[#10131a] border border-[#1f2430] hover:border-gray-500 text-gray-400 hover:text-white flex items-center justify-center flex-shrink-0 transition-colors" title="Attach PDF">
-                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.37l-8.99 8.99a1.5 1.5 0 01-2.122-2.122l7.693-7.693"/>
-                        </svg>
-                    </button>
-                    <input 
-                        type="text" 
-                        id="chatInput" 
-                        placeholder="Ask AI Analyst (e.g. 'Audit operating margins')..."
-                        onkeydown="if(event.key === 'Enter') sendChatMessage()"
-                        class="flex-1 h-8 px-3 bg-[#10131a] border border-[#1f2430] focus:border-[#00e5ff] rounded text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00e5ff] transition-all font-sans"
+                <div class="fetch-form">
+                    <input
+                        type="text"
+                        id="tickerInput"
+                        class="text-input"
+                        value=""
+                        aria-label="Company or ticker"
+                        placeholder="Search company or ticker (e.g. NVDA)"
+                        onkeydown="if(event.key === 'Enter') searchCompany()"
                     />
-                    <button 
-                        onclick="sendChatMessage()"
-                        id="btnSendChat"
-                        class="h-8 px-3.5 bg-[#00e5ff] hover:bg-[#38bdf8] text-[#0b0e15] font-bold text-xs rounded flex items-center gap-1 shadow-[0_0_10px_rgba(0,229,255,0.3)] hover:shadow-[0_0_14px_rgba(0,229,255,0.5)] transition-all flex-shrink-0">
-                        <span>►</span>
-                        <span>Send</span>
-                    </button>
-                </div>
-                <div class="flex items-center justify-between text-[10px] text-gray-500 font-mono mt-1.5 px-0.5">
-                    <span>Shift + Enter for multiline</span>
-                    <span id="chatStatusText" class="text-gray-500">● Not connected yet</span>
+                    <button id="btnFetchInternet" type="button" onclick="searchCompany()" class="btn btn-primary">Fetch 10-K</button>
                 </div>
             </div>
 
-        </aside>
+            <!-- Company Filter Pills & Fiscal Year Selector -->
+            <div class="filter-row">
+                <div class="chip-group">
+                    <div id="tickerPills" class="chip-group"></div>
+                    <button type="button" onclick="promptAddTicker()" class="company-chip company-chip-add">+ Add</button>
+                </div>
+
+                <div class="year-selector">
+                    <span>Fiscal Year:</span>
+                    <div id="yearPills" class="year-pills"></div>
+                </div>
+            </div>
+
+            <!-- 4 Headline KPI Cards -->
+            <section class="kpi-grid" aria-label="Headline financial metrics">
+                <div class="kpi-card">
+                    <span class="kpi-label">Revenue</span>
+                    <span id="kpiRevenue" class="kpi-value">—</span>
+                    <div class="kpi-meta">
+                        <span id="kpiYoY" class="badge badge-blue">—</span>
+                        <span>Total sales</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <span class="kpi-label">Net Profit</span>
+                    <span id="kpiNetIncome" class="kpi-value">—</span>
+                    <div class="kpi-meta">
+                        <span id="kpiNetMargin" class="badge badge-green">—</span>
+                        <span>Kept of sales</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <span class="kpi-label">Cash from Operations</span>
+                    <span id="kpiCashFlow" class="kpi-value">—</span>
+                    <div class="kpi-meta">
+                        <span id="kpiCashConv" class="badge badge-green">—</span>
+                        <span>Cash earned</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <span class="kpi-label">Total Assets</span>
+                    <span id="kpiAssets" class="kpi-value">—</span>
+                    <div class="kpi-meta">
+                        <span id="kpiAssetTag" class="badge badge-amber">—</span>
+                        <span>Owned − owed</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Row 1 Analytics: Where Revenue Goes + Financial Health -->
+            <section class="grid-2">
+                <!-- Left Card: Breakdown / Multi-Year Trend -->
+                <div class="card">
+                    <div class="card-head">
+                        <div>
+                            <h2 id="revenueCardTitle" class="card-title">Where Revenue Goes</h2>
+                            <p id="revenueCardSubtitle" class="card-subtitle">Shows sales, operating profit, cash flow &amp; net profit side by side</p>
+                        </div>
+                        <div class="segmented" role="tablist" aria-label="Revenue view">
+                            <button id="analyticsBtnBreakdown" type="button" class="active" onclick="setAnalyticsView('breakdown')">Breakdown</button>
+                            <button id="analyticsBtnTrend" type="button" onclick="setAnalyticsView('trend')">Trend</button>
+                        </div>
+                    </div>
+
+                    <!-- Breakdown bars -->
+                    <div id="breakdownView">
+                        <div id="revenueBreakdownList" class="bar-list"></div>
+                        <div id="revenueTakeaway" class="takeaway-box">Loading summary...</div>
+                    </div>
+
+                    <!-- Multi-year Trend SVG -->
+                    <div id="trendView" class="hidden">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+                            <span id="cagrBadge" class="badge badge-green">CAGR: n/a</span>
+                            <div class="segmented">
+                                <button id="trajBtnRev" type="button" class="active" onclick="setTrajectoryMetric('revenue')">Revenue &amp; Profit</button>
+                                <button id="trajBtnMargin" type="button" onclick="setTrajectoryMetric('margin')">Margin (%)</button>
+                            </div>
+                        </div>
+                        <div class="trajectory-box">
+                            <div id="trajectorySvgContainer" style="width:100%;height:100%;"></div>
+                        </div>
+                        <div class="trajectory-foot">
+                            <div id="trajLegend" class="legend-row">
+                                <span class="legend-item"><span class="legend-swatch" style="background:var(--primary);"></span>Revenue</span>
+                                <span class="legend-item"><span class="legend-swatch" style="background:var(--green-fill);"></span>Net Profit</span>
+                            </div>
+                            <span id="chartAuditTag">Source: —</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Card: Financial Health -->
+                <div class="card">
+                    <div class="card-head">
+                        <div>
+                            <h2 class="card-title">Financial Health</h2>
+                            <p id="healthSubtitle" class="card-subtitle">How total assets are funded</p>
+                        </div>
+                    </div>
+
+                    <div id="healthStackBar" class="stack-bar"></div>
+                    <div id="healthLegend" class="health-legend"></div>
+
+                    <div class="ratio-grid">
+                        <div class="ratio-tile">
+                            <div class="ratio-label">Operating Margin</div>
+                            <div id="kpiOpMargin" class="ratio-val">—</div>
+                            <div class="ratio-hint">Profit: <span id="kpiOpIncome">—</span></div>
+                        </div>
+                        <div class="ratio-tile">
+                            <div class="ratio-label">Net Profit Margin</div>
+                            <div id="healthNetMargin" class="ratio-val">—</div>
+                            <div class="ratio-hint">Final profit share</div>
+                        </div>
+                        <div class="ratio-tile">
+                            <div class="ratio-label">Cash Conversion</div>
+                            <div id="healthCashConv" class="ratio-val">—</div>
+                            <div class="ratio-hint">Cash vs. net profit</div>
+                        </div>
+                        <div class="ratio-tile">
+                            <div class="ratio-label">Debt-to-Assets</div>
+                            <div id="kpiSolvencyTag" class="ratio-val">—</div>
+                            <div class="ratio-hint">Liabilities: <span id="kpiLiabilities">—</span></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Row 2 Analytics: Full-width Company Comparison -->
+            <section class="card">
+                <div class="card-head">
+                    <div>
+                        <h2 class="card-title">Company Comparison (Latest Year)</h2>
+                        <p class="card-subtitle">Click any company bar to open its full breakdown</p>
+                    </div>
+                    <div class="segmented" role="tablist" aria-label="Comparison metric">
+                        <button id="peerMetricRev" type="button" class="active" onclick="setPeerMetric('revenue')">Revenue</button>
+                        <button id="peerMetricNet" type="button" onclick="setPeerMetric('net_income')">Net Profit</button>
+                        <button id="peerMetricMargin" type="button" onclick="setPeerMetric('op_margin')">Profit Margin</button>
+                    </div>
+                </div>
+                <div id="peerBarsContainer" class="bar-list"></div>
+            </section>
+
+            <!-- Row 3 Insights: Growth Drivers & Key Risks Always Visible -->
+            <section class="grid-2-even">
+                <div class="card">
+                    <div class="insight-head"><span class="dot-green"></span>Growth Drivers</div>
+                    <div id="growthList" class="insight-list"></div>
+                </div>
+
+                <div class="card">
+                    <div class="insight-head"><span class="dot-amber"></span>Key Risks</div>
+                    <div id="riskList" class="insight-list"></div>
+                </div>
+            </section>
+
+            <!-- Collapsible Detailed 10-K Breakdown (keeps tabbed inspection & Ask AI shortcuts) -->
+            <details class="card details-card">
+                <summary>
+                    <span>Detailed 10-K Filing Breakdown &amp; Ratios</span>
+                    <span class="company-subtitle">Show / hide ▾</span>
+                </summary>
+                <div class="details-body">
+                    <div class="segmented" style="align-self:flex-start;flex-wrap:wrap;">
+                        <button id="tabGrowth" type="button" class="tab-btn active" onclick="switchTab('growth')">Growth Drivers</button>
+                        <button id="tabRisks" type="button" class="tab-btn" onclick="switchTab('risks')">Risk Factors</button>
+                        <button id="tabHealth" type="button" class="tab-btn" onclick="switchTab('health')">Health &amp; Ratios</button>
+                        <button id="tabSecItems" type="button" class="tab-btn" onclick="switchTab('sec_items')">10-K Summary</button>
+                    </div>
+                    <div id="catalystDeck" class="detail-grid"></div>
+                    <div id="secItemsContainer" class="detail-grid-2 hidden"></div>
+                </div>
+            </details>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- VIEW 2: COMPARE COMPANIES (MULTI-PEER BENCHMARK)                  -->
+        <!-- ================================================================= -->
+        <div id="benchmarkView" class="view-stack hidden">
+            <div class="company-toolbar">
+                <div>
+                    <div class="company-heading">
+                        <h1 class="company-title">Compare Companies</h1>
+                        <span id="benchmarkCountBadge" class="badge badge-blue">COMPARING 0 PEERS</span>
+                    </div>
+                    <p id="benchmarkSourceLabel" class="company-subtitle"></p>
+                </div>
+
+                <button type="button" onclick="exportBenchmarkCSV()" class="btn">↓ Export Comparison CSV</button>
+            </div>
+
+            <div class="card" style="padding:12px 16px;">
+                <div class="filter-row">
+                    <div class="chip-group">
+                        <span class="company-subtitle" style="font-weight:600;">Active peers:</span>
+                        <div id="benchmarkPeerChips" class="chip-group"></div>
+                    </div>
+                    <div class="chip-group">
+                        <button type="button" onclick="promptAddTicker()" class="btn btn-sm">+ Add Peer</button>
+                        <button type="button" onclick="toggleAllBenchmarkPeers(true)" class="btn btn-sm">Select All</button>
+                        <button type="button" onclick="resetBenchmarkPeers()" class="btn btn-sm">Reset</button>
+                    </div>
+                </div>
+            </div>
+
+            <section class="card" style="padding:0;overflow:hidden;">
+                <div style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                    <h2 class="card-title">Side-by-Side Financial Metrics</h2>
+                    <span class="company-subtitle">Latest fiscal year per company</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Company</th>
+                                <th>Revenue (YoY)</th>
+                                <th>Operating Margin</th>
+                                <th>Net Profit</th>
+                                <th>Operating Cash Flow</th>
+                                <th>Assets / Liabilities</th>
+                                <th>Debt / Assets</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="benchmarkTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="grid-3">
+                <div class="card">
+                    <div class="card-head">
+                        <div>
+                            <h3 class="card-title">Revenue Scale</h3>
+                            <p class="card-subtitle">Latest fiscal year</p>
+                        </div>
+                    </div>
+                    <div id="chartRevBars" class="bar-list"></div>
+                </div>
+                <div class="card">
+                    <div class="card-head">
+                        <div>
+                            <h3 class="card-title">Operating Margin</h3>
+                            <p class="card-subtitle">Core business profitability</p>
+                        </div>
+                    </div>
+                    <div id="chartMarginBars" class="bar-list"></div>
+                </div>
+                <div class="card">
+                    <div class="card-head">
+                        <div>
+                            <h3 class="card-title">Operating Cash Flow</h3>
+                            <p class="card-subtitle">Cash generated</p>
+                        </div>
+                    </div>
+                    <div id="chartCashBars" class="bar-list"></div>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="insight-head"><span class="dot-blue"></span>Peer Leaders</div>
+                <div id="benchmarkSynthesisText"></div>
+            </section>
+        </div>
 
     </main>
 
-    <!-- ========================================================================= -->
-    <!-- 4. UPLOAD DOCUMENT MODAL (Document Intake)                                -->
-    <!-- ========================================================================= -->
-    <div id="uploadModal" class="fixed inset-0 modal-backdrop hidden items-center justify-center z-50 p-4">
-        <div class="bg-[#10131a] border border-[#1f2430] rounded-lg max-w-md w-full p-5 shadow-2xl flex flex-col gap-4">
-            <div class="flex items-center justify-between border-b border-[#1f2430] pb-3">
-                <div class="flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-[#00e5ff]"></span>
-                    <h3 class="font-bold text-sm text-white font-sans uppercase">Document Intake</h3>
+    <!-- ===================================================================== -->
+    <!-- ASK AI SLIDE-OVER DRAWER                                              -->
+    <!-- ===================================================================== -->
+    <div id="aiBackdrop" class="drawer-backdrop hidden" onclick="closeAiDrawer()"></div>
+    <aside id="aiDrawer" class="ai-drawer hidden" aria-label="Ask AI Financial Analyst">
+        <div class="drawer-head">
+            <div class="drawer-title-group">
+                <span class="dot-blue"></span>
+                <span class="drawer-title">Ask AI Analyst</span>
+                <button id="agentModeBadge" type="button" onclick="toggleAgentMode()" class="mode-pill" title="Click to cycle Auto, Agent, and RAG modes">
+                    <span id="agentModeText">Auto</span>
+                </button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+                <span id="llmProviderBadge" class="source-pill">Not connected yet</span>
+                <button type="button" class="close-btn" onclick="closeAiDrawer()" aria-label="Close Ask AI drawer">&times;</button>
+            </div>
+        </div>
+
+        <div class="trace-bar">
+            <div class="trace-bar-row">
+                <button type="button" onclick="toggleTraceAccordion()" class="link-btn" style="color:var(--text-secondary);">
+                    <span id="traceArrow">▸</span> Activity Log
+                </button>
+                <div style="display:flex;gap:10px;">
+                    <button type="button" onclick="inspectTools()" class="link-btn">Tools</button>
+                    <button type="button" onclick="clearChatFeed()" class="link-btn" style="color:var(--text-muted);">Clear</button>
                 </div>
-                <button onclick="closeUploadModal()" class="text-gray-400 hover:text-white text-lg">&times;</button>
+            </div>
+            <div id="traceAccordionContent" class="trace-content hidden">
+                <div id="traceItems"></div>
+            </div>
+        </div>
+
+        <div id="chatFeed" class="chat-feed">
+            <div id="copilotWelcomeCard" class="welcome-card">
+                <div>
+                    <h3>Ask about any company or 10-K filing</h3>
+                    <p>Compare profitability, check cash flow, or pull recent SEC EDGAR 10-K links using live tools and your stored documents.</p>
+                </div>
+                <button type="button" onclick="injectQuery('Compare Google, Apple, and Tesla profitability and cash flow')" class="prompt-btn">
+                    <span>Compare Google, Apple, and Tesla profitability</span><span>↗</span>
+                </button>
+                <button type="button" onclick="injectQuery('Retrieve Google 10-K annual filings for the last 3 fiscal years')" class="prompt-btn">
+                    <span>Fetch Google 10-K filings (last 3 years)</span><span>↗</span>
+                </button>
+                <button type="button" onclick="injectQuery('Review Tesla operating income and cash conversion')" class="prompt-btn">
+                    <span>Review Tesla operating income &amp; cash flow</span><span>↗</span>
+                </button>
             </div>
 
-            <p class="text-xs text-gray-400 leading-relaxed font-sans">
-                Upload a financial PDF, such as a 10-K, 10-Q or investment memo. Files are saved locally, or to Amazon S3 in AWS mode, and parsed with PyMuPDF into <code>pgvector</code>.
+            <div id="dynamicChatContainer" class="chat-list"></div>
+        </div>
+
+        <div class="drawer-foot">
+            <div class="chat-input-row">
+                <button type="button" onclick="openUploadModal()" class="btn btn-icon" title="Upload PDF" aria-label="Upload PDF">📎</button>
+                <input
+                    type="text"
+                    id="chatInput"
+                    class="text-input"
+                    placeholder="Ask a question about your companies..."
+                    onkeydown="if(event.key === 'Enter') sendChatMessage()"
+                />
+                <button id="btnSendChat" type="button" onclick="sendChatMessage()" class="btn btn-primary">Send</button>
+            </div>
+            <div class="chat-status-row">
+                <span>Mode cycles: Auto → Agent → RAG</span>
+                <span id="chatStatusText">● Not connected yet</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ===================================================================== -->
+    <!-- UPLOAD PDF MODAL                                                      -->
+    <!-- ===================================================================== -->
+    <div id="uploadModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="uploadModalTitle">
+        <div class="modal-card">
+            <div class="modal-head">
+                <h3 id="uploadModalTitle">Upload Financial Report (PDF)</h3>
+                <button type="button" class="close-btn" onclick="closeUploadModal()" aria-label="Close upload dialog">&times;</button>
+            </div>
+
+            <p class="card-subtitle" style="line-height:1.5;">
+                Upload a 10-K, 10-Q, or investment memo. It will be parsed, indexed for search, and extracted into key metrics (DynamoDB in AWS mode, PostgreSQL/pgvector locally).
             </p>
 
-            <!-- Drop Zone -->
-            <div 
-                id="dropZone" 
-                onclick="document.getElementById('modalFileInput').click()"
-                class="border-2 border-dashed border-[#1f2430] hover:border-[#00e5ff] rounded-lg p-6 flex flex-col items-center justify-center gap-2 cursor-pointer bg-[#0b0e15] transition-colors">
-                <svg class="w-8 h-8 text-[#00e5ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <div id="dropZone" class="drop-zone" onclick="document.getElementById('modalFileInput').click()">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color:var(--primary);">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
                 </svg>
-                <div class="text-xs font-semibold text-white">Drag & drop financial PDF or browse</div>
-                <div class="text-[10px] text-gray-500 font-mono">Maximum file size: 50MB (SEC/GAAP PDF)</div>
+                <div class="drop-zone-title">Click to choose a PDF file</div>
+                <div class="drop-zone-hint">Maximum file size: 50 MB</div>
                 <input type="file" id="modalFileInput" class="hidden" accept=".pdf" onchange="handleFileSelected(event)">
             </div>
 
-            <!-- Selected File Info -->
-            <div id="fileInfoArea" class="hidden text-xs font-mono bg-[#161922] p-2.5 rounded border border-[#1f2430] flex items-center justify-between">
-                <span id="selectedFileName" class="text-gray-300 truncate max-w-[280px]">document.pdf</span>
-                <span id="selectedFileSize" class="text-gray-500 text-[10px]">1.2 MB</span>
+            <div id="fileInfoArea" class="file-info hidden">
+                <span id="selectedFileName" class="file-name">document.pdf</span>
+                <span id="selectedFileSize" class="file-size">0 MB</span>
             </div>
 
-            <!-- Ingestion Progress Bar -->
-            <div id="ingestProgressContainer" class="hidden flex-col gap-1">
-                <div class="flex items-center justify-between text-[10px] font-mono">
-                    <span id="ingestStatusLabel" class="text-[#00e5ff]">Uploading...</span>
-                    <span id="ingestPercent" class="text-gray-400">0%</span>
+            <div id="ingestProgressContainer" class="progress-wrap hidden">
+                <div class="progress-top">
+                    <span id="ingestStatusLabel">Uploading...</span>
+                    <span id="ingestPercent">0%</span>
                 </div>
-                <div class="progress-track">
-                    <div id="ingestProgressBar" class="progress-fill bg-[#00e5ff]" style="width: 0%;"></div>
+                <div class="bar-track sm">
+                    <div id="ingestProgressBar" class="bar-fill fill-blue" style="width:0%;"></div>
                 </div>
             </div>
 
-            <!-- Actions -->
-            <div class="flex items-center justify-end gap-2 pt-2 border-t border-[#1f2430]">
-                <button onclick="closeUploadModal()" class="px-3 py-1.5 rounded bg-[#161922] border border-[#1f2430] text-gray-300 hover:text-white text-xs transition-colors">
-                    Cancel
-                </button>
-                <button id="btnSubmitIngest" onclick="uploadSelectedFile()" disabled class="px-4 py-1.5 rounded bg-[#00e5ff] disabled:opacity-40 text-[#0b0e15] font-bold text-xs flex items-center gap-1.5 transition-all shadow-[0_0_10px_rgba(0,229,255,0.3)]">
-                    <span>↑</span> Ingest into pgvector
-                </button>
+            <div class="modal-actions">
+                <button type="button" onclick="closeUploadModal()" class="btn">Cancel</button>
+                <button id="btnSubmitIngest" type="button" onclick="uploadSelectedFile()" disabled class="btn btn-primary">Upload &amp; Analyze</button>
             </div>
         </div>
     </div>
 
-    <!-- ========================================================================= -->
-    <!-- 5. FRONTEND STATE ENGINE & CLIENT-SIDE INTERACTIVITY                     -->
-    <!-- ========================================================================= -->
+    <!-- ===================================================================== -->
+    <!-- CLIENT-SIDE STATE & INTERACTIVITY                                     -->
+    <!-- ===================================================================== -->
     <script>
-        // Latest metrics per company and fiscal year, as GET /api/metrics returns them. Keyed by company name.
-        let companies = new Map();   // name -> {name, years: {year: row}}
-        let metricsError = null;     // why the last /api/metrics request failed, if it did
+        let companies = new Map();
+        let metricsError = null;
         let currentCompany = null;
         let currentFiscalYear = null;
         let currentTab = 'growth';
+        let currentAnalyticsView = 'breakdown';
         let currentTrajectoryMetric = 'revenue';
-        // 'auto' lets /api/chat pick RAG over the stored filings or the agent per question; the badge can force either.
+        let currentPeerMetric = 'revenue';
+        let currentMode = 'deepdive';
+        let benchmarkSelectedCompanies = new Set();
+
         const CHAT_MODES = ['auto', 'agent', 'rag'];
         let chatMode = 'auto';
 
-        // The owner's API key: ?api_key= in the page URL (then remembered), else localStorage 'api_key'.
+        // Theme toggle (light default, saved in localStorage)
+        function applyTheme(theme) {
+            const next = theme === 'dark' ? 'dark' : 'light';
+            if (document.documentElement) document.documentElement.setAttribute('data-theme', next);
+            if (document.body) document.body.setAttribute('data-theme', next);
+            const icon = document.getElementById('themeToggleIcon');
+            if (icon) icon.textContent = next === 'dark' ? '☀️' : '🌙';
+            const btn = document.getElementById('themeToggle');
+            if (btn) btn.setAttribute('title', next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+            try { localStorage.setItem('theme', next); } catch (e) {}
+        }
+
+        function toggleTheme() {
+            const current = (document.body && document.body.getAttribute('data-theme')) || 'light';
+            applyTheme(current === 'dark' ? 'light' : 'dark');
+            renderTrajectoryChart();
+        }
+
+        (function initTheme() {
+            let saved = 'light';
+            try { saved = localStorage.getItem('theme') || 'light'; } catch (e) {}
+            applyTheme(saved);
+        })();
+
+        // API key: ?api_key= in the page URL (remembered in localStorage), else localStorage 'api_key'.
         const API_KEY = (() => {
             const fromUrl = new URLSearchParams(location.search).get('api_key');
             try {
@@ -776,20 +522,26 @@
             return API_KEY ? { ...headers, 'X-API-Key': API_KEY } : headers;
         }
 
-        // The backend's reason for a failed request: FastAPI sends {"detail"}, the rate limiter {"error"}.
         function describeHttpError(res, body) {
             const reason = body && (body.detail || body.error);
             const text = typeof reason === 'string' ? reason : reason ? JSON.stringify(reason) : res.statusText || 'request failed';
             return `HTTP ${res.status}: ${text}`;
         }
 
+        function escapeHtml(string) {
+            return String(string)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
         // ---------------------------------------------------------------------
-        // 1. Metrics from the backend
+        // 1. Metrics & formatting helpers
         // ---------------------------------------------------------------------
         const METRIC_FIELDS = ['revenue', 'net_income', 'operating_income', 'cash_flow', 'total_assets', 'total_liabilities'];
         const SOURCE_LABELS = { database: 'From your stored 10-K', sample: 'Sample data, not from your filings' };
 
-        // A metric as a number, or null when it wasn't extracted. Sample rows carry display strings like "$96.77B".
         function toNumber(value) {
             if (value === null || value === undefined || value === '') return null;
             if (typeof value === 'number') return value;
@@ -798,7 +550,7 @@
         }
 
         function formatMoney(n) {
-            if (n === null) return 'n/a';
+            if (n === null || n === undefined || !isFinite(n)) return 'n/a';
             const abs = Math.abs(n);
             const [div, unit] = abs >= 1e12 ? [1e12, 'T'] : abs >= 1e9 ? [1e9, 'B'] : abs >= 1e6 ? [1e6, 'M'] : abs >= 1e3 ? [1e3, 'K'] : [1, ''];
             return `${n < 0 ? '-' : ''}$${(abs / div).toFixed(2)}${unit}`;
@@ -809,7 +561,7 @@
         }
 
         function formatPct(r, signed = false) {
-            return r === null ? 'n/a' : `${signed && r >= 0 ? '+' : ''}${(r * 100).toFixed(1)}%`;
+            return r === null || !isFinite(r) ? 'n/a' : `${signed && r >= 0 ? '+' : ''}${(r * 100).toFixed(1)}%`;
         }
 
         function yearsOf(company) {
@@ -817,12 +569,13 @@
         }
 
         function latestRow(company) {
-            return company.years[yearsOf(company).pop()];
+            const yrs = yearsOf(company);
+            return yrs.length ? company.years[yrs[yrs.length - 1]] : null;
         }
 
         function currentRow() {
             const company = companies.get(currentCompany);
-            return company ? company.years[currentFiscalYear] : null;
+            return company ? company.years[currentFiscalYear] || null : null;
         }
 
         function findCompany(text) {
@@ -830,7 +583,6 @@
             return [...companies.values()].find(c => c.name.toLowerCase() === wanted || (c.ticker && c.ticker.toLowerCase() === wanted)) || null;
         }
 
-        // Reloads every view from /api/metrics; `select` ({company, year}, e.g. a finished upload) picks what to show.
         async function loadMetrics(select) {
             try {
                 const res = await fetch('/api/metrics', { headers: authHeaders() });
@@ -849,6 +601,7 @@
                 companies = new Map();
                 metricsError = err.message;
             }
+
             const picked = select && companies.get(select.company);
             if (picked) {
                 currentCompany = picked.name;
@@ -860,6 +613,7 @@
             } else if (!currentRow()) {
                 currentFiscalYear = latestRow(companies.get(currentCompany)).year;
             }
+
             benchmarkSelectedCompanies = new Set(companies.keys());
             renderCompanyPills();
             renderCompanyData();
@@ -868,12 +622,14 @@
 
         function renderCompanyPills() {
             const container = document.getElementById('tickerPills');
+            if (!container) return;
             container.innerHTML = '';
             companies.forEach(company => {
                 const active = company.name === currentCompany;
                 const pill = document.createElement('button');
-                pill.className = `ticker-pill ${active ? 'active' : ''} px-2.5 py-1 rounded bg-[#0b0e15] border border-[#1f2430] text-gray-400 hover:text-white flex items-center gap-1`;
-                pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${active ? 'bg-[#00e5ff]' : 'bg-gray-500'}"></span> ${escapeHtml(company.name)}`;
+                pill.type = 'button';
+                pill.className = `company-chip ${active ? 'active' : ''}`;
+                pill.textContent = company.name;
                 pill.onclick = () => selectCompany(company.name);
                 container.appendChild(pill);
             });
@@ -884,10 +640,12 @@
             if (!company) return;
             currentCompany = name;
             currentFiscalYear = latestRow(company).year;
-            document.getElementById('tickerInput').value = name;
+            const input = document.getElementById('tickerInput');
+            if (input) input.value = name;
             renderCompanyPills();
             renderCompanyData();
-            addExecutionTrace(`Showing ${name} FY${currentFiscalYear} (${SOURCE_LABELS[currentRow().source] || currentRow().source})`);
+            const row = currentRow();
+            if (row) addExecutionTrace(`Showing ${name} FY${currentFiscalYear} (${SOURCE_LABELS[row.source] || row.source})`);
         }
 
         function selectFiscalYear(year) {
@@ -900,12 +658,12 @@
 
         function renderYearPills(company) {
             const container = document.getElementById('yearPills');
+            if (!container) return;
             container.innerHTML = '';
             (company ? yearsOf(company) : []).forEach(year => {
                 const pill = document.createElement('button');
-                pill.className = year === currentFiscalYear
-                    ? 'year-pill active px-2 py-0.5 rounded bg-[#161922] text-[#00e5ff] font-bold border border-cyan-800/80 transition-all'
-                    : 'year-pill px-2 py-0.5 rounded text-gray-400 hover:text-white transition-all';
+                pill.type = 'button';
+                pill.className = year === currentFiscalYear ? 'year-pill active' : 'year-pill';
                 pill.textContent = `FY${year}`;
                 pill.onclick = () => selectFiscalYear(year);
                 container.appendChild(pill);
@@ -913,90 +671,318 @@
         }
 
         // ---------------------------------------------------------------------
-        // Trajectory Metric Toggle (Phase 3)
+        // 2. Analytics Views (Breakdown, Trend, Financial Health, Peers, Insights)
         // ---------------------------------------------------------------------
+        function updateRevenueCardHeader(row) {
+            const title = document.getElementById('revenueCardTitle');
+            const subtitle = document.getElementById('revenueCardSubtitle');
+            if (currentAnalyticsView === 'trend') {
+                if (title) title.textContent = currentCompany ? `${currentCompany} Trend Over Time` : 'Performance Trend';
+                if (subtitle) subtitle.textContent = 'Revenue, profit, and operating margin across fiscal years';
+            } else {
+                if (title) title.textContent = row ? `Where Revenue Goes (FY${row.year})` : 'Where Revenue Goes';
+                if (subtitle) subtitle.textContent = 'Shows sales, operating profit, cash flow & net profit side by side';
+            }
+        }
+
+        function setAnalyticsView(view) {
+            currentAnalyticsView = view === 'trend' ? 'trend' : 'breakdown';
+            const breakdownEl = document.getElementById('breakdownView');
+            const trendEl = document.getElementById('trendView');
+            const btnB = document.getElementById('analyticsBtnBreakdown');
+            const btnT = document.getElementById('analyticsBtnTrend');
+
+            if (currentAnalyticsView === 'trend') {
+                breakdownEl.classList.add('hidden');
+                trendEl.classList.remove('hidden');
+                btnB.classList.remove('active');
+                btnT.classList.add('active');
+                renderTrajectoryChart();
+            } else {
+                trendEl.classList.add('hidden');
+                breakdownEl.classList.remove('hidden');
+                btnT.classList.remove('active');
+                btnB.classList.add('active');
+            }
+            updateRevenueCardHeader(currentRow());
+        }
+
         function setTrajectoryMetric(metric) {
             currentTrajectoryMetric = metric;
             const btnRev = document.getElementById('trajBtnRev');
             const btnMargin = document.getElementById('trajBtnMargin');
             const legend = document.getElementById('trajLegend');
-
             if (metric === 'revenue') {
-                if (btnRev) btnRev.className = 'px-2 py-0.5 rounded bg-[#161922] text-[#00e5ff] font-bold';
-                if (btnMargin) btnMargin.className = 'px-2 py-0.5 rounded text-gray-400 hover:text-white';
+                if (btnRev) btnRev.classList.add('active');
+                if (btnMargin) btnMargin.classList.remove('active');
                 if (legend) {
                     legend.innerHTML = `
-                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-[#00e5ff] rounded"></span> Top-Line Revenue</span>
-                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-emerald-400 rounded"></span> GAAP Net Income</span>
+                        <span class="legend-item"><span class="legend-swatch" style="background:var(--primary);"></span>Revenue</span>
+                        <span class="legend-item"><span class="legend-swatch" style="background:var(--green-fill);"></span>Net Profit</span>
                     `;
                 }
             } else {
-                if (btnMargin) btnMargin.className = 'px-2 py-0.5 rounded bg-[#161922] text-[#00e5ff] font-bold';
-                if (btnRev) btnRev.className = 'px-2 py-0.5 rounded text-gray-400 hover:text-white';
+                if (btnMargin) btnMargin.classList.add('active');
+                if (btnRev) btnRev.classList.remove('active');
                 if (legend) {
-                    legend.innerHTML = `
-                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-[#00e5ff] rounded"></span> Operating Margin % (EBIT / Revenue)</span>
-                    `;
+                    legend.innerHTML = `<span class="legend-item"><span class="legend-swatch" style="background:var(--primary);"></span>Operating Margin (%)</span>`;
                 }
             }
             renderTrajectoryChart();
         }
 
-        // One line per series across the company's fiscal years; a missing value leaves a gap in the points.
+        function renderRevenueBreakdown(row) {
+            const list = document.getElementById('revenueBreakdownList');
+            const takeaway = document.getElementById('revenueTakeaway');
+            if (!list || !takeaway) return;
+
+            updateRevenueCardHeader(row);
+            if (!row) {
+                list.innerHTML = '<div class="empty-note">No filing data loaded yet.</div>';
+                takeaway.textContent = 'Upload a 10-K PDF or fetch one from SEC EDGAR to see the breakdown.';
+                return;
+            }
+            const items = [
+                ['Total Revenue', row.revenue, 'fill-blue'],
+                ['Operating Profit', row.operating_income, 'fill-sky'],
+                ['Operating Cash Flow', row.cash_flow, 'fill-green-dark'],
+                ['Net Profit', row.net_income, 'fill-green'],
+            ];
+            const hasPositiveRev = row.revenue !== null && row.revenue > 0;
+            const scale = hasPositiveRev ? row.revenue : Math.max(...items.map(([, v]) => v && v > 0 ? v : 0), 0);
+
+            list.innerHTML = items.map(([label, val, fillClass]) => {
+                const pctOfRev = hasPositiveRev && val !== null ? ratio(val, row.revenue) : null;
+                const width = val !== null && val > 0 && scale > 0 ? Math.min(100, Math.max(2, (val / scale) * 100)) : 0;
+                const rightLabel = val === null
+                    ? 'n/a'
+                    : pctOfRev !== null ? `${formatMoney(val)} (${formatPct(pctOfRev)})` : formatMoney(val);
+                return `
+                    <div class="bar-item">
+                        <div class="bar-top">
+                            <span class="bar-name">${escapeHtml(label)}</span>
+                            <span class="bar-stat">${escapeHtml(rightLabel)}</span>
+                        </div>
+                        <div class="bar-track lg">
+                            <div class="bar-fill ${fillClass}" style="width:${width.toFixed(1)}%;"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const parts = [];
+            const name = escapeHtml(row.company);
+            const netMargin = ratio(row.net_income, row.revenue);
+            const cashConv = ratio(row.cash_flow, row.net_income);
+            if (netMargin !== null) {
+                if (row.net_income < 0) {
+                    parts.push(`${name} posted a net loss of <strong>${formatMoney(Math.abs(row.net_income))}</strong> (${formatPct(netMargin)} margin)`);
+                } else {
+                    parts.push(`${name} keeps <strong>${(netMargin * 100).toFixed(1)}¢</strong> of every sales dollar as net profit`);
+                }
+            }
+            if (cashConv !== null && row.net_income > 0) {
+                parts.push(`${parts.length ? 'and turns' : `${name} turns`} <strong>${Math.round(cashConv * 100)}%</strong> of profit into operating cash`);
+            } else if (row.net_income !== null && row.net_income < 0 && row.cash_flow !== null) {
+                parts.push(`${parts.length ? 'with' : `${name} generated`} <strong>${formatMoney(row.cash_flow)}</strong> in operating cash flow`);
+            }
+            takeaway.innerHTML = parts.length
+                ? `<strong>Takeaway:</strong> ${parts.join(' ')}.`
+                : `<strong>Takeaway:</strong> Some metrics were not present in the FY${escapeHtml(row.year)} filing, so margins could not be computed.`;
+        }
+
         function renderTrajectoryChart() {
             const container = document.getElementById('trajectorySvgContainer');
+            if (!container) return;
             const company = companies.get(currentCompany);
             const rows = company ? yearsOf(company).map(y => company.years[y]) : [];
             const withRevenue = rows.filter(r => r.revenue !== null);
             const first = withRevenue[0];
             const last = withRevenue[withRevenue.length - 1];
             const span = first && last ? Number(last.year) - Number(first.year) : 0;
-            document.getElementById('cagrBadge').textContent = span > 0 && first.revenue > 0
-                ? `${span}-YR CAGR: ${formatPct(Math.pow(last.revenue / first.revenue, 1 / span) - 1, true)}`
-                : 'CAGR: n/a';
-            document.getElementById('chartAuditTag').textContent =
-                `Source: ${[...new Set(rows.map(r => SOURCE_LABELS[r.source] || r.source))].join(', ') || 'no data'}`;
+
+            const cagrEl = document.getElementById('cagrBadge');
+            if (cagrEl) {
+                cagrEl.textContent = span > 0 && first.revenue > 0
+                    ? `${span}-YR CAGR: ${formatPct(Math.pow(last.revenue / first.revenue, 1 / span) - 1, true)}`
+                    : 'CAGR: n/a';
+            }
+            const tagEl = document.getElementById('chartAuditTag');
+            if (tagEl) {
+                tagEl.textContent = `Source: ${[...new Set(rows.map(r => SOURCE_LABELS[r.source] || r.source))].join(', ') || 'no data'}`;
+            }
             if (!rows.length) {
                 container.innerHTML = '';
                 return;
             }
 
-            const w = 500, h = 135, padLeft = 45, padRight = 35, padTop = 22, padBottom = 26;
+            const isDark = document.body && document.body.getAttribute('data-theme') === 'dark';
+            const gridColor = isDark ? '#1e293b' : '#e2e8f0';
+            const axisText = isDark ? '#94a3b8' : '#64748b';
+            const labelText = isDark ? '#f1f5f9' : '#0f172a';
+            const primaryColor = isDark ? '#3b82f6' : '#2563eb';
+            const greenColor = '#10b981';
+
+            const w = 520, h = 150, padLeft = 48, padRight = 32, padTop = 22, padBottom = 26;
             const chartW = w - padLeft - padRight;
             const chartH = h - padTop - padBottom;
             const getX = idx => padLeft + (rows.length > 1 ? idx / (rows.length - 1) : 0.5) * chartW;
             const series = currentTrajectoryMetric === 'revenue'
-                ? [{ key: r => r.revenue === null ? null : r.revenue / 1e9, color: '#00e5ff', label: v => `$${v.toFixed(1)}B` },
-                   { key: r => r.net_income === null ? null : r.net_income / 1e9, color: '#10b981', label: v => `$${v.toFixed(1)}B` }]
+                ? [{ key: r => r.revenue === null ? null : r.revenue / 1e9, color: primaryColor, label: v => `$${v.toFixed(1)}B` },
+                   { key: r => r.net_income === null ? null : r.net_income / 1e9, color: greenColor, label: v => `$${v.toFixed(1)}B` }]
                 : [{ key: r => { const m = ratio(r.operating_income, r.revenue); return m === null ? null : m * 100; },
-                     color: '#00e5ff', label: v => `${v.toFixed(1)}%` }];
+                     color: primaryColor, label: v => `${v.toFixed(1)}%` }];
             const values = series.flatMap(s => rows.map(s.key)).filter(v => v !== null);
             const maxVal = Math.max(...values, 1) * 1.15;
             const getY = val => padTop + chartH - (Math.max(val, 0) / maxVal) * chartH;
             const unit = currentTrajectoryMetric === 'revenue' ? (v => `$${v.toFixed(0)}B`) : (v => `${v.toFixed(0)}%`);
 
-            let svg = `<svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible">`;
+            let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%">`;
             [0.25, 0.5, 0.75, 1.0].forEach(frac => {
                 const y = padTop + chartH * (1 - frac);
-                svg += `<line x1="${padLeft}" y1="${y}" x2="${w - padRight}" y2="${y}" stroke="#1f2430" stroke-dasharray="3 3" stroke-width="0.8"/>`;
-                svg += `<text x="${padLeft - 6}" y="${y + 3}" fill="#6b7280" font-size="8.5" font-family="monospace" text-anchor="end">${unit(maxVal * frac)}</text>`;
+                svg += `<line x1="${padLeft}" y1="${y}" x2="${w - padRight}" y2="${y}" stroke="${gridColor}" stroke-dasharray="3 3" stroke-width="1"/>`;
+                svg += `<text x="${padLeft - 7}" y="${y + 3}" fill="${axisText}" font-size="9" text-anchor="end">${unit(maxVal * frac)}</text>`;
             });
             series.forEach(s => {
                 const points = rows.map((r, i) => [getX(i), s.key(r)]).filter(([, v]) => v !== null);
-                svg += `<polyline fill="none" stroke="${s.color}" stroke-width="2" points="${points.map(([x, v]) => `${x},${getY(v)}`).join(' ')}" />`;
+                if (points.length > 1) {
+                    svg += `<polyline fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round" points="${points.map(([x, v]) => `${x},${getY(v)}`).join(' ')}" />`;
+                }
                 points.forEach(([x, v]) => {
-                    svg += `<circle cx="${x}" cy="${getY(v)}" r="4" fill="${s.color}" stroke="#0b0e15" stroke-width="1.5" class="chart-node"/>`;
-                    svg += `<text x="${x}" y="${getY(v) - 7}" fill="#ffffff" font-size="8.5" font-weight="bold" font-family="monospace" text-anchor="middle">${s.label(v)}</text>`;
+                    svg += `<circle cx="${x}" cy="${getY(v)}" r="4.5" fill="${s.color}" stroke="${isDark ? '#0f172a' : '#f8fafc'}" stroke-width="1.5" class="chart-node"/>`;
+                    svg += `<text x="${x}" y="${getY(v) - 8}" fill="${labelText}" font-size="9" font-weight="700" text-anchor="middle">${s.label(v)}</text>`;
                 });
             });
             rows.forEach((r, i) => {
                 const selected = r.year === currentFiscalYear;
-                svg += `<text x="${getX(i)}" y="${h - 8}" fill="${selected ? '#00e5ff' : '#9ca3af'}" font-size="9.5" font-weight="${selected ? 'bold' : 'normal'}" font-family="monospace" text-anchor="middle">FY${escapeHtml(r.year)}</text>`;
+                svg += `<text x="${getX(i)}" y="${h - 7}" fill="${selected ? primaryColor : axisText}" font-size="10" font-weight="${selected ? '700' : '500'}" text-anchor="middle">FY${escapeHtml(r.year)}</text>`;
             });
             container.innerHTML = svg + `</svg>`;
         }
 
-        // Inspector cards for one tab: [title, body] pairs from the selected row.
+        function renderFinancialHealth(row) {
+            const sub = document.getElementById('healthSubtitle');
+            const bar = document.getElementById('healthStackBar');
+            const legend = document.getElementById('healthLegend');
+
+            if (!row) {
+                if (sub) sub.textContent = 'How total assets are funded';
+                if (bar) bar.innerHTML = '';
+                if (legend) legend.innerHTML = '<span class="company-subtitle">No balance sheet data loaded yet.</span>';
+                document.getElementById('kpiOpMargin').textContent = 'n/a';
+                document.getElementById('kpiOpIncome').textContent = 'n/a';
+                document.getElementById('healthNetMargin').textContent = 'n/a';
+                document.getElementById('healthCashConv').textContent = 'n/a';
+                document.getElementById('kpiSolvencyTag').textContent = 'n/a';
+                document.getElementById('kpiLiabilities').textContent = 'n/a';
+                return;
+            }
+
+            if (sub) sub.textContent = `How total assets (${formatMoney(row.total_assets)}) are funded`;
+            const assets = row.total_assets;
+            const liab = row.total_liabilities;
+            const equity = assets !== null && liab !== null ? assets - liab : null;
+
+            if (assets && assets > 0 && liab !== null) {
+                const liabPct = Math.min(100, Math.max(0, (liab / assets) * 100));
+                const eqPct = equity !== null && equity > 0 ? Math.min(100 - liabPct, (equity / assets) * 100) : 0;
+                if (bar) bar.innerHTML = `<div class="stack-liab" style="width:${liabPct.toFixed(1)}%;"></div><div class="stack-eq" style="width:${eqPct.toFixed(1)}%;"></div>`;
+                if (legend) {
+                    legend.innerHTML = `
+                        <span class="legend-item"><span class="legend-dot" style="background:var(--amber-fill);"></span>Liabilities <strong>${formatMoney(liab)}</strong> (${formatPct(ratio(liab, assets))})</span>
+                        <span class="legend-item"><span class="legend-dot" style="background:var(--green-fill);"></span>Equity <strong>${formatMoney(equity)}</strong> (${formatPct(ratio(equity, assets))})</span>
+                    `;
+                }
+            } else {
+                if (bar) bar.innerHTML = '';
+                if (legend) legend.innerHTML = '<span class="company-subtitle">Assets or liabilities not available for this filing.</span>';
+            }
+
+            document.getElementById('kpiOpMargin').textContent = formatPct(ratio(row.operating_income, row.revenue));
+            document.getElementById('kpiOpIncome').textContent = formatMoney(row.operating_income);
+            document.getElementById('healthNetMargin').textContent = formatPct(ratio(row.net_income, row.revenue));
+            document.getElementById('healthCashConv').textContent = formatPct(ratio(row.cash_flow, row.net_income));
+            document.getElementById('kpiSolvencyTag').textContent = formatPct(ratio(liab, assets));
+            document.getElementById('kpiLiabilities').textContent = formatMoney(liab);
+        }
+
+        function setPeerMetric(metric) {
+            currentPeerMetric = metric;
+            const ids = { revenue: 'peerMetricRev', net_income: 'peerMetricNet', op_margin: 'peerMetricMargin' };
+            Object.entries(ids).forEach(([key, id]) => {
+                const el = document.getElementById(id);
+                if (el) el.classList[key === metric ? 'add' : 'remove']('active');
+            });
+            renderPeerComparisonBars();
+        }
+
+        function renderPeerComparisonBars() {
+            const container = document.getElementById('peerBarsContainer');
+            if (!container) return;
+            const rows = [...companies.values()].map(latestRow).filter(Boolean);
+            if (!rows.length) {
+                container.innerHTML = '<div class="empty-note">No companies loaded yet.</div>';
+                return;
+            }
+
+            const valueFn = currentPeerMetric === 'revenue'
+                ? r => r.revenue
+                : currentPeerMetric === 'net_income'
+                    ? r => r.net_income
+                    : r => ratio(r.operating_income, r.revenue);
+            const sorted = rows.slice().sort((a, b) => (valueFn(b) ?? -Infinity) - (valueFn(a) ?? -Infinity));
+            const max = Math.max(...sorted.map(r => { const v = valueFn(r); return v && v > 0 ? v : 0; }), 0);
+
+            container.innerHTML = '';
+            sorted.forEach((r, idx) => {
+                const v = valueFn(r);
+                const pct = v !== null && v > 0 && max > 0 ? Math.max(3, (v / max) * 100) : 0;
+                const opM = formatPct(ratio(r.operating_income, r.revenue));
+                const statText = currentPeerMetric === 'op_margin'
+                    ? `${formatPct(v)} op. margin · ${formatMoney(r.revenue)} rev.`
+                    : `${formatMoney(v)} · ${opM} op. margin`;
+                const fillClass = r.company === currentCompany || idx === 0
+                    ? 'fill-blue'
+                    : idx === sorted.length - 1 ? 'fill-peer-3' : 'fill-peer-2';
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'bar-item bar-item-btn';
+                btn.onclick = () => selectCompany(r.company);
+                btn.innerHTML = `
+                    <div class="bar-top">
+                        <span class="bar-name">${escapeHtml(r.company)} (FY${escapeHtml(r.year)})</span>
+                        <span class="bar-stat">${escapeHtml(statText)}</span>
+                    </div>
+                    <div class="bar-track">
+                        <div class="bar-fill ${fillClass}" style="width:${pct.toFixed(1)}%;"></div>
+                    </div>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        function renderInsights(row) {
+            const growthEl = document.getElementById('growthList');
+            const riskEl = document.getElementById('riskList');
+            const fill = (el, items, cls, emptyText) => {
+                if (!el) return;
+                if (!items || !items.length) {
+                    el.innerHTML = `<div class="insight-item insight-empty">${escapeHtml(emptyText)}</div>`;
+                    return;
+                }
+                el.innerHTML = items.map(text => `<div class="insight-item ${cls}">${escapeHtml(text)}</div>`).join('');
+            };
+            if (!row) {
+                fill(growthEl, [], 'insight-growth', 'No growth drivers extracted yet.');
+                fill(riskEl, [], 'insight-risk', 'No risk factors extracted yet.');
+                return;
+            }
+            fill(growthEl, row.growth_drivers, 'insight-growth', `No growth drivers extracted for FY${row.year}.`);
+            fill(riskEl, row.risk_factors, 'insight-risk', `No risk factors extracted for FY${row.year}.`);
+        }
+
+        // Detailed collapsible tab cards (also keeps catalystDeck & secItemsContainer contracts intact)
         function inspectorItems(row, tab) {
             if (tab === 'growth') return (row.growth_drivers || []).map((d, i) => [`Growth driver ${i + 1}`, d]);
             if (tab === 'risks') return (row.risk_factors || []).map((r, i) => [`Risk factor ${i + 1}`, r]);
@@ -1009,56 +995,47 @@
 
         function renderCatalystCards() {
             const deck = document.getElementById('catalystDeck');
+            if (!deck) return;
             const row = currentRow();
-            if (!row) {
-                deck.innerHTML = '';
-                return;
-            }
+            if (!row) { deck.innerHTML = ''; return; }
             const items = inspectorItems(row, currentTab);
             const cards = items.length ? items : [['Nothing extracted', `The FY${row.year} filing gave no items for this tab.`]];
             const source = `FY${row.year} · ${SOURCE_LABELS[row.source] || row.source}`;
-            deck.innerHTML = cards.map(([title, body], i) => `
-                <div class="card-hover bg-[#10131a] border border-[#1f2430] rounded-md p-4 flex flex-col justify-between">
-                    <div class="flex flex-col gap-2">
-                        <span class="text-xs font-mono font-bold text-[#00e5ff] tracking-wider">${String(i + 1).padStart(2, '0')}</span>
-                        <h4 class="text-sm font-semibold text-white font-sans mt-0.5">${escapeHtml(title)}</h4>
-                        <p class="text-xs text-gray-400 leading-relaxed font-sans">${escapeHtml(body)}</p>
+            deck.innerHTML = cards.map(([title, body]) => `
+                <div class="sub-card">
+                    <div>
+                        <h4>${escapeHtml(title)}</h4>
+                        <p style="margin-top:4px;">${escapeHtml(body)}</p>
                     </div>
-                    <div class="text-[10px] font-mono pt-3 border-t border-[#1f2430]/70 mt-3 text-gray-500">${escapeHtml(source)}</div>
+                    <div class="sub-card-foot"><span>${escapeHtml(source)}</span></div>
                 </div>
             `).join('');
         }
 
         function renderSecItems() {
             const container = document.getElementById('secItemsContainer');
+            if (!container) return;
             const row = currentRow();
             container.innerHTML = '';
             if (!row) return;
             const list = items => (items || []).map(t => `• ${escapeHtml(t)}`).join('<br>') || 'Nothing extracted.';
             const items = [
-                { icon: '⚠', title: 'Risk Factors', details: list(row.risk_factors) },
-                { icon: '📊', title: 'Growth Drivers', details: list(row.growth_drivers) },
-                { icon: '🏛', title: 'Financial Metrics', details: METRIC_FIELDS.map(f => `${f.replace(/_/g, ' ')}: ${formatMoney(row[f])}`).join('<br>') },
+                { title: 'Risk Factors', details: list(row.risk_factors) },
+                { title: 'Growth Drivers', details: list(row.growth_drivers) },
+                { title: 'Financial Metrics', details: METRIC_FIELDS.map(f => `${f.replace(/_/g, ' ')}: ${formatMoney(row[f])}`).join('<br>') },
             ];
             const source = `FY${row.year} · ${SOURCE_LABELS[row.source] || row.source}`;
             items.forEach(s => {
                 const card = document.createElement('div');
-                card.className = 'sec-item-card';
-                card.innerHTML = `
-                    <div class="flex flex-col gap-1.5">
-                        <span class="text-[11px] font-mono font-bold text-[#00e5ff] tracking-wider flex items-center gap-1.5">
-                            <span>${s.icon}</span> <span>${escapeHtml(s.title)}</span>
-                        </span>
-                        <p class="text-[11px] text-gray-400 leading-relaxed font-sans mt-1">${s.details}</p>
-                    </div>
-                `;
+                card.className = 'sub-card';
+                card.innerHTML = `<div><h4>${escapeHtml(s.title)}</h4><p style="margin-top:6px;">${s.details}</p></div>`;
                 const footer = document.createElement('div');
-                footer.className = 'flex items-center justify-between text-[10px] font-mono pt-2.5 border-t border-[#1f2430]/70 mt-2.5';
-                footer.innerHTML = `<span class="text-gray-500">${escapeHtml(source)}</span>`;
-                // A handler instead of inline onclick JS, so quotes in titles or company names can't break it.
+                footer.className = 'sub-card-foot';
+                footer.innerHTML = `<span>${escapeHtml(source)}</span>`;
                 const ask = document.createElement('button');
-                ask.className = 'text-[#00e5ff] hover:underline flex items-center gap-1';
-                ask.textContent = 'Ask ALEX →';
+                ask.type = 'button';
+                ask.className = 'link-btn';
+                ask.textContent = 'Ask AI →';
                 ask.onclick = () => injectQuery(`Please give me a thorough evaluation of ${s.title} for ${currentCompany}`);
                 footer.appendChild(ask);
                 card.appendChild(footer);
@@ -1066,141 +1043,119 @@
             });
         }
 
-        // [metric field, value id, badge id, bar id, footer id, badge text]
-        const KPI_CARDS = [
-            ['revenue', 'kpiRevenue', 'kpiYoY', 'kpiRevenueBar', 'kpiRevBaseline',
-             (r, prev) => `${formatPct(prev && prev.revenue ? ratio(r.revenue === null ? null : r.revenue - prev.revenue, Math.abs(prev.revenue)) : null, true)} YoY`],
-            ['net_income', 'kpiNetIncome', 'kpiNetMargin', 'kpiNetIncomeBar', 'kpiNetBaseline',
-             r => `${formatPct(ratio(r.net_income, r.revenue))} Margin`],
-            ['operating_income', 'kpiOpIncome', 'kpiOpMargin', 'kpiOpIncomeBar', 'kpiOpBaseline',
-             r => `${formatPct(ratio(r.operating_income, r.revenue))} Margin`],
-            ['cash_flow', 'kpiCashFlow', 'kpiCashConv', 'kpiCashFlowBar', 'kpiCashBaseline',
-             r => `Cash Conv ${formatPct(ratio(r.cash_flow, r.net_income))}`],
-            ['total_assets', 'kpiAssets', 'kpiAssetTag', 'kpiAssetsBar', 'kpiAssetsBaseline',
-             r => `Equity ${formatMoney(r.total_assets === null || r.total_liabilities === null ? null : r.total_assets - r.total_liabilities)}`],
-            ['total_liabilities', 'kpiLiabilities', 'kpiSolvencyTag', 'kpiLiabilitiesBar', 'kpiLiabBaseline',
-             r => { const d = ratio(r.total_liabilities, r.total_assets); return `D/A: ${d === null ? 'n/a' : d.toFixed(2)}`; }],
-        ];
+        function switchTab(tabKey) {
+            currentTab = tabKey;
+            const tabMap = { growth: 'tabGrowth', risks: 'tabRisks', health: 'tabHealth', sec_items: 'tabSecItems' };
+            Object.entries(tabMap).forEach(([key, id]) => {
+                const btn = document.getElementById(id);
+                if (btn) btn.classList[key === tabKey ? 'add' : 'remove']('active');
+            });
+
+            const catalystDeck = document.getElementById('catalystDeck');
+            const secItemsContainer = document.getElementById('secItemsContainer');
+            if (tabKey === 'sec_items') {
+                catalystDeck.classList.add('hidden');
+                secItemsContainer.classList.remove('hidden');
+                renderSecItems();
+            } else {
+                secItemsContainer.classList.add('hidden');
+                catalystDeck.classList.remove('hidden');
+                renderCatalystCards();
+            }
+        }
 
         function renderCompanyData() {
             const company = companies.get(currentCompany);
             const row = currentRow();
+            const titleEl = document.getElementById('companyTitle');
+            const tickerEl = document.getElementById('companyTickerTag');
             const badge = document.getElementById('activeCompanyBadge');
             const sourceBadge = document.getElementById('dataSourceBadge');
             renderYearPills(company);
 
             if (!row) {
+                if (titleEl) titleEl.textContent = 'Investor Overview';
+                if (tickerEl) { tickerEl.textContent = ''; tickerEl.classList.add('hidden'); }
                 badge.textContent = metricsError
                     ? `Could not load metrics (${metricsError})`
                     : 'No financial data yet. Upload a 10-K to get started.';
-                sourceBadge.textContent = '';
-                KPI_CARDS.forEach(([, valueId, badgeId, barId, footId]) => {
-                    document.getElementById(valueId).textContent = 'n/a';
-                    document.getElementById(badgeId).textContent = '';
-                    document.getElementById(barId).style.width = '0%';
-                    document.getElementById(footId).textContent = '';
-                });
+                sourceBadge.textContent = 'No data';
+                sourceBadge.className = 'source-pill';
+                document.getElementById('kpiRevenue').textContent = 'n/a';
+                document.getElementById('kpiYoY').textContent = '—';
+                document.getElementById('kpiNetIncome').textContent = 'n/a';
+                document.getElementById('kpiNetMargin').textContent = 'n/a';
+                document.getElementById('kpiCashFlow').textContent = 'n/a';
+                document.getElementById('kpiCashConv').textContent = 'n/a';
+                document.getElementById('kpiAssets').textContent = 'n/a';
+                document.getElementById('kpiAssetTag').textContent = 'n/a';
             } else {
-                badge.textContent = `ACTIVE: ${company.name} · FY${row.year}`;
-                sourceBadge.textContent = SOURCE_LABELS[row.source] || row.source;
-                sourceBadge.className = row.source === 'sample'
-                    ? 'bg-amber-950/70 text-amber-300 border border-amber-700/60 rounded px-2 py-0.5 text-[10px] font-mono font-bold'
-                    : 'bg-emerald-950/70 text-emerald-400 border border-emerald-800/60 rounded px-2 py-0.5 text-[10px] font-mono';
                 const prev = company.years[String(Number(row.year) - 1)] || null;
-                const allRows = [...companies.values()].flatMap(c => Object.values(c.years));
-                KPI_CARDS.forEach(([field, valueId, badgeId, barId, footId, badgeText]) => {
-                    const max = Math.max(...allRows.map(r => r[field] || 0));
-                    document.getElementById(valueId).textContent = formatMoney(row[field]);
-                    document.getElementById(badgeId).textContent = badgeText(row, prev);
-                    document.getElementById(barId).style.width = `${row[field] > 0 && max > 0 ? Math.round(row[field] / max * 100) : 0}%`;
-                    document.getElementById(footId).textContent = prev ? `FY${prev.year}: ${formatMoney(prev[field])}` : 'No prior year loaded';
-                });
+                if (titleEl) titleEl.textContent = company.name;
+                if (tickerEl) {
+                    if (company.ticker) { tickerEl.textContent = company.ticker; tickerEl.classList.remove('hidden'); }
+                    else { tickerEl.textContent = ''; tickerEl.classList.add('hidden'); }
+                }
+                badge.textContent = `${company.name} · FY${row.year} · 10-K Summary`;
+                sourceBadge.textContent = SOURCE_LABELS[row.source] || row.source;
+                sourceBadge.className = row.source === 'sample' ? 'source-pill is-sample' : 'source-pill is-live';
+
+                const yoy = prev && prev.revenue && row.revenue !== null
+                    ? `${formatPct(ratio(row.revenue - prev.revenue, Math.abs(prev.revenue)), true)} YoY`
+                    : `FY${row.year}`;
+                document.getElementById('kpiRevenue').textContent = formatMoney(row.revenue);
+                document.getElementById('kpiYoY').textContent = yoy;
+
+                document.getElementById('kpiNetIncome').textContent = formatMoney(row.net_income);
+                document.getElementById('kpiNetMargin').textContent = `${formatPct(ratio(row.net_income, row.revenue))} margin`;
+
+                document.getElementById('kpiCashFlow').textContent = formatMoney(row.cash_flow);
+                document.getElementById('kpiCashConv').textContent = `${formatPct(ratio(row.cash_flow, row.net_income))} of profit`;
+
+                const equity = row.total_assets !== null && row.total_liabilities !== null ? row.total_assets - row.total_liabilities : null;
+                document.getElementById('kpiAssets').textContent = formatMoney(row.total_assets);
+                document.getElementById('kpiAssetTag').textContent = `${formatMoney(equity)} equity`;
             }
 
+            renderRevenueBreakdown(row);
             renderTrajectoryChart();
+            renderFinancialHealth(row);
+            renderPeerComparisonBars();
+            renderInsights(row);
             if (currentTab === 'sec_items') renderSecItems(); else renderCatalystCards();
         }
 
         // ---------------------------------------------------------------------
-        // 2. Tab Navigation
+        // 3. Ask AI Slide-Over Drawer & Controls
         // ---------------------------------------------------------------------
-        function switchTab(tabKey) {
-            currentTab = tabKey;
-            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-
-            const tabMap = {
-                growth: 'tabGrowth',
-                risks: 'tabRisks',
-                health: 'tabHealth',
-                sec_items: 'tabSecItems'
-            };
-            const activeBtn = document.getElementById(tabMap[tabKey]);
-            if (activeBtn) activeBtn.classList.add('active');
-
-            const catalystDeck = document.getElementById('catalystDeck');
-            const secItemsContainer = document.getElementById('secItemsContainer');
-
-            if (tabKey === 'sec_items') {
-                catalystDeck.classList.add('hidden');
-                catalystDeck.classList.remove('grid');
-                secItemsContainer.classList.remove('hidden');
-                secItemsContainer.classList.add('grid');
-                renderSecItems();
-            } else {
-                secItemsContainer.classList.add('hidden');
-                secItemsContainer.classList.remove('grid');
-                catalystDeck.classList.remove('hidden');
-                catalystDeck.classList.add('grid');
-                renderCatalystCards();
-            }
+        function openAiDrawer() {
+            document.getElementById('aiDrawer').classList.remove('hidden');
+            document.getElementById('aiBackdrop').classList.remove('hidden');
+            const btn = document.getElementById('btnToggleAi');
+            if (btn) btn.setAttribute('aria-expanded', 'true');
+            const input = document.getElementById('chatInput');
+            if (input) input.focus();
         }
 
-        // ---------------------------------------------------------------------
-        // 3. Draggable Splitter Implementation
-        // ---------------------------------------------------------------------
-        const splitter = document.getElementById('dragSplitter');
-        const sidebar = document.getElementById('aiSidebar');
-        let isDragging = false;
-
-        splitter.addEventListener('mousedown', (e) => {
-            isDragging = true;
-            splitter.classList.add('dragging');
-            document.body.style.cursor = 'col-resize';
-            e.preventDefault();
-        });
-
-        window.addEventListener('mousemove', (e) => {
-            if (!isDragging) return;
-            const containerWidth = document.body.clientWidth;
-            const newSidebarWidth = containerWidth - e.clientX;
-            // Clamp width between 320px and 620px
-            if (newSidebarWidth >= 320 && newSidebarWidth <= 620) {
-                sidebar.style.width = `${newSidebarWidth}px`;
-            }
-        });
-
-        window.addEventListener('mouseup', () => {
-            if (isDragging) {
-                isDragging = false;
-                splitter.classList.remove('dragging');
-                document.body.style.cursor = 'default';
-            }
-        });
-
-        function setSidebarWidth(percentStr) {
-            const containerWidth = document.body.clientWidth;
-            let targetWidth = 440;
-            if (percentStr === '25%') {
-                targetWidth = Math.max(320, containerWidth * 0.25);
-            } else if (percentStr === '45%') {
-                targetWidth = Math.min(620, containerWidth * 0.45);
-            }
-            sidebar.style.width = `${targetWidth}px`;
+        function closeAiDrawer() {
+            document.getElementById('aiDrawer').classList.add('hidden');
+            document.getElementById('aiBackdrop').classList.add('hidden');
+            const btn = document.getElementById('btnToggleAi');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
         }
 
-        // ---------------------------------------------------------------------
-        // 4. Agent Execution Trace & Chatfeed Controls
-        // ---------------------------------------------------------------------
+        function toggleAiDrawer() {
+            const drawer = document.getElementById('aiDrawer');
+            if (drawer.classList.contains('hidden')) openAiDrawer(); else closeAiDrawer();
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                closeAiDrawer();
+                closeUploadModal();
+            }
+        });
+
         function toggleTraceAccordion() {
             const content = document.getElementById('traceAccordionContent');
             const arrow = document.getElementById('traceArrow');
@@ -1216,19 +1171,18 @@
         function clearChatFeed() {
             const container = document.getElementById('dynamicChatContainer');
             if (container) container.innerHTML = '';
-            addExecutionTrace('Chat conversation reset by analyst');
+            addExecutionTrace('Chat history cleared');
         }
 
         function addExecutionTrace(text) {
             const traceBox = document.getElementById('traceItems');
             if (!traceBox) return;
             const div = document.createElement('div');
-            div.className = 'text-gray-300 flex items-center justify-between';
             const label = document.createElement('span');
             label.textContent = `✓ ${text}`;
             div.appendChild(label);
             traceBox.prepend(div);
-            if (traceBox.children.length > 5) {
+            if (traceBox.children.length > 6) {
                 traceBox.removeChild(traceBox.lastChild);
             }
         }
@@ -1239,34 +1193,34 @@
             const text = document.getElementById('agentModeText');
             if (chatMode === 'auto') {
                 text.innerText = 'Auto';
-                badge.className = 'cursor-pointer flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161922] border border-cyan-800/60 text-[#00e5ff] text-[10px] font-semibold';
-                addExecutionTrace(`Chat mode set to: Auto (RAG over stored filings, or the agent for filings and comparisons)`);
+                badge.className = 'mode-pill';
+                addExecutionTrace('Chat mode: Auto (picks RAG or Agent per question)');
             } else if (chatMode === 'agent') {
                 text.innerText = 'Agent';
-                badge.className = 'cursor-pointer flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161922] border border-cyan-800/60 text-[#00e5ff] text-[10px] font-semibold';
-                addExecutionTrace(`Chat mode set to: Agent (SEC EDGAR, Yahoo Finance and stored metrics tools)`);
+                badge.className = 'mode-pill';
+                addExecutionTrace('Chat mode: Agent (SEC EDGAR, Yahoo Finance, and stored metrics tools)');
             } else {
                 text.innerText = 'RAG';
-                badge.className = 'cursor-pointer flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161922] border border-gray-700 text-gray-300 text-[10px] font-semibold';
-                addExecutionTrace(`Chat mode set to: RAG over stored filing text`);
+                badge.className = 'mode-pill is-rag';
+                addExecutionTrace('Chat mode: RAG over stored filing excerpts');
             }
         }
 
         function inspectTools() {
-            alert("APEX INTELLIGENCE TERMINAL — ACTIVE TOOLS:\n\n1. lookup_company_ticker (SEC CIK & Symbol Resolver)\n2. fetch_sec_10k_filings (Official SEC EDGAR Submissions API - Up to 5 Yrs)\n3. fetch_live_market_data (Yahoo Finance Quotes, P/E & Analyst Targets)\n4. query_processed_metrics (KPIs Stored in PostgreSQL)");
+            alert("ACTIVE AI TOOLS:\n\n1. lookup_company_ticker (Company & Symbol Resolver)\n2. fetch_sec_10k_filings (SEC EDGAR Submissions API - Up to 5 Yrs)\n3. fetch_live_market_data (Yahoo Finance Quotes, P/E & Analyst Targets)\n4. query_processed_metrics (Stored Financial KPIs)");
         }
 
         // ---------------------------------------------------------------------
-        // 5. Company search ("GET DOCS FROM INTERNET"): fetch the newest 10-K from SEC EDGAR and ingest it
+        // 4. Company Search ("Fetch 10-K"): SEC EDGAR lookup & ingestion
         // ---------------------------------------------------------------------
         let chatInFlight = false;
         let searchInFlight = false;
-        const SEARCH_STATUS_BASE = 'px-4 py-1 border-b border-[#1f2430] bg-[#10131a] text-[11px] font-mono flex-shrink-0';
+        const SEARCH_STATUS_BASE = 'status-banner';
 
         function showSearchStatus(status, message) {
             const el = document.getElementById('searchStatus');
             el.textContent = message;
-            el.className = `${SEARCH_STATUS_BASE} ${status === 'failed' ? 'text-rose-400' : status === 'completed' ? 'text-emerald-400' : 'text-[#00e5ff]'}`;
+            el.className = `${SEARCH_STATUS_BASE} ${status === 'failed' ? 'text-rose-400' : status === 'completed' ? 'text-emerald-400' : ''}`;
             el.classList.remove('hidden');
         }
 
@@ -1313,7 +1267,7 @@
         }
 
         // ---------------------------------------------------------------------
-        // 6. Interactive AI Chat & Institutional Markdown Parsing
+        // 5. Chat & Safe Markdown Rendering
         // ---------------------------------------------------------------------
         async function sendChatMessage() {
             const input = document.getElementById('chatInput');
@@ -1323,7 +1277,6 @@
             appendChatMessage('You', query, 'user');
             input.value = '';
 
-            // Detect comparative or multi-company queries
             const qLower = query.toLowerCase();
             const isComparative = qLower.includes('compare') || qLower.includes('better') ||
                                   qLower.includes('vs') || qLower.includes('versus') ||
@@ -1331,7 +1284,6 @@
                                   qLower.includes('which companies') || qLower.includes('benchmark') ||
                                   (['google', 'apple', 'tesla', 'microsoft', 'amazon', 'nvidia'].filter(c => qLower.includes(c)).length >= 2);
 
-            // If comparative query, send company as null to let research agent run multi-company analysis
             await askBackend(query, isComparative ? null : currentCompany);
         }
 
@@ -1357,12 +1309,11 @@
             return provider === 'template_fallback' ? 'Template fallback (no LLM)' : provider;
         }
 
-        // One /api/chat round trip, shown as an answer, a degraded answer or an error. Callers allow one at a time.
         async function askBackend(question, company) {
             chatInFlight = true;
-            const buttons = [document.getElementById('btnSendChat')];
-            buttons.forEach(b => { b.disabled = true; });
-            setChatStatus('text-[#00e5ff] animate-pulse', 'Reasoning...');
+            const sendBtn = document.getElementById('btnSendChat');
+            sendBtn.disabled = true;
+            setChatStatus('animate-pulse', 'Thinking...');
             try {
                 let res, data;
                 try {
@@ -1374,12 +1325,12 @@
                     data = await res.json().catch(() => ({}));
                 } catch (err) {
                     setChatStatus('text-rose-400', 'Network error');
-                    appendChatMessage('ALEX Co-Pilot', `Network error: ${err.message}. The question was not answered.`, 'error');
+                    appendChatMessage('AI Analyst', `Network error: ${err.message}. The question was not answered.`, 'error');
                     return;
                 }
                 if (!res.ok) {
                     setChatStatus('text-rose-400', `Request failed (HTTP ${res.status})`);
-                    appendChatMessage('ALEX Co-Pilot', `Request failed (${describeHttpError(res, data)})`, 'error');
+                    appendChatMessage('AI Analyst', `Request failed (${describeHttpError(res, data)})`, 'error');
                     return;
                 }
 
@@ -1387,26 +1338,25 @@
                 document.getElementById('llmProviderBadge').textContent = provider;
                 setChatStatus(data.degraded ? 'text-amber-400' : 'text-emerald-400', data.degraded ? `${provider} (degraded)` : provider);
                 const reason = data.degraded ? `${data.degraded_reason}: ${DEGRADED_REASONS[data.degraded_reason] || 'unknown reason'}` : null;
-                appendChatMessage('ALEX Co-Pilot', data.answer, 'agent', { label: `${data.mode} · ${provider}`, warning: reason });
+                appendChatMessage('AI Analyst', data.answer, 'agent', { label: `${data.mode} · ${provider}`, warning: reason });
                 if (data.mode === 'agent') {
                     (data.sources || []).forEach(s => addExecutionTrace(`Executed tool [${s.tool}]`));
                 }
             } finally {
                 chatInFlight = false;
-                buttons.forEach(b => { b.disabled = false; });
+                sendBtn.disabled = false;
             }
         }
 
         function formatChatMessageContent(rawText) {
             if (!rawText) return '';
-
             let html = '';
             if (typeof marked !== 'undefined' && typeof marked.parse === 'function') {
                 try {
                     marked.setOptions({ gfm: true, breaks: true });
-                    // Answers can quote filing text, so raw HTML must show as typed instead of rendering.
+                    // Answers can quote filing text, so raw HTML must display as text.
                     html = marked.parse(String(rawText).replace(/</g, '&lt;'));
-                    // Markdown links can still carry javascript: URLs; keep only web and mail links.
+                    // Restrict links to web and mail schemes only.
                     html = html.replace(/href="(?!https?:|mailto:)[^"]*"/gi, 'href="#"');
                 } catch (e) {
                     html = simpleMarkdownFallback(rawText);
@@ -1415,44 +1365,30 @@
                 html = simpleMarkdownFallback(rawText);
             }
 
-            // Transform raw SEC EDGAR links into rich interactive visual cards
             const secLinkRegex = /<a\s+(?:[^>]*?\s+)?href="(https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/[^"]+)"[^>]*>(.*?)<\/a>/gi;
-            html = html.replace(secLinkRegex, function(match, url, linkText) {
-                // Extract accession number or file name if possible
+            html = html.replace(secLinkRegex, function(match, url) {
                 const parts = url.split('/');
-                const fileName = parts[parts.length - 1] || '10-K Filing Document';
+                const fileName = parts[parts.length - 1] || '10-K Filing';
                 return `
                     <div class="sec-filing-card">
-                        <div class="flex items-center gap-2">
-                            <span class="w-6 h-6 rounded bg-[#161922] border border-cyan-800/80 text-[#00e5ff] flex items-center justify-center text-xs font-mono">📄</span>
-                            <div class="flex flex-col">
-                                <span class="font-bold text-white text-[11px]">Official SEC EDGAR 10-K Archive</span>
-                                <span class="text-gray-400 font-mono text-[9.5px] truncate max-w-[260px]">${fileName}</span>
-                            </div>
+                        <div class="sec-filing-info">
+                            <span class="sec-filing-title">SEC EDGAR 10-K Filing</span>
+                            <span class="sec-filing-file">${escapeHtml(fileName)}</span>
                         </div>
-                        <a href="${url}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded bg-[#0b0e15] border border-cyan-700/60 hover:border-[#00e5ff] text-[#00e5ff] text-[10px] font-mono flex items-center gap-1 transition-all">
-                            <span>Open Filing</span>
-                            <span>↗</span>
-                        </a>
+                        <a href="${url}" target="_blank" rel="noopener noreferrer" class="sec-filing-link">Open ↗</a>
                     </div>
                 `;
             });
-
             return html;
         }
 
         function simpleMarkdownFallback(text) {
             let escaped = escapeHtml(text);
-            // Headers
-            escaped = escaped.replace(/^### (.*$)/gim, '<h3 class="text-xs font-bold text-white border-b border-[#1f2430] pb-1 my-1.5 font-mono">$1</h3>');
-            escaped = escaped.replace(/^## (.*$)/gim, '<h2 class="text-sm font-bold text-white my-2 font-mono">$1</h2>');
-            // Bold
-            escaped = escaped.replace(/\*\*(.*?)\*\*/gim, '<strong class="text-[#00e5ff] font-semibold">$1</strong>');
-            // Inline code
-            escaped = escaped.replace(/`([^`]+)`/gim, '<code class="bg-[#161922] border border-[#1f2430] text-[#00e5ff] px-1 py-0.5 rounded text-[10.5px] font-mono">$1</code>');
-            // Bullet items
-            escaped = escaped.replace(/^\* (.*$)/gim, '<li class="ml-3 list-disc text-gray-300 my-0.5">$1</li>');
-            // Line breaks
+            escaped = escaped.replace(/^### (.*$)/gim, '<h3>$1</h3>');
+            escaped = escaped.replace(/^## (.*$)/gim, '<h2>$1</h2>');
+            escaped = escaped.replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>');
+            escaped = escaped.replace(/`([^`]+)`/gim, '<code>$1</code>');
+            escaped = escaped.replace(/^\* (.*$)/gim, '<li>$1</li>');
             escaped = escaped.replace(/\n/gim, '<br>');
             return escaped;
         }
@@ -1463,55 +1399,31 @@
             const bubble = document.createElement('div');
 
             if (type === 'user') {
-                bubble.className = 'bg-[#1e222e] border border-[#1f2430] p-2.5 rounded-lg text-white text-xs ml-4 shadow-sm';
-                bubble.innerHTML = `
-                    <div class="text-gray-400 text-[10px] font-mono mb-1 flex items-center gap-1">
-                        <span>👤</span> <span>You</span>
-                    </div>
-                    <div class="leading-relaxed font-sans text-gray-100">${escapeHtml(text)}</div>
-                `;
+                bubble.className = 'chat-bubble chat-bubble-user';
+                bubble.innerHTML = `<div class="chat-meta"><span>You</span></div><div>${escapeHtml(text)}</div>`;
             } else if (type === 'error') {
-                bubble.className = 'bg-rose-950/40 border border-rose-800/60 p-3 rounded-lg text-rose-200 text-xs mr-2 shadow-sm';
-                bubble.innerHTML = `
-                    <div class="chat-error flex items-center gap-1.5 border-b border-rose-900/60 pb-1.5 mb-2 text-rose-400 text-[10.5px] font-mono font-bold">
-                        <span>✕</span> <span>${sender}: request failed</span>
-                    </div>
-                    <div class="leading-relaxed font-mono">${escapeHtml(text)}</div>
-                `;
+                bubble.className = 'chat-bubble chat-bubble-error';
+                bubble.innerHTML = `<div class="chat-meta"><span class="chat-error">${escapeHtml(sender)}: request failed</span></div><div>${escapeHtml(text)}</div>`;
             } else {
-                bubble.className = 'bg-[#10131a] border border-cyan-800/40 p-3 rounded-lg text-gray-200 text-xs mr-2 shadow-sm';
+                bubble.className = 'chat-bubble chat-bubble-agent';
                 const warning = meta.warning
-                    ? `<div class="chat-degraded mb-2 px-2 py-1 rounded border border-amber-700/60 bg-amber-950/40 text-amber-300 text-[10.5px] font-mono">⚠ Degraded answer (${escapeHtml(meta.warning)})</div>`
+                    ? `<div class="chat-degraded">⚠ Degraded answer (${escapeHtml(meta.warning)})</div>`
                     : '';
-                const body = text ? formatChatMessageContent(text) : '<p class="text-amber-300 font-mono">No answer was produced.</p>';
+                const body = text ? formatChatMessageContent(text) : '<p>No answer was produced.</p>';
                 bubble.innerHTML = `
-                    <div class="flex items-center justify-between border-b border-[#1f2430] pb-1.5 mb-2">
-                        <div class="flex items-center gap-1.5 text-[#00e5ff] text-[10.5px] font-mono font-bold">
-                            <span class="w-3.5 h-3.5 rounded bg-cyan-950 text-[#00e5ff] flex items-center justify-center text-[9px]">⚡</span>
-                            <span>${sender}</span>
-                        </div>
-                        <span class="text-[9.5px] font-mono text-gray-500">${escapeHtml(meta.label || '')}</span>
-                    </div>
+                    <div class="chat-meta"><span>${escapeHtml(sender)}</span><span>${escapeHtml(meta.label || '')}</span></div>
                     ${warning}
-                    <div class="markdown-body leading-relaxed">${body}</div>
+                    <div class="markdown-body">${body}</div>
                 `;
             }
             container.appendChild(bubble);
 
-            // Scroll feed to bottom
             const feed = document.getElementById('chatFeed');
             if (feed) feed.scrollTop = feed.scrollHeight;
         }
 
-        function escapeHtml(string) {
-            return String(string)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
-        }
-
         function injectQuery(q) {
+            openAiDrawer();
             const input = document.getElementById('chatInput');
             if (input) {
                 input.value = q;
@@ -1519,7 +1431,6 @@
             }
         }
 
-        // Adds a company the backend has data for to the comparison and shows it; anything else is refused with a pointer.
         function promptAddTicker() {
             const sym = prompt("Enter a ticker or company name (e.g. TSLA, Apple):");
             if (!sym || !sym.trim()) return;
@@ -1534,11 +1445,8 @@
         }
 
         // ---------------------------------------------------------------------
-        // 7. Multi-Benchmark Engine (Phase 2 Implementation)
+        // 6. Compare Companies Mode
         // ---------------------------------------------------------------------
-        let currentMode = 'deepdive';
-        let benchmarkSelectedCompanies = new Set();
-
         function setMode(mode) {
             currentMode = mode;
             const deepBtn = document.getElementById('modeDeepDive');
@@ -1547,26 +1455,24 @@
             const benchView = document.getElementById('benchmarkView');
 
             if (mode === 'deepdive') {
-                deepBtn.className = 'px-2.5 py-1 rounded bg-[#161922] text-[#00e5ff] font-medium flex items-center gap-1 shadow-sm';
-                benchBtn.className = 'px-2.5 py-1 rounded text-gray-400 hover:text-gray-200';
+                deepBtn.className = 'nav-tab active';
+                benchBtn.className = 'nav-tab';
                 singleView.classList.remove('hidden');
                 benchView.classList.add('hidden');
                 renderCompanyData();
-                addExecutionTrace(`Switched workspace to Single Company Deep-Dive Dossier (${currentCompany || 'no company'})`);
+                addExecutionTrace(`Switched to Overview (${currentCompany || 'no company'})`);
             } else {
-                benchBtn.className = 'px-2.5 py-1 rounded bg-[#161922] text-[#00e5ff] font-medium flex items-center gap-1 shadow-sm';
-                deepBtn.className = 'px-2.5 py-1 rounded text-gray-400 hover:text-gray-200';
+                benchBtn.className = 'nav-tab active';
+                deepBtn.className = 'nav-tab';
                 singleView.classList.add('hidden');
                 benchView.classList.remove('hidden');
-                benchView.classList.add('flex');
                 renderBenchmarkMode();
-                addExecutionTrace(`Activated Multi-Benchmark Matrix across ${benchmarkSelectedCompanies.size} peer companies`);
+                addExecutionTrace(`Switched to Compare Companies (${benchmarkSelectedCompanies.size} peers)`);
             }
         }
 
-        // The latest fiscal year of each selected company.
         function benchmarkRows() {
-            return [...benchmarkSelectedCompanies].map(name => companies.get(name)).filter(Boolean).map(latestRow);
+            return [...benchmarkSelectedCompanies].map(name => companies.get(name)).filter(Boolean).map(latestRow).filter(Boolean);
         }
 
         function renderBenchmarkMode() {
@@ -1585,9 +1491,10 @@
             companies.forEach((company, name) => {
                 const isActive = benchmarkSelectedCompanies.has(name);
                 const chip = document.createElement('button');
+                chip.type = 'button';
                 chip.className = `peer-chip ${isActive ? 'active' : ''}`;
                 chip.onclick = () => toggleBenchmarkPeer(name);
-                chip.innerHTML = `<span>${isActive ? '✓' : '+'}</span> <span>${escapeHtml(name)}</span>`;
+                chip.innerHTML = `<span>${isActive ? '✓' : '+'}</span><span>${escapeHtml(name)}</span>`;
                 container.appendChild(chip);
             });
         }
@@ -1597,7 +1504,7 @@
                 if (benchmarkSelectedCompanies.size > 1) {
                     benchmarkSelectedCompanies.delete(name);
                 } else {
-                    alert("At least one company must remain selected for comparative analysis.");
+                    alert("At least one company must remain selected for comparison.");
                     return;
                 }
             } else {
@@ -1626,45 +1533,32 @@
         function renderBenchmarkTable() {
             const tbody = document.getElementById('benchmarkTableBody');
             tbody.innerHTML = '';
-
             benchmarkRows().forEach(r => {
                 const opMargin = ratio(r.operating_income, r.revenue);
                 const debtToAssets = ratio(r.total_liabilities, r.total_assets);
-                let marginBadgeClass = 'bg-cyan-950/70 text-[#00e5ff] border-cyan-800/60';
-                if (opMargin !== null && opMargin >= 0.3) {
-                    marginBadgeClass = 'bg-emerald-950/70 text-emerald-400 border-emerald-800/60';
-                } else if (opMargin !== null && opMargin < 0.15) {
-                    marginBadgeClass = 'bg-amber-950/70 text-amber-400 border-amber-800/60';
-                }
+                const badgeCls = opMargin !== null && opMargin >= 0.3
+                    ? 'badge-green'
+                    : opMargin !== null && opMargin < 0.15 ? 'badge-amber' : 'badge-blue';
 
                 const tr = document.createElement('tr');
-                tr.className = 'hover:bg-[#161922]/80 transition-colors font-mono text-[11px]';
                 tr.innerHTML = `
-                    <td class="py-2.5 px-3">
-                        <div class="flex items-center gap-1.5">
-                            <span class="w-2 h-2 rounded-full ${r.company === currentCompany ? 'bg-[#00e5ff] shadow-[0_0_6px_#00e5ff]' : 'bg-gray-500'}"></span>
-                            <span class="font-bold text-white">${escapeHtml(r.company)}</span>
-                            <span class="text-gray-400 text-[10px]">FY${escapeHtml(r.year)}</span>
-                            ${r.source === 'sample' ? '<span class="text-amber-300 text-[9px] border border-amber-700/60 rounded px-1">Sample</span>' : ''}
-                        </div>
+                    <td>
+                        <strong>${escapeHtml(r.company)}</strong>
+                        <span class="company-subtitle"> FY${escapeHtml(r.year)}</span>
+                        ${r.source === 'sample' ? ' <span class="badge badge-amber">Sample</span>' : ''}
                     </td>
-                    <td class="py-2.5 px-3">
-                        <span class="text-white font-semibold">${formatMoney(r.revenue)}</span>
-                        <span class="text-[9px] text-gray-400">${yoyText(r)}</span>
-                    </td>
-                    <td class="py-2.5 px-3">
-                        <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${marginBadgeClass}">${formatPct(opMargin)}</span>
-                    </td>
-                    <td class="py-2.5 px-3 text-emerald-400 font-semibold">${formatMoney(r.net_income)}</td>
-                    <td class="py-2.5 px-3 text-gray-200">${formatMoney(r.cash_flow)}</td>
-                    <td class="py-2.5 px-3 text-gray-300 text-[10px]">${formatMoney(r.total_assets)} / ${formatMoney(r.total_liabilities)}</td>
-                    <td class="py-2.5 px-3 text-[10px] text-gray-300">${debtToAssets === null ? 'n/a' : debtToAssets.toFixed(2)}</td>
+                    <td><strong>${formatMoney(r.revenue)}</strong> <span class="company-subtitle">${yoyText(r)}</span></td>
+                    <td><span class="badge ${badgeCls}">${formatPct(opMargin)}</span></td>
+                    <td>${formatMoney(r.net_income)}</td>
+                    <td>${formatMoney(r.cash_flow)}</td>
+                    <td>${formatMoney(r.total_assets)} / ${formatMoney(r.total_liabilities)}</td>
+                    <td>${formatPct(debtToAssets)}</td>
                 `;
                 const action = document.createElement('td');
-                action.className = 'py-2.5 px-3';
                 const inspect = document.createElement('button');
-                inspect.className = 'px-2 py-0.5 rounded bg-[#161922] border border-[#1f2430] hover:border-[#00e5ff] text-[#00e5ff] hover:bg-[#1a2130] text-[10px] transition-all';
-                inspect.textContent = 'Inspect →';
+                inspect.type = 'button';
+                inspect.className = 'btn btn-sm';
+                inspect.textContent = 'View →';
                 inspect.onclick = () => switchToDeepDive(r.company);
                 action.appendChild(inspect);
                 tr.appendChild(action);
@@ -1680,23 +1574,23 @@
         function renderBenchmarkBarCharts() {
             const rows = benchmarkRows();
             const charts = [
-                ['chartRevBars', r => r.revenue, formatMoney, 'bg-[#00e5ff]', 'text-gray-300'],
-                ['chartMarginBars', r => ratio(r.operating_income, r.revenue), v => formatPct(v), 'bg-emerald-400', 'text-emerald-400'],
-                ['chartCashBars', r => r.cash_flow, formatMoney, 'bg-cyan-400', 'text-cyan-300'],
+                ['chartRevBars', r => r.revenue, formatMoney, 'fill-blue'],
+                ['chartMarginBars', r => ratio(r.operating_income, r.revenue), v => formatPct(v), 'fill-green'],
+                ['chartCashBars', r => r.cash_flow, formatMoney, 'fill-sky'],
             ];
-            charts.forEach(([id, value, format, barClass, textClass]) => {
-                const max = Math.max(...rows.map(r => value(r) || 0), 0);
+            charts.forEach(([id, value, format, fillClass]) => {
+                const max = Math.max(...rows.map(r => { const v = value(r); return v && v > 0 ? v : 0; }), 0);
                 document.getElementById(id).innerHTML = rows.map(r => {
                     const v = value(r);
-                    const pct = v > 0 && max > 0 ? Math.round(v / max * 100) : 0;
+                    const pct = v !== null && v > 0 && max > 0 ? Math.max(3, (v / max) * 100) : 0;
                     return `
-                        <div class="flex flex-col gap-0.5">
-                            <div class="flex justify-between text-[10px]">
-                                <span class="text-white font-bold">${escapeHtml(r.company)}</span>
-                                <span class="${textClass} font-mono">${v === null ? 'n/a' : format(v)}</span>
+                        <div class="bar-item">
+                            <div class="bar-top">
+                                <span class="bar-name">${escapeHtml(r.company)}</span>
+                                <span class="bar-stat">${v === null ? 'n/a' : format(v)}</span>
                             </div>
-                            <div class="progress-track bg-[#0b0e15] h-2 rounded">
-                                <div class="progress-fill ${barClass} h-full" style="width: ${pct}%"></div>
+                            <div class="bar-track sm">
+                                <div class="bar-fill ${fillClass}" style="width:${pct.toFixed(1)}%;"></div>
                             </div>
                         </div>
                     `;
@@ -1709,22 +1603,25 @@
             const rows = benchmarkRows();
             const leader = value => rows.filter(r => value(r) !== null).sort((a, b) => value(b) - value(a))[0];
             const leaders = [
-                ['HIGHEST OPERATING MARGIN', leader(r => ratio(r.operating_income, r.revenue)), r => formatPct(ratio(r.operating_income, r.revenue))],
-                ['HIGHEST OPERATING CASH FLOW', leader(r => r.cash_flow), r => formatMoney(r.cash_flow)],
-                ['HIGHEST REVENUE', leader(r => r.revenue), r => formatMoney(r.revenue)],
+                ['Highest Operating Margin', leader(r => ratio(r.operating_income, r.revenue)), r => formatPct(ratio(r.operating_income, r.revenue))],
+                ['Highest Cash Flow', leader(r => r.cash_flow), r => formatMoney(r.cash_flow)],
+                ['Highest Revenue', leader(r => r.revenue), r => formatMoney(r.revenue)],
             ];
             synthBox.innerHTML = `
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-2 font-mono text-[10.5px]">
+                <div class="leaders-grid">
                     ${leaders.map(([label, r, format]) => `
-                        <div class="bg-[#10131a] p-2 rounded border border-[#1f2430]">
-                            <span class="text-gray-400 block text-[9.5px]">${label}</span>
-                            ${r ? `<strong class="text-[#00e5ff] text-xs">${escapeHtml(r.company)}</strong> (${format(r)}, FY${escapeHtml(r.year)})` : 'n/a'}
+                        <div class="leader-box">
+                            <div class="leader-label">${label}</div>
+                            <div class="leader-val">${r ? `<strong>${escapeHtml(r.company)}</strong> · ${format(r)} (FY${escapeHtml(r.year)})` : 'n/a'}</div>
                         </div>
                     `).join('')}
                 </div>
             `;
         }
 
+        // ---------------------------------------------------------------------
+        // 7. CSV Export
+        // ---------------------------------------------------------------------
         function csvCell(value) {
             return `"${String(value === null || value === undefined ? '' : value).replace(/"/g, '""')}"`;
         }
@@ -1741,12 +1638,9 @@
         function exportBenchmarkCSV() {
             const header = ["Company", "Fiscal_Year", "Source", ...METRIC_FIELDS];
             downloadCsv([header, ...benchmarkRows().map(r => [r.company, r.year, r.source, ...METRIC_FIELDS.map(f => r[f])])],
-                        `Multi_Company_Benchmark_Matrix_${new Date().toISOString().slice(0, 10)}.csv`);
+                        `Company_Comparison_${new Date().toISOString().slice(0, 10)}.csv`);
         }
 
-        // ---------------------------------------------------------------------
-        // 7. CSV Export
-        // ---------------------------------------------------------------------
         function exportCSV() {
             const row = currentRow();
             if (!row) return;
@@ -1756,23 +1650,20 @@
         }
 
         // ---------------------------------------------------------------------
-        // 8. Document Upload Modal Logic
+        // 8. Upload PDF Modal & Task Tracking
         // ---------------------------------------------------------------------
         let selectedUploadFile = null;
         let uploadInFlight = false;
         const TASK_POLL_MS = 1500;
-        const TASK_POLL_RETRIES = 4;  // backoff 3 + 6 + 12 + 24 s: rides out about 45 s of outage
+        const TASK_POLL_RETRIES = 4;
 
         function openUploadModal() {
             document.getElementById('uploadModal').classList.remove('hidden');
-            document.getElementById('uploadModal').classList.add('flex');
         }
 
         function closeUploadModal() {
             document.getElementById('uploadModal').classList.add('hidden');
-            document.getElementById('uploadModal').classList.remove('flex');
             selectedUploadFile = null;
-            // Without this, picking the same file again fires no change event.
             document.getElementById('modalFileInput').value = '';
             document.getElementById('fileInfoArea').classList.add('hidden');
             if (!uploadInFlight) document.getElementById('ingestProgressContainer').classList.add('hidden');
@@ -1792,7 +1683,7 @@
         function showIngestState(status, progress, message) {
             const label = document.getElementById('ingestStatusLabel');
             label.textContent = message;
-            label.className = status === 'failed' ? 'text-rose-400' : status === 'completed' ? 'text-emerald-400' : 'text-[#00e5ff]';
+            label.className = status === 'failed' ? 'text-rose-400' : status === 'completed' ? 'text-emerald-400' : '';
             document.getElementById('ingestPercent').textContent = status === 'failed' ? 'failed' : `${progress}%`;
             document.getElementById('ingestProgressBar').style.width = `${progress}%`;
         }
@@ -1803,7 +1694,6 @@
             showIngestState(status, progress, message);
             document.getElementById('btnSubmitIngest').disabled = !selectedUploadFile;
             addExecutionTrace(`[Upload] ${fileName}: ${message}`);
-            // The modal was closed mid-upload, so the outcome would otherwise go unseen.
             if (document.getElementById('uploadModal').classList.contains('hidden')) alert(`${fileName}: ${message}`);
         }
 
@@ -1840,8 +1730,6 @@
             });
         }
 
-        // Follows the task over its WebSocket; if the socket closes before a terminal state, polls GET /api/tasks/{id}.
-        // report.progress(status, progress, message) shows each update; report.finish(status, progress, message, task) the end.
         function watchTask(upload, report) {
             let finished = false;
             const show = task => {
@@ -1864,12 +1752,11 @@
                         show(body);
                     } else {
                         problem = describeHttpError(res, body);
-                        if (res.status < 500) failures = TASK_POLL_RETRIES;  // a 4xx won't change on retry
+                        if (res.status < 500) failures = TASK_POLL_RETRIES;
                     }
                 } catch (err) {
                     problem = err.message;
                 }
-                // A 5xx or network error may pass (a restart, a database blip), so retry with backoff first.
                 if (problem !== null && ++failures > TASK_POLL_RETRIES) {
                     finished = true;
                     return report.finish('failed', 0, `Lost track of the task (${problem})`);
@@ -1894,7 +1781,6 @@
             };
         }
 
-        // Initialize default view on load
         window.addEventListener('DOMContentLoaded', () => loadMetrics());
     </script>
 </body>
